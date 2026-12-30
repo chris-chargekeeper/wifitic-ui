@@ -39,9 +39,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from analyse import (FOND, MAISON, PARIS, RESTE, TROU, VOLT, analyser, anormal, decouper, grille, identifier, lire_signaux, local, minuit,
-                     ressemble, tarif, texte, va)
+                     ressemble, soleil, tarif, texte, va)
 
 import acces
+import alertes
 import historique
 import imports
 import langues
@@ -1068,10 +1069,11 @@ class Interface:
 
     def direct(self):
         with self.base() as db:
-            liaison = self.liaison(db)
+            liaison, m = self.liaison(db), historique.position(db, self.cfg)
+            haut = round(soleil(time.time(), *((m["latitude"], m["longitude"]) if m else ())), 1)
             l = db.execute("SELECT ts,total,p1,p2,p3 FROM mesures ORDER BY ts DESC LIMIT 1").fetchone()
             if not l:
-                return {"liaison": liaison}
+                return {"liaison": liaison, "soleil": haut}
             tabs = {}
             for t in next((r["tableaux"] for r in self.recentes()), []):
                 x = db.execute("SELECT ts,p1+p2+p3 FROM tableaux WHERE tableau=? ORDER BY ts DESC LIMIT 1", (t,)).fetchone()
@@ -1084,7 +1086,7 @@ class Interface:
         if len(flux) > 1 and any(f["genre"] == "reseau" for f in flux):     # le Linky ne voit que l'énergie achetée
             phases = [max(0, sum(f["p"][i] for f in flux)) for i in range(3)]
             total = max(0, sum(f["w"] for f in flux))
-        return {"ts": l[0], "total": total, "phases": phases, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "liaison": liaison}
+        return {"ts": l[0], "total": total, "phases": phases, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "soleil": haut, "liaison": liaison}
 
     def nommer(self, d):
         with self.base() as db:
@@ -1157,6 +1159,8 @@ class Interface:
                     historique.tarif_depuis(db, self.cfg, d["cle"])
                 else:
                     historique.enregistrer_tarifs(db, d["tarifs"])
+                    if "fournisseur" in d:
+                        historique.choisir_fournisseur(db, d["fournisseur"])
                 self.signaux.clear()                # les coûts sont calculés en lisant le signal
                 return self.oublier_analyse()
             else:
@@ -1241,6 +1245,13 @@ class Interface:
         if d["droit"] not in outils.DROITS:
             raise ValueError("droit inconnu")
         return {"cle": outils.changer_cle(self.cfg, d["droit"], bool(d.get("revoquer"))), "cles": self.cles()}
+
+    def alertes(self, d):
+        self.hors_demo()
+        return alertes.agir(self.cfg, d)
+
+    def guetter(self):
+        alertes.guetter(self.cfg, ouvrir, lambda: next((r["groupes"] for r in self.recentes()), []))
 
     def interrupteurs(self):
         """Appareils à commander dans la maison fictive ; rien dans une vraie installation."""
@@ -1496,7 +1507,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
             actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/identifier": ihm.identifier,
                        "/api/saisir": ihm.saisir, "/api/cle": ihm.changer_cle,
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
-                       "/api/interrupteur": ihm.basculer}
+                       "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes}
             if garde and self.path in ("/api/chercher", "/api/brancher"):
                 actions = {}                        # un serveur loué n'a pas à sonder le réseau de l'hébergeur
             if self.path not in actions or self.headers.get_content_type() != "application/json" or taille > 200000:
@@ -1529,6 +1540,7 @@ def servir(cfg, adresse, port, demo=None, protege=False):
         sauver_chaque_jour(cfg)
         for tache in (suivre_meteo, tenir_collecte):
             threading.Thread(target=tache, args=(cfg,), daemon=True).start()
+        threading.Thread(target=ihm.guetter, daemon=True).start()
     threading.Thread(target=ihm.analyse, args=(30,), daemon=True).start()       # prête avant l'ouverture de la page
     creer_serveur(ihm, adresse, port, protege).serve_forever()
 

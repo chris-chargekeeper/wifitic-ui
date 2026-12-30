@@ -65,7 +65,15 @@ const picto=(nom,connu=true,plus='')=>{const [ton,d]=PICTOS[typePicto(nom,connu)
 
 // Illustration : une maison en vue isométrique, construite par projection pour que chaque arête soit juste.
 // Seuls les équipements présents sont dessinés ; ils s'animent quand ils consomment vraiment.
-const scene=({pac=true,auto=true,piscine=true,solaire=false,batterie=false}={})=>{
+// Les couleurs sont celles du jour, assombries ensuite selon le moment ; les voyants verts restent vifs.
+const TEINTES={jour:null,crepuscule:[.86,.74,.8],nuit:[.36,.43,.64]};
+const teinter=(s,t)=>t?s.replace(/#(?!1fc48d)([0-9a-f]{6}|[0-9a-f]{3})\b/g,(_,h)=>'#'+(h.length===3?[...h].map(c=>c+c):h.match(/../g)).map((c,i)=>Math.round(parseInt(c,16)*t[i]).toString(16).padStart(2,'0')).join('')):s;
+const ciel=m=>{const nuage=(x,y,k,o)=>`<g transform="translate(${x} ${y}) scale(${k})" fill="#fff" opacity="${o}"><circle cx="0" cy="0" r="11"/><circle cx="15" cy="-6" r="14"/><circle cx="31" cy="0" r="10"/><rect x="-11" y="-1" width="52" height="12" rx="6"/></g>`;
+ if(m==='jour')return `<circle cx="376" cy="50" r="40" fill="#ffe27a" opacity=".22"/><circle cx="376" cy="50" r="23" fill="#ffd34d"/><g class="nuage">${nuage(292,44,.9,.85)}</g><g class="nuage lent">${nuage(28,62,1.1,.6)}</g>`;
+ if(m==='crepuscule')return `<circle cx="376" cy="118" r="46" fill="#ffb46b" opacity=".25"/><circle cx="376" cy="118" r="24" fill="#ffa257"/><g class="nuage">${nuage(300,66,.9,.35)}</g>`;
+ return [[20,40,1.5],[62,16,1],[44,92,1.2],[92,52,1.6],[14,128,1],[300,20,1.4],[322,70,1],[414,24,1.2],[404,98,1.5],[340,112,1],[424,150,1],[286,58,1]].map(([x,y,r],i)=>`<circle class="etoile" style="animation-delay:${-i*.7}s" cx="${x}" cy="${y}" r="${r}" fill="#fff"/>`).join('')+'<circle cx="372" cy="48" r="34" fill="#dfe8ff" opacity=".1"/><path d="M379 28a21 21 0 1 0 15 32a17 17 0 0 1-15-32z" fill="#f4f0d8"/>'};
+const VERRES={jour:[['#dff0ff','#a9cdf5','#7fa9e0'],['#8fb4e6','#5f86c4']],allume:[['#fff1c9','#ffd37d','#f3a64c'],['#ffdf9a','#eda552']],eteint:[['#33497a','#223560','#182648'],['#22345f','#141f40']]};
+const scene=({pac=true,auto=true,piscine=true,solaire=false,batterie=false,moment='jour',lumiere=false}={})=>{
  const K=18,X0=188,Y0=100,q=(x,y,z=0)=>[(X0+(x-y)*.866*K).toFixed(1),(Y0+((x+y)*.5-z)*K).toFixed(1)],
   poly=(pts,f,p='')=>`<path d="M${pts.map(a=>q(...a).join(' ')).join('L')}Z" fill="${f}" ${p}/>`,
   ligne=(pts,p='')=>`<path d="M${pts.map(a=>q(...a).join(' ')).join('L')}" fill="none" ${p}/>`,
@@ -80,6 +88,7 @@ const scene=({pac=true,auto=true,piscine=true,solaire=false,batterie=false}={})=
  let s=dessus(-.6,-.6,-.35,15.2,11.2,'#061a44','opacity=".22"')+bloc(-.6,-.6,-.35,15.2,11.2,.35,['url(#sol)','#3f74c4','#2c5aa6']);
  s+=dessus(9.6,2.2,0,4.6,6.4,'#fff','opacity=".16"')+dessus(1.4,5.6,0,7.8,.9,'#fff','opacity=".5"');
  s+=arbre(.4,.5,3.6)+arbre(12.8,.3,3.1)+arbre(13.7,1.1,2.4);
+ if(lumiere)s+=poly([[4.6,5.3,0],[9,5.3,0],[10,7.6,0],[4,7.6,0]],'#LUEUR','opacity=".32"');
  // volume bas, puis étage en léger porte-à-faux
  s+=bloc(1.6,.8,0,7.6,4.4,2.7)+dessus(1.8,1,2.7,7.2,4,'#e9f0fb')+baieG(5,5.2,.15,3.7,2.1,3)+gauche(3.4,5.2,0,1.1,2.25,'#24406f')+gauche(2.1,5.2,1,.9,1,'url(#verre)')+baieD(9.2,3.5,.9,1.3,1.2,2);
  s+=dessus(1.6,.8,2.7,5.4,4.9,'#061a44','opacity=".12"')+bloc(1.4,.8,2.8,5,4.7,2.5,['#ffffff','#e6edf9','#b8c8e2'])+dessus(1.6,1,5.3,4.6,4.3,'#edf3fc');
@@ -93,4 +102,5 @@ const scene=({pac=true,auto=true,piscine=true,solaire=false,batterie=false}={})=
   const roue=a=>{const [c,d]=q(x+a,y+w,.36);return `<g transform="matrix(.866 .5 0 1 ${c} ${d})"><circle r="8" fill="#14274d"/><circle r="4" fill="#c9d6ec"/></g>`};
   s+=`<g class="s-auto">${dessus(x-.1,y-.1,0,4.4,2.1,'#061a44','opacity=".25"')}${v.slice(1).map((b,i)=>{const a=v[i];return poly([[x+a[0],y,a[1]],[x+b[0],y,b[1]],[x+b[0],y+w,b[1]],[x+a[0],y+w,a[1]]],tons[i])}).join('')}${poly(P([...v,[4,.3],[.1,.3]],y+w),'#dce6f6')}${poly(P([[.95,1.02],[1.42,1.4],[2.62,1.4],[3.1,1.05]],y+w),'#33507f')}${ligne(P([[2.05,1.03],[2.05,1.4]],y+w),'stroke="#dce6f6" stroke-width="1.8"')}${roue(.85)}${roue(3.2)}
   ${bloc(9.5,4.9,0,.22,.3,1.35,['#fff','#e6edf9','#cfdcf0'])}${droite(9.72,4.96,.85,.18,.3,'#1fc48d')}<path class="cable" d="M${q(9.72,5.05,.7).join(' ')}Q${q(10.1,5.4,-.2).join(' ')} ${q(10.05,6.1,.8).join(' ')}" fill="none" stroke="#14274d" stroke-width="2.200" stroke-linecap="round"/></g>`}
- return `<svg viewBox="0 0 436 338" class="scene" aria-hidden="true"><defs><linearGradient id="sol" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7fb0f2"/><stop offset="1" stop-color="#4f86d6"/></linearGradient><linearGradient id="verre" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe2ad"/><stop offset=".55" stop-color="#f3bd77"/><stop offset="1" stop-color="#8fa7d1"/></linearGradient><linearGradient id="verre2" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5f7fb8"/><stop offset="1" stop-color="#2f4d83"/></linearGradient><linearGradient id="eau" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8be4f5"/><stop offset="1" stop-color="#27a9d6"/></linearGradient></defs>${s}</svg>`};
+ const T=TEINTES[moment],V=VERRES[lumiere?'allume':moment==='jour'?'jour':'eteint'],deg=(id,c)=>`<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">${c.map((x,i)=>`<stop offset="${i/(c.length-1)}" stop-color="${x}"/>`).join('')}</linearGradient>`;
+ return teinter(`<svg viewBox="0 0 436 338" class="scene" aria-hidden="true"><defs><linearGradient id="sol" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#7fb0f2"/><stop offset="1" stop-color="#4f86d6"/></linearGradient><linearGradient id="eau" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#8be4f5"/><stop offset="1" stop-color="#27a9d6"/></linearGradient>`,T)+deg('verre',V[0])+deg('verre2',V[1])+'</defs>'+ciel(moment)+teinter(s,T).replaceAll('#LUEUR','#ffcf7a')+'</svg>'};

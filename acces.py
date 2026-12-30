@@ -48,12 +48,13 @@ def deriver(mot, sel, tours):
 
 
 def definir(cfg, mot):
-    """Change le mot de passe, ferme toutes les sessions et retire les clés de Claude : après un doute, plus rien d'ancien ne marche."""
+    """Change le mot de passe, ferme toutes les sessions, retire les clés de Claude et les notifications : après un doute, plus rien d'ancien ne marche."""
     if not isinstance(mot, str) or not MINIMUM <= len(mot) <= 200:
         raise ValueError("choisis un mot de passe d'au moins 12 caractères")
     sel = secrets.token_hex(16)
     ecrire(cfg, {"sel": sel, "tours": TOURS, "empreinte": deriver(mot, sel, TOURS), "sessions": {}})
-    Path(f"{cfg['base']}.cles").unlink(missing_ok=True)
+    for reste in ("cles", "alertes"):
+        Path(f"{cfg['base']}.{reste}").unlink(missing_ok=True)
 
 
 def generer(cfg):

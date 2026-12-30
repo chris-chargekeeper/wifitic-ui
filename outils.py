@@ -79,7 +79,7 @@ def bilan(ihm, a):
 
 def historique(ihm, a):
     h = ihm.historique()
-    out = {k: h[k] for k in ("civiles", "projection", "douze", "repartition", "hausses", "pics", "profil", "tarifs", "prix_moyen")}
+    out = {k: h[k] for k in ("civiles", "projection", "douze", "repartition", "hausses", "pics", "profil", "fournisseur", "tarifs", "prix_moyen")}
     return {**out, "mois": h["mois"][-entier(a.get("mois"), 24, 120):], "montants": h["factures"], "releves": h["releves"][:24]}
 
 

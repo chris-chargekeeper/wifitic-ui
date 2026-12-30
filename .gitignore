@@ -15,6 +15,7 @@ config.*.json
 *.key
 *.cles
 *.acces
+*.alertes
 *.collecte
 *.verrou
 *.zip

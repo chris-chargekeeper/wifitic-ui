@@ -234,6 +234,17 @@ def enregistrer_tarifs(db, tarifs):
         db.execute("INSERT OR REPLACE INTO reglages VALUES('tarifs',?)", (json.dumps(out),))
 
 
+def fournisseur(db):
+    l = db.execute("SELECT valeur FROM reglages WHERE cle='fournisseur'").fetchone()
+    return json.loads(l[0]) if l else ""
+
+
+def choisir_fournisseur(db, nom):
+    """Nom libre, vide pour le retirer."""
+    with db:
+        db.execute("INSERT OR REPLACE INTO reglages VALUES('fournisseur',?)", (json.dumps(" ".join(str(nom or "").split())[:40]),))
+
+
 def tarif_depuis(db, cfg, cle):
     """Cale le tarif de base actuel sur un montant réel détaillé."""
     l = db.execute("SELECT debut,fin,montant,kwh,energie,abonnement FROM factures WHERE debut||'/'||fin=?", (cle,)).fetchone()
@@ -596,7 +607,7 @@ def historique(db, cfg, maintenant, cycles=()):
         "mois": mois, "annees": annees, "civiles": civiles, "projection": projeter(index, dates, fins, civiles), "douze": douze, "repartition": bilan_annuel(mois), "hausses": hausses(annees, mois), "pics": pics,
         "profil": [sum(quarts[4 * h:4 * h + 4]) / total * par_jour for h in range(24)] if total else None,
         "creuses": next(([h for h in range(24) if tarif(x["prix"])[4 * h] == x["prix"]["hc"]] for x in tarifs if isinstance(x["prix"], dict)), []),
-        "tarifs": comparer(tarifs, kwh_an, quarts), "prix_moyen": moyen, "kwh_an": kwh_an,
+        "fournisseur": fournisseur(db), "tarifs": comparer(tarifs, kwh_an, quarts), "prix_moyen": moyen, "kwh_an": kwh_an,
         "quotidien": dict(zip(("nb", "du", "au"), db.execute("SELECT count(*),min(jour),max(jour) FROM quotidien").fetchone())),
         "releves": [{"jour": j.isoformat(), "idx": i, "approx": a} for j, (i, a) in sorted(index.releves.items(), reverse=True)],
         "factures": [{"debut": a, "fin": b, "montant": m, "kwh": k, "energie": e, "abonnement": s} for a, b, m, k, e, s in

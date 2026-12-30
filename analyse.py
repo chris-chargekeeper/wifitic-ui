@@ -7,6 +7,7 @@ et enfin ce qui reste non identifié. Leur somme est toujours le total du compte
 from __future__ import annotations
 
 import copy
+import math
 import statistics
 from collections import defaultdict
 from datetime import datetime, timedelta
@@ -68,6 +69,18 @@ def heures_fortes(h):
         return ""
     top = sorted(sorted(range(24), key=lambda i: -h[i])[:3])
     return ", ".join(f"{i} h" for i in top if h[i] > 0)
+
+
+def soleil(ts, latitude=46.6, longitude=2.4):
+    """Hauteur du soleil au-dessus de l'horizon, en degrés, à un demi-degré près ; sans lieu connu, le centre de la France."""
+    j = ts / 86400 - 10957.5                        # jours depuis le 1er janvier 2000 à midi
+    g = math.radians(357.529 + 0.98560028 * j)
+    l = math.radians(280.459 + 0.98564736 * j + 1.915 * math.sin(g) + 0.02 * math.sin(2 * g))
+    e = math.radians(23.439)
+    droite, decl = math.atan2(math.cos(e) * math.sin(l), math.cos(l)), math.asin(math.sin(e) * math.sin(l))
+    angle = math.radians((18.697374558 + 24.06570982441908 * j) * 15 + longitude) - droite
+    x = math.radians(latitude)
+    return math.degrees(math.asin(math.sin(x) * math.sin(decl) + math.cos(x) * math.cos(decl) * math.cos(angle)))
 
 
 # ---------------------------------------------------------------- signaux

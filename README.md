@@ -94,6 +94,8 @@ Un capteur Shelly Pro 3EM peut aussi mesurer ce qui produit. Ajoute `genre` à s
 
 Elle s'adapte au téléphone, à la tablette et à l'ordinateur, et s'installe comme une application : iPhone, Safari > Partager > « Sur l'écran d'accueil » ; Android, Chrome > « Installer l'application ». Hors de `localhost`, l'installation complète demande une adresse HTTPS. Lancée chez toi, **l'interface n'a pas de mot de passe : ne l'expose jamais telle quelle sur Internet.** L'installation sur un serveur, elle, est protégée. Voir [SECURITY.md](SECURITY.md).
 
+**Notifications.** Installée sur un serveur, « Ma conso » prévient ton téléphone quand un gros appareil démarre, avec sa puissance et son nom si tu l'as identifié : Réglages > Notifications. Sur iPhone, ajoute d'abord l'application à l'écran d'accueil. Le message est chiffré de bout en bout ; Apple, Google ou Mozilla ne font que le transporter.
+
 ## Voyant du WifiTIC
 
 En haut de la page : vert, tout va bien ; orange, courte coupure ou capteur de tableau muet ; rouge, panne ; gris, pas encore branché.

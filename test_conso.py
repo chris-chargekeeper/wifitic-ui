@@ -25,6 +25,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import acces
+import alertes
 import analyse
 import conso
 import demo
@@ -777,7 +778,7 @@ class Acces(unittest.TestCase):
 
     def test_image_du_serveur_complete(self):
         garde = Path(conso.ICI, ".dockerignore").read_text().split()
-        for m in ("conso", "acces", "analyse", "historique", "imports", "langues", "outils"):
+        for m in ("conso", "acces", "alertes", "analyse", "historique", "imports", "langues", "outils"):
             self.assertIn(f"!{m}.py", garde)
         importes = set(re.findall(r"^(?:import|from) (\w+)", Path(conso.__file__).read_text(encoding="utf-8"), re.M))
         for m in importes:
@@ -791,6 +792,107 @@ class Acces(unittest.TestCase):
         self.assertEqual(self.demander("/", cookie=c).status, 200)
         with patch.object(acces.time, "time", return_value=time.time() + acces.DUREE + 1):
             self.assertEqual(self.demander("/", cookie=c).status, 303)
+
+
+class Alertes(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.cfg = {**conso.DEFAUT, "base": str(Path(d.name) / "conso.db")}
+        self.db = conso.ouvrir(self.cfg["base"])
+        self.addCleanup(self.db.close)
+
+    def derouler(self, puissance, duree, seuil=1500, exact=True):
+        """Joue une maison seconde par seconde, comme le ferait le boîtier, et rend les alertes avec leur retard."""
+        journal, guet, out = conso.Journal(self.db), alertes.Guet(J0 + 60), []
+        for t in range(J0, J0 + duree, 5):
+            ph = [200 + x for x in puissance(t - J0)]
+            m = conso.decoder(trame(app=ph) if exact else trame(amp=[round(x / 230) for x in ph], total=sum(ph)))
+            journal.ajouter(t, m)
+            conso.battre(self.db, t, t)
+            out += [(t - J0 - (x[1] - J0), *x) for x in guet.passer(self.db, t, seuil)]
+        return out
+
+    def test_annonce_vite_et_une_seule_fois(self):
+        conso.nommer(self.db, "Four", [0, 0, 2100])
+        for exact in (True, False):
+            self.db.execute("DELETE FROM mesures")
+            r = self.derouler(lambda t: (0, 0, 2100 if t >= 300 else 0), 1500, exact=exact)
+            self.assertEqual(len(r), 1, r)
+            retard, tableau, _, v, pic = r[0]
+            self.assertLessEqual(retard, 20)
+            self.assertAlmostEqual(sum(v), 2100, delta=120)
+            self.assertAlmostEqual(pic, 2700, delta=120)
+            self.assertEqual(alertes.reconnaitre(self.db, tableau, v), (["Four"], None))
+        titre, corps = alertes.rediger(["Four"], None, [0, 0, 2100], 2700)
+        self.assertEqual((titre, corps), ("Four vient de démarrer", "+2,1 kVA d'un coup. Pic de la maison : 2,7 kVA."))
+        self.assertIn("2.1 kVA", langues.traduire(corps, "en"))
+
+    def test_seuil_thermostat_et_arret(self):
+        self.assertEqual(self.derouler(lambda t: (1200 if t >= 300 else 0, 0, 0), 600), [])
+        self.db.execute("DELETE FROM mesures")
+        self.assertEqual(len(self.derouler(lambda t: (0, 2000 if t >= 300 and t % 240 < 120 else 0, 0), 3600)), 1)    # four qui régule
+        self.db.execute("DELETE FROM mesures")
+        r = self.derouler(lambda t: (0, 2000 if 300 <= t < 600 or t >= 3000 else 0, 0), 3600)                        # revient après 40 min
+        self.assertEqual(len(r), 2)
+
+    def test_deux_appareils_et_inconnu(self):
+        conso.nommer(self.db, "Four", [0, 0, 2100])
+        conso.nommer(self.db, "Lave-linge", [0, 0, 2000])
+        self.assertEqual(alertes.reconnaitre(self.db, "", [0, 0, 2090])[0], ["Four", "Lave-linge"])
+        groupe = {"nom": "G1", "connu": False, "tableau": "", "nb": 3, "v": [3000, 0, 0], "piste": "four, plaque ou machine"}
+        self.assertEqual(alertes.reconnaitre(self.db, "", [3050, 0, 0], [groupe]), ([], "four, plaque ou machine"))
+        self.assertEqual(alertes.reconnaitre(self.db, "", [0, 3050, 0], [groupe]), ([], None))
+
+    def test_services_autorises(self):
+        for u in ("https://fcm.googleapis.com/fcm/send/x", "https://web.push.apple.com/x", "https://updates.push.services.mozilla.com/wpush/v2/x"):
+            self.assertTrue(alertes.service_connu(u), u)
+        for u in ("http://fcm.googleapis.com/x", "https://127.0.0.1/x", "https://fcm.googleapis.com.pirate.example/", "https://a@fcm.googleapis.com/",
+                  "https://fcm.googleapis.com:8080/", "https://pushXapple.com/", "https://169.254.169.254/", "https://[", None):
+            self.assertFalse(alertes.service_connu(u), u)
+
+    @unittest.skipUnless(alertes.possible(), "cryptography absent")
+    def test_chiffrement_de_la_norme(self):
+        """Exemple de la RFC 8291, annexe A."""
+        from cryptography.hazmat.primitives.asymmetric import ec
+        k = ec.derive_private_key(int.from_bytes(alertes.octets("yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw"), "big"), ec.SECP256R1())
+        r = alertes.chiffrer(b"When I grow up, I want to be a watermelon",
+                             "BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4",
+                             "BTBZMqHH6r4Tts7J_aSIgg", k, alertes.octets("DGv6ra1nlYgDCS1FRnbzlw"))
+        self.assertEqual(alertes.b64(r), "DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6Tlz"
+                         "AC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN")
+
+    @unittest.skipUnless(alertes.possible(), "cryptography absent")
+    def test_abonnement(self):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        ihm = conso.Interface(self.cfg)
+        d = {"action": "abonner", "adresse": "https://web.push.apple.com/abc", "auth": alertes.b64(b"0" * 16), "langue": "en",
+             "p256dh": alertes.b64(alertes.publique(ec.generate_private_key(ec.SECP256R1())))}
+        for faux in ({"adresse": "https://ailleurs.example/x"}, {"p256dh": "AAAA"}, {"auth": "AAAA"}):
+            with self.assertRaises(ValueError):
+                ihm.alertes({**d, **faux})
+        self.assertTrue(ihm.alertes(d)["actif"])
+        self.assertTrue(ihm.alertes(d)["actif"])
+        self.assertEqual(len(alertes.lire(self.cfg)["abonnes"]), 1)
+        self.assertEqual(alertes.fichier(self.cfg).stat().st_mode & 0o777, 0o600)
+        self.assertEqual(ihm.alertes({"action": "regler", "seuil": 3000})["seuil"], 3000)
+        with self.assertRaises(ValueError):
+            ihm.alertes({"action": "regler", "seuil": 1})
+        with patch.object(alertes, "poster", return_value=201) as p:
+            ihm.alertes({**d, "action": "essai"})
+            self.assertEqual(p.call_args[0][2]["titre"], langues.traduire(langues.T("Notification d'essai"), "en"))
+        with patch.object(alertes, "poster", side_effect=[410, 201]), patch.object(alertes.time, "sleep"):
+            ihm.alertes({**d, "action": "essai"})                   # tout neuf : on réessaie sans l'effacer
+        x = alertes.lire(self.cfg)
+        x["abonnes"][0]["cree"] -= 3600
+        alertes.ecrire(self.cfg, x)
+        with patch.object(alertes, "poster", return_value=410), patch.object(alertes.time, "sleep"), self.assertRaises(ValueError):
+            ihm.alertes({**d, "action": "essai"})
+        self.assertEqual(alertes.lire(self.cfg)["abonnes"], [])     # téléphone parti : abonnement retiré
+        ihm.alertes(d)
+        with patch.object(acces, "TOURS", 1000):
+            acces.definir(self.cfg, "une phrase assez longue")
+        self.assertFalse(alertes.fichier(self.cfg).exists())
 
 
 class Claude(unittest.TestCase):
@@ -1119,6 +1221,12 @@ class Reconnexion(unittest.TestCase):
 
 
 class Meteo(unittest.TestCase):
+    def test_hauteur_du_soleil(self):
+        haut = lambda s: analyse.soleil(datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=conso.PARIS).timestamp(), 48.85, 2.35)
+        self.assertAlmostEqual(haut("2026-12-31 08:43"), -0.8, delta=0.5)       # lever du soleil à Paris
+        self.assertAlmostEqual(haut("2026-06-21 13:52"), 64.6, delta=0.5)
+        self.assertLess(haut("2026-12-31 00:10"), -40)
+
     def test_archives_et_cause(self):
         db = conso.ouvrir(":memory:")
         self.addCleanup(db.close)
@@ -1234,6 +1342,13 @@ class Historique(unittest.TestCase):
         self.assertIsNone(hc["an"])                              # pas de profil horaire : pas de montant inventé
         self.assertAlmostEqual(hc["seuil"], 0.2)
         self.assertEqual((h["pics"], h["profil"]), ([], None))
+
+    def test_fournisseur(self):
+        self.assertEqual(historique.fournisseur(self.db), "")
+        historique.choisir_fournisseur(self.db, "  Mon   fournisseur " + "x" * 60)
+        self.assertEqual(historique.fournisseur(self.db), ("Mon fournisseur " + "x" * 60)[:40])
+        historique.choisir_fournisseur(self.db, None)
+        self.assertEqual(historique.fournisseur(self.db), "")
 
     def test_structure_du_prix(self):
         # 600 kWh à 0,10 € HT, abonnement 18 € HT, total 144 € TTC dont 24 € d'abonnement TTC

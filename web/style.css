@@ -19,6 +19,10 @@ section{background:var(--carte);border-radius:22px;padding:18px 16px;box-shadow:
 /* en-tête vivant */
 .hero{position:relative;overflow:hidden;color:#fff;background:radial-gradient(700px 380px at 82% 30%,#2f6fc4 0%,transparent 70%),linear-gradient(135deg,#0a2559 0%,#123f86 60%,#17559f 100%);padding:22px 18px 16px;display:grid;gap:4px}
 .hero p{margin:0}.sur{font-weight:600;opacity:.92}.grand{font-size:clamp(46px,14vw,76px);font-weight:800;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.quand{font-size:14px;opacity:.92}
+.hero[data-moment=jour]{background:radial-gradient(760px 420px at 84% 34%,#6db4f2 0%,transparent 72%),linear-gradient(135deg,#1450a3 0%,#1c63bd 55%,#3a8bdc 100%)}
+.hero[data-moment=crepuscule]{background:radial-gradient(720px 420px at 88% 40%,#e2824f 0%,transparent 70%),linear-gradient(135deg,#1c2660 0%,#4a3b82 60%,#8d4f86 100%)}
+.hero[data-moment=nuit]{background:radial-gradient(700px 400px at 84% 28%,#22408a 0%,transparent 72%),linear-gradient(135deg,#050d26 0%,#0a1a45 60%,#122a63 100%)}
+.etoile{animation:scintille 5s ease-in-out infinite}.nuage{animation:derive 40s ease-in-out infinite alternate}.nuage.lent{animation-duration:70s}@keyframes scintille{50%{opacity:.25}}@keyframes derive{to{transform:translateX(16px)}}
 .scene{display:block;width:100%;max-width:480px;margin:2px auto 6px;height:auto}
 .puces{position:relative;display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:8px;margin-top:4px}
 .puce{display:flex;align-items:center;gap:9px;background:#fff;color:#14213d;border-radius:16px;padding:8px 10px;font-size:13px;line-height:1.2;min-width:0}.puce>span:last-child{min-width:0;overflow-wrap:anywhere}.puce b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
@@ -54,7 +58,7 @@ button{cursor:pointer;font-weight:600;font-size:15px;transition:transform .1s,bo
 :focus-visible{outline:3px solid color-mix(in srgb,var(--ac) 60%,transparent);outline-offset:2px}
 .fort{background:var(--ac);color:#fff;border-color:transparent}.fort:hover:not(:disabled){border-color:transparent;filter:brightness(1.06)}
 .seg{display:inline-flex;background:var(--doux);border-radius:14px;padding:4px;max-width:100%}.seg button{border:0;background:none;border-radius:11px;font-size:14px;padding:6px 12px;min-height:38px;color:var(--t2)}.seg [aria-pressed=true]{background:var(--carte);color:var(--t);box-shadow:0 1px 4px #1b2d5a2e}
-.pas{display:inline-flex;gap:6px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.pas{display:inline-flex;gap:6px}.annee{align-items:center}.annee b{min-width:3.2em;text-align:center;font-variant-numeric:tabular-nums}.annee button:disabled{opacity:.35;cursor:default}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
 #choixperiode{display:inline-flex;align-items:center;gap:8px;border-radius:99px;padding:6px 12px 6px 14px;font-size:14px;white-space:nowrap}.ic{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;color:var(--ac)}.chev{color:var(--t2)}
 .choix{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}.choix button{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:11px 14px;text-align:start;line-height:1.3}.choix span{font-weight:400;font-size:13px;color:var(--t2)}.choix [aria-pressed=true]{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--carte))}
 .dates{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;margin-top:8px;border-top:1px solid var(--l)}.dates>p,.dates>.actions{grid-column:1/-1;margin-top:0}.dates>.actions{margin-top:14px}input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;padding-inline:12px 10px}

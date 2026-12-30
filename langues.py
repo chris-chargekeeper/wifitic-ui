@@ -138,7 +138,7 @@ def inventaire():
     L = phrases_html(lire("web", "index.html")) + phrases_html(lire("web", "connexion.html"))
     for f in ("app", "connexion", "guide", "langue"):
         L += phrases_js(lire("web", f + ".js"))
-    for f in ("conso", "acces", "analyse", "historique", "imports"):
+    for f in ("conso", "acces", "alertes", "analyse", "historique", "imports"):
         L += phrases_py(lire(f + ".py"))
     ignore = {"Ma conso", "…", "kWh", "€"}
     return [x for x in dict.fromkeys(L) if x not in ignore]
