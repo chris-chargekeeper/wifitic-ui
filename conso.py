@@ -444,7 +444,7 @@ def sauvegarder(cfg, jour=None):
     cible = d / f"conso-{jour or local(time.time()).date().isoformat()}.db.gz"
     if cible.exists():
         return None
-    partiel = d / f".{cible.name}.{os.getpid()}"
+    partiel = d / f".{cible.name}.{os.urandom(6).hex()}"      # deux conteneurs ont le même numéro de processus
     try:
         exporter(cfg, partiel)
         os.replace(partiel, cible)

@@ -13,7 +13,7 @@ https://raw.githubusercontent.com/chris-chargekeeper/wifitic-ui/main/droplet/ins
 
 | Hébergeur | Où coller | État |
 |---|---|---|
-| [DigitalOcean](https://cloud.digitalocean.com/droplets/new) | Advanced Options > Add Initialization scripts | non essayé sur un vrai compte |
+| [DigitalOcean](https://cloud.digitalocean.com/droplets/new) | Advanced Options > Add Initialization scripts | essayé, prêt en trois minutes |
 | [Scaleway](https://console.scaleway.com/instance/servers/create) (français) | Cloud-init | non essayé sur un vrai compte |
 | [OVHcloud](https://www.ovh.com/manager/) Public Cloud (français) | Paramètres avancés > script de post-installation. Pas dans l'offre VPS, qui n'a pas ce champ. | non essayé sur un vrai compte |
 
