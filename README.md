@@ -51,6 +51,8 @@ D'après la notice du fabricant (révision 1.2 du 24/03/2025). Le module ne capt
 5. Rouge fixe : connecté au Wi-Fi. Vert fixe : le compteur est lu. Vert clignotant : pas de données du compteur.
 6. Cherche l'adresse du module dans la box ou la borne Wi-Fi, réserve-la, et mets-la dans `hote`.
 
+Pour le relier au Linky, le guide de l'interface donne le schéma et les étapes : les deux fils TIC vont sur **I1 et I2**, dans n'importe quel sens, jamais sur A, C1 ou C2. Une borne n'accepte qu'un fil : si un appareil y est déjà branché, le WifiTIC se relie en parallèle sur les bornes TIC de cet appareil ([fiche SéQuélec n° 17](https://enedis.fr/media/3005/download), [note Enedis](https://enedis.fr/media/2035/download)).
+
 Pour recommencer : appuie entre 5 et 10 secondes sur le bouton. L'historique est conservé.
 
 ## Coûts, tableaux et météo
