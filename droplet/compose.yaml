@@ -18,6 +18,7 @@ services:
     environment:
       ADRESSE: ${ADRESSE:?lance d'abord installer.sh}
       GENRE: ${GENRE:?lance d'abord installer.sh}
+      WWW: ${WWW:-http://www.localhost}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - certificats:/data

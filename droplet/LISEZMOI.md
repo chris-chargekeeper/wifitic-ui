@@ -43,7 +43,7 @@ Cette commande crée un serveur payant.
 | `ma-conso mot-de-passe` | nouveau mot de passe ; déconnecte tout et retire les clés de Claude |
 | `ma-conso wifitic` | nouvel accès pour le boîtier |
 | `ma-conso shelly` | accès pour les capteurs de tableau Shelly (non essayé avec un vrai capteur) |
-| `ma-conso domaine conso.exemple.fr` | remplace l'adresse IP par un nom de domaine, qui doit déjà pointer vers le serveur |
+| `ma-conso domaine conso.exemple.fr` | remplace l'adresse IP par un nom de domaine, qui doit déjà pointer vers le serveur. Si `www.` y pointe aussi, il y est redirigé |
 | `ma-conso mise-a-jour` | dernière version |
 | `ma-conso etat` | services et derniers messages |
 

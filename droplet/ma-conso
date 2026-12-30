@@ -43,11 +43,18 @@ compte() {          # compte <nom> <mot de passe> : ajoute ou remplace un compte
     rm -f secrets/passwd.tmp secrets/neuf
 }
 
+resoudre() { getent ahostsv4 "$1" | awk 'NR == 1 {print $1}' || true; }
+
 choisir() {         # choisir <adresse ou domaine>
-    local genre=domaine
+    local genre=domaine ip
     [[ $1 =~ ^[0-9.]+$ ]] && genre=ip
     [[ $1 =~ ^[A-Za-z0-9.-]+\.[A-Za-z0-9-]+$ ]] || { echo "« $1 » n'est pas un nom de domaine." >&2; exit 2; }
     printf 'ADRESSE=%s\nGENRE=%s\n' "${1,,}" "$genre" > .env
+    # « www. » mène aussi à l'interface, s'il pointe vers le même serveur.
+    if [ "$genre" = domaine ]; then
+        ip=$(resoudre "$1")
+        [ -z "$ip" ] || [ "$(resoudre "www.$1")" != "$ip" ] || printf 'WWW=www.%s\n' "${1,,}" >> .env
+    fi
 }
 
 pret() {

@@ -1063,7 +1063,7 @@ class Interface:
             self.copies = None if self.demo else etat_copies(self.cfg)
             self.recu = t, vus / (t - max(ts[0], t - 86400)) if ts and t > ts[0] else None
         return {"niveau": niveau, "titre": titre, "detail": detail, "conseil": conseil, "vu": l and l[1], "mode": l and l[3],
-                "relais": bool(self.cfg["mqtt"]["utilisateur"]), "hote": self.cfg["hote"], "utilisateur": self.cfg["utilisateur"],
+                "relais": bool(self.cfg["mqtt"]["utilisateur"]), "sujet": self.cfg["mqtt"]["sujet"], "hote": self.cfg["hote"], "utilisateur": self.cfg["utilisateur"],
                 "recu": self.recu[1], "copies": self.copies, "aujourdhui": local(t).date().isoformat(), "capteurs": capteurs}
 
     def direct(self):
