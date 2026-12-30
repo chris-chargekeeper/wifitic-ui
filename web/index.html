@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ma conso</title>
+<meta name="theme-color" content="#f3f6fc">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ma conso"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icone-180.png">
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<nav id="nav" aria-label="Pages">
+<div class="logo"><img src="icone.svg" alt="" width="40" height="40"><b>Ma conso</b></div>
+<button data-v="A"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v8a2 2 0 01-2 2h-4v-6H9v6H5a2 2 0 01-2-2z"/></svg><span>Accueil</span></button>
+<button data-v="D"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3"/></svg><span>Appareils</span></button>
+<button data-v="H"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16v-5M11 16V5M16 16V9M20 16v-3"/></svg><span>Historique</span></button>
+<button data-v="R"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Réglages</span></button>
+</nav>
+<main>
+<header><h1 id="h1">Accueil</h1><span class="demo" id="demo" hidden>Données fictives</span><button id="choixperiode" aria-haspopup="dialog"><svg viewBox="0 0 24 24" class="ic"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></svg><span id="nomperiode">30 derniers jours</span><svg viewBox="0 0 24 24" class="ic chev"><path d="M7 10l5 5 5-5"/></svg></button><button id="voyant" class="voyant" aria-haspopup="dialog"><i></i><span>WifiTIC…</span></button></header>
+
+<div id="pageA" class="grille" hidden>
+<section class="hero large"><div class="heros"><p class="sur" id="surtitre">À ce rythme, un mois te coûte</p><p class="grand" id="coutmois">…</p><p class="quand" id="souscout"></p><p class="live" id="live" hidden><i></i><b id="total"></b> en ce moment</p><p class="quand" id="quand"></p></div><div id="scene"></div><div class="puces" id="jauges"></div></section>
+<section class="large" id="gourmands"><div class="tete"><h2 id="titregourmands">Les plus gourmands</h2></div><p class="n" id="attente" role="status">Analyse en cours, jusqu'à une trentaine de secondes…</p><div class="podium" id="podium"></div><div class="bande" id="bande"></div></section>
+<section class="large" id="energie" hidden></section>
+<section class="large alerte" id="constats" hidden></section>
+<section class="large"><div class="tete"><h2>En clair</h2></div><div id="bilan"></div><div class="chiffres" id="chiffres"></div></section>
+<section class="large mes"><div class="tete"><h2>Tout le classement</h2><span class="seg" id="vuec"><button data-v="postes">Par poste</button><button data-v="lieux">Par tableau</button></span></div><p class="n" id="titrepostes"></p><div id="postes"></div><p class="n" id="notepostes"></p></section>
+<section class="large mes"><div class="tete"><h2>Consommation par jour</h2></div><p class="n lg" id="legjours"></p><div id="barres"></div><p class="n" id="note"></p></section>
+<section id="varsec" class="large mes"><div class="tete"><h2>Pourquoi certains jours consomment plus</h2></div><div id="variations"></div></section>
+</div>
+
+<div id="pageD" class="grille" hidden>
+<section class="large vide" id="videD" hidden></section>
+<section class="large mes"><div class="tete"><h2>Appareils reconnus</h2><button id="ident" class="fort">Identifier un appareil</button></div><div class="cartes" id="appareils"></div>
+<details class="n"><summary>Comment lire ces estimations</summary><p>Deux appareils de même puissance sur la même phase sont confondus, et ceux sous 300 VA restent dans la consommation permanente ou non identifiée. Les kWh d'un tableau mesuré sont déjà dans son poste. Changer un nom ou un tableau relance le calcul sur toute la période.</p></details></section>
+<section class="large mes"><div class="tete"><h2 id="titre">Journée</h2><span class="seg" id="vue"><button data-v="tableaux">Par tableau</button><button data-v="phases">Par phase</button></span><span class="pas"><button id="avant" aria-label="Jour précédent">←</button><button id="apres" aria-label="Jour suivant">→</button></span></div><p class="n lg" id="legende"></p><div id="courbe"></div></section>
+</div>
+
+<div id="pageH" class="grille" hidden>
+<section class="large"><div id="hbilan" role="status"><p class="bilan">Lecture de l'historique…</p></div><div class="chiffres" id="hchiffres"></div></section>
+<section class="large"><div class="tete"><h2>Par année</h2></div><div id="hannees"></div><details class="n"><summary>Comment c'est calculé</summary><p id="noteannees"></p></details></section>
+<section class="large"><div class="tete"><h2>Par mois</h2><span class="seg" id="unite"><button data-v="kwh">kWh</button><button data-v="jour">kWh par jour</button><button data-v="cout">€</button></span></div><div id="hmois"></div><p class="n" id="notemeteo"></p><p class="n">Trait : même période un an plus tôt, quand elle est connue. Les montants utilisent ton tarif actuel, abonnement compris.</p><details class="n"><summary>Voir le tableau</summary><table id="tmois" class="fiches"></table></details></section>
+<section><div class="tete"><h2>Structure du prix</h2></div><label class="n">Mois <select id="moisprix"></select></label><div id="hprix"></div></section>
+<section><div class="tete"><h2>Où part l'année</h2></div><div id="hrep"></div></section>
+<section class="large"><div class="tete"><h2>Comparer les années, mois par mois</h2></div><table id="hmatrice"></table><p class="n">En kWh, chaque mois porte le nom de celui où tombe le relevé. Orange : au moins 20 % de plus que le même mois un an plus tôt ; vert : au moins 20 % de moins.</p></section>
+<section><div class="tete"><h2>Journée type</h2></div><div id="hprofil"></div></section>
+<section><div class="tete"><h2>Pics de puissance</h2></div><div id="hpics"></div></section>
+</div>
+
+<div id="pageR" class="grille" hidden>
+<section class="large"><div class="tete"><h2>Tarifs</h2><button id="modtarifs">Modifier</button></div><div id="htarifs"></div></section>
+<section class="large"><div class="tete"><h2>Montants et factures</h2><button data-ajout="facture">Ajouter</button></div><div id="hfactures"></div></section>
+<section><div class="tete"><h2>Importer ton historique</h2></div><p class="n" id="nreleves"></p><p class="n" id="nquotidien"></p><div class="actions"><button id="imprel" class="fort">Importer des fichiers</button><button data-ajout="releve">Ajouter un relevé</button></div><ul class="etatimport n" id="etatimport" role="status"></ul><details><summary>Où trouver mes fichiers ?</summary><ul class="ou"><li><b>Tous les fournisseurs</b> (Engie, Plenitude, Octopus…) : ton compte <a href="https://mon-compte-particulier.enedis.fr" target="_blank" rel="noopener noreferrer">Enedis</a>, suivi des mesures, téléchargement. Prends la consommation quotidienne en kWh.</li><li><b>EDF</b> : suivi conso, bouton de téléchargement. Le ZIP s'importe tel quel.</li><li><b>TotalEnergies</b> : fichier « Mes relèves ».</li><li><b>Autre fichier</b> CSV ou Excel : tu choisiras les colonnes.</li></ul></details><input type="file" id="frel" hidden multiple accept=".csv,.xlsx,.zip,.txt"><details class="n"><summary>Voir les relevés</summary><table id="hreleves"></table></details></section>
+<section id="transfert"><div class="tete"><h2>Base de données : télécharger, remplacer</h2></div><p class="n dansdemo" hidden>Indisponible dans la démo : il n'y a que des données fictives. Le bouton est actif sur ta vraie installation.</p><p class="n">Un seul fichier contient les mesures, les appareils nommés, les relevés, les montants et les tarifs. Pour changer de serveur : télécharge-le ici, puis envoie-le depuis cette même page sur le nouveau. Les mots de passe et réglages de config.json n'y sont pas.</p><div class="actions"><button id="telbase">Télécharger la base</button><button id="envbase">Remplacer par un fichier</button></div><input type="file" id="fbase" accept=".gz,.db" hidden><p id="etatbase" role="status"></p></section>
+<section id="meteo"><div class="tete"><h2>Météo</h2></div><p class="n" id="etatmeteo"></p><form id="fmeteo" class="ligne"><input name="nom" placeholder="Ta commune" aria-label="Commune" required minlength="2"><button>Chercher</button></form><div class="choix" id="communes"></div><p class="n">Sert à savoir si une hausse vient du froid ou de la chaleur. Le nom cherché, puis une position arrondie à environ 10 km, sont envoyés à Open-Meteo. Rien d'autre.</p></section>
+<section id="claude"><div class="tete"><h2>Connecter Claude</h2></div><p class="n">Une clé permet à Claude de consulter tes données, ou aussi d'ajouter des relevés, de nommer un appareil et de lancer une sauvegarde. Il ne peut rien supprimer ni remplacer. Ce qu'il consulte est envoyé à Anthropic.</p><p class="n dansdemo" hidden>Indisponible dans la démo.</p><div id="cles"></div></section>
+<section><div class="tete"><h2>Apparence</h2></div><span class="seg" id="theme"><button data-v="clair">Clair</button><button data-v="sombre">Sombre</button><button data-v="auto">Comme l'appareil</button></span></section>
+<section><div class="tete"><h2>Installer sur ton téléphone</h2></div><p class="n">iPhone et iPad : dans Safari, bouton Partager, puis « Sur l'écran d'accueil ». Android : dans Chrome, menu, puis « Installer l'application ».</p></section>
+</div>
+</main>
+<dialog id="etatwifi" aria-label="État du WifiTIC"></dialog><dialog id="dperiode" aria-label="Choisir une période"></dialog><dialog id="saisie" aria-label="Saisie"></dialog><datalist id="lieux"></datalist><dialog id="assist" aria-label="Identifier un appareil"></dialog><div id="bulle"></div>
+<script src="pictos.js"></script><script src="guide.js"></script><script src="app.js"></script>
+</body>
+</html>

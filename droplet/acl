@@ -1,0 +1,13 @@
+# Le module peut seulement publier, le programme seulement lire.
+user wifitic
+topic write wifitic/#
+topic write /wifitic/#
+
+# Capteurs des tableaux (Shelly) : une ligne « sujet » par capteur dans la configuration.
+user shelly
+topic write tableaux/#
+
+user conso
+topic read tableaux/#
+topic read wifitic/#
+topic read /wifitic/#

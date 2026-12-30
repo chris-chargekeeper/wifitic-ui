@@ -1,0 +1,911 @@
+"""Analyse des mesures : quel poste coûte le plus, et lequel fait varier la consommation.
+
+Un « poste » est, par ordre de fiabilité : un tableau mesuré par un capteur, la voiture
+(sessions de charge), un appareil reconnu dans le signal, la consommation permanente,
+et enfin ce qui reste non identifié. Leur somme est toujours le total du compteur.
+"""
+from __future__ import annotations
+
+import copy
+import statistics
+from collections import defaultdict
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+PARIS = ZoneInfo("Europe/Paris")
+VOLT = 230
+PAS = 5             # s, grille d'analyse
+TROU = 90           # s sans mesure : on considère la collecte interrompue
+SEUIL = 300         # VA, plus petite marche retenue
+CHAUFFE = 18        # °C, température extérieure sous laquelle on chauffe
+FOND, RESTE, VOITURE = "Consommation permanente", "Non identifié", "Voiture"
+MAISON = "Maison"   # tableau par défaut d'un appareil
+
+
+# ---------------------------------------------------------------- temps et affichage
+
+def local(ts):
+    return datetime.fromtimestamp(ts, PARIS)
+
+
+def minuit(ts, jours=0):
+    d = (local(ts) + timedelta(days=jours)).date()
+    return int(datetime(d.year, d.month, d.day, tzinfo=PARIS).timestamp())
+
+
+def decouper(debut, fin, heure=False):
+    """Découpe [debut, fin[ aux heures ou aux jours : (instant, secondes)."""
+    while debut < fin:
+        borne = debut - debut % 3600 + 3600 if heure else minuit(debut, 1)
+        yield debut, min(borne, fin) - debut
+        debut = borne
+
+
+def va(x):
+    return f"{x / 1000:.1f} kVA".replace(".", ",") if x >= 1000 else f"{x:.0f} VA"
+
+
+def fr(x, n=1):
+    return f"{x:.{n}f}".replace(".", ",")
+
+
+def duree(s):
+    return f"{s / 60:.0f} min" if s < 5400 else f"{s / 3600:.1f} h".replace(".", ",")
+
+
+def heures_fortes(h):
+    if not sum(h):
+        return ""
+    top = sorted(sorted(range(24), key=lambda i: -h[i])[:3])
+    return ", ".join(f"{i} h" for i in top if h[i] > 0)
+
+
+# ---------------------------------------------------------------- signaux
+
+def grille(db, debut, fin, tableau=None, compteur=False):
+    """Mesures recalées tous les PAS secondes ; None marque une interruption.
+
+    Rend (instant, VA total, VA par phase, exact, W). Sans `tableau`, c'est la consommation de la maison :
+    le Linky, corrigé de la production quand elle est mesurée. `compteur` rend toujours le Linky seul.
+    """
+    if tableau is None and not compteur and (noms := sources(db, debut, fin)):
+        return maison_reelle(db, debut, fin, noms)
+    return points(db, debut, fin, tableau)
+
+
+def sources(db, debut, fin):
+    """Capteurs de production, de batterie et de réseau, si leur somme donne la consommation de la maison.
+
+    Le Linky ne voit que l'énergie achetée : sans capteur sur l'arrivée du réseau, le surplus injecté est inconnu.
+    """
+    g = dict(db.execute("SELECT DISTINCT nom,genre FROM flux WHERE ts>=? AND ts<?", (debut - TROU, fin)))
+    return sorted(g) if "reseau" in g.values() and len(g) > 1 else []
+
+
+def maison_reelle(db, debut, fin, noms):
+    """Ce que consomme la maison : réseau (acheté moins injecté), production et batterie additionnés."""
+    genres = dict(db.execute("SELECT DISTINCT nom,genre FROM flux"))
+    suiveurs = [(genres[n] == "reseau", Suiveur(points(db, debut, fin, flux=n))) for n in noms]
+    for p in points(db, debut, fin):
+        v = p and [(r, s.a(p[0]), s.vu) for r, s in suiveurs]
+        if p is None or any(x is None for _, x, _ in v):
+            yield None
+        elif not any(r and vu for r, _, vu in v):   # avant la pose du capteur réseau
+            yield p
+        else:
+            ph = tuple(sum(x[i] for _, x, _ in v) for i in range(3))
+            w = max(0, sum(ph))
+            yield p[0], w, tuple(max(0, x) for x in ph), True, w
+
+
+def points(db, debut, fin, tableau=None, flux=None):
+    if flux is not None:
+        lignes = db.execute("SELECT ts,w,p1,p2,p3,1,w FROM flux WHERE nom=? AND ts>=? AND ts<? ORDER BY ts", (flux, debut, fin))
+    elif tableau is None:
+        lignes = db.execute("SELECT ts,total,p1,p2,p3,exact,total FROM mesures WHERE ts>=? AND ts<? ORDER BY ts", (debut, fin))
+    else:
+        lignes = db.execute("SELECT ts,p1+p2+p3,p1,p2,p3,1,w FROM tableaux WHERE tableau=? AND ts>=? AND ts<? ORDER BY ts",
+                            (tableau, debut, fin))
+    prec = None
+    for l in lignes:
+        if prec is not None:
+            reste = prec[1], prec[2:5], prec[5], prec[6]
+            for t in range(-(-prec[0] // PAS) * PAS, min(l[0], prec[0] + TROU), PAS):
+                yield (t, *reste)
+            if l[0] - prec[0] > TROU:
+                yield None
+        prec = l
+    if prec is not None:
+        yield (-(-prec[0] // PAS) * PAS, prec[1], prec[2:5], prec[5], prec[6])
+
+
+class Suiveur:
+    """Lit un tableau au rythme du Linky : valeur, 0 avant sa pose, None s'il manque."""
+
+    def __init__(self, points):
+        self.points, self.cour, self.vu = points, None, None
+
+    def a(self, t):
+        while self.cour is None or self.cour[0] < t:
+            self.cour = next(self.points, (float("inf"),))
+        if self.cour[0] == t:
+            self.vu = self.cour
+            return self.cour[2]
+        if self.vu is None:
+            return 0, 0, 0
+        # En fin de mesures, un capteur a souvent quelques secondes de retard sur le Linky.
+        return self.vu[2] if self.cour[0] == float("inf") and t - self.vu[0] <= TROU else None
+
+
+def en_watts(points):
+    for p in points:
+        k = p[4] / p[1] if p and p[1] else 1
+        yield p and (p[0], p[1] * k, tuple(x * k for x in p[2]), p[3], p[4])
+
+
+def residu(db, debut, fin, tableaux):
+    """Linky moins les tableaux mesurés : ce qui reste à expliquer."""
+    # Avec du solaire, la maison est connue en watts : les tableaux doivent être soustraits dans la même unité.
+    unite = en_watts if sources(db, debut, fin) else iter
+    suiveurs = [Suiveur(unite(grille(db, debut, fin, n))) for n in tableaux]
+    for p in grille(db, debut, fin):
+        if p is None:
+            yield None
+            continue
+        autres = [s.a(p[0]) for s in suiveurs]
+        if None in autres:
+            yield None
+            continue
+        ph = tuple(max(0, x - sum(a[i] for a in autres)) for i, x in enumerate(p[2]))
+        total = max(0, p[1] - sum(sum(a) for a in autres))
+        yield p[0], total, ph, p[3], total
+
+
+# ---------------------------------------------------------------- détection
+
+def vecteurs(avant, apres, exact):
+    """Écart entre deux paliers -> une ou deux marches (phases, en VA)."""
+    d = [y - x for x, y in zip(avant[1], apres[1])]
+    fort = max(abs(x) for x in d)
+    total = apres[0] - avant[0]
+    mini = max(100 if exact else VOLT, 0.25 * fort)
+    pos = [x if x >= mini else 0 for x in d]
+    neg = [x if x <= -mini else 0 for x in d]
+    if max(pos) >= SEUIL and min(neg) <= -SEUIL:
+        return [neg, pos]                       # un arrêt et un démarrage simultanés
+    if abs(total) < SEUIL:
+        return []
+    v = pos if total > 0 else neg
+    if not any(v):
+        return []
+    if not exact:                               # ampères entiers : on recale sur le total
+        k = total / sum(v)
+        v = [x * k for x in v]
+    return [v]
+
+
+def marches(points):
+    """Repère les passages d'un palier stable à un autre."""
+    ref, palier, n, attente = None, [], 0, []
+    for p in points:
+        if p is None:
+            ref, attente = None, []
+            yield None
+            continue
+        if ref is None:
+            ref, palier, n = resume([p]), [p], 1
+            continue
+        q, r = p[2], ref[1]
+        if (abs(p[1] - ref[0]) < SEUIL and abs(q[0] - r[0]) < SEUIL
+                and abs(q[1] - r[1]) < SEUIL and abs(q[2] - r[2]) < SEUIL):
+            attente = []
+            palier.append(p)
+            n += 1
+            if n in (3, 6) or n % 12 == 0:      # le palier peut dériver lentement
+                palier = palier[-12:]
+                ref = resume(palier)
+            continue
+        attente.append(p)
+        fin = attente[-3:]
+        totaux = [x[1] for x in fin]
+        stable = len(fin) == 3 and max(totaux) - min(totaux) <= max(150, 0.08 * abs(totaux[-1]))
+        if stable or len(attente) >= 12:
+            suite = resume(fin)
+            for v in vecteurs(ref, suite, p[3]):
+                yield attente[0][0], v
+            ref, palier, n, attente = suite, fin, 3, []
+
+
+def resume(pts):
+    return (statistics.median(p[1] for p in pts),
+            [statistics.median(p[2][i] for p in pts) for i in range(3)])
+
+
+def actives(v):
+    fort = max(abs(x) for x in v)
+    return tuple(i for i, x in enumerate(v) if abs(x) >= 0.25 * fort)
+
+
+def ressemble(a, b, tol):
+    """Écart relatif entre deux signatures, ou None si elles ne correspondent pas."""
+    if actives(a) != actives(b):
+        return None
+    pa, pb = abs(sum(a)), abs(sum(b))
+    ecart = abs(pa - pb)
+    return ecart / max(pa, pb) if ecart <= max(120, tol * max(pa, pb)) else None
+
+
+def cycles(points):
+    """Associe chaque arrêt au démarrage qui lui ressemble."""
+    ouverts, faits, dernier, bas = [], [], None, {}
+
+    def fermer(o, t, v=None, complet=True):
+        moy = [(x - y) / 2 for x, y in zip(o[1], v)] if v else o[1]
+        faits.append({"debut": o[0], "fin": t, "v": moy, "va": sum(moy), "complet": complet,
+                      "en_cours": False, "kwh": sum(moy) * (t - o[0]) / 3.6e6})
+
+    def suivre():
+        nonlocal dernier
+        for p in points:
+            if p is not None:
+                dernier = p[0]
+                if ouverts and p[0] % 30 == 0:
+                    controler(p)
+            yield p
+
+    def controler(p):
+        """Ferme un appareil dont l'arrêt a été manqué : le signal est passé sous sa puissance."""
+        for o in ouverts[:]:
+            if any(x > 0 and p[2][i] < 0.7 * x for i, x in enumerate(o[1])):
+                n, t = bas.get(id(o), (0, p[0]))
+                bas[id(o)] = n + 1, t
+                if n >= 3:
+                    ouverts.remove(o)
+                    if t - o[0] >= 60:
+                        fermer(o, t, complet=False)
+            else:
+                bas.pop(id(o), None)
+
+    for m in marches(suivre()):
+        if m is None:
+            for o in ouverts:
+                fermer(o, dernier, complet=False)
+            ouverts = []
+            continue
+        t, v = m
+        if sum(v) > 0:
+            ouverts.append((t, v))
+            continue
+        notes = [(e, -o[0], o) for o in ouverts if (e := ressemble(o[1], v, 0.2)) is not None]
+        if notes:
+            o = min(notes)[2]
+            ouverts.remove(o)
+            fermer(o, t, v)
+            continue
+        for i, a in enumerate(ouverts):         # deux appareils coupés ensemble
+            b = next((b for b in ouverts[i + 1:]
+                      if ressemble([x + y for x, y in zip(a[1], b[1])], v, 0.1) is not None), None)
+            if b:
+                for o in (a, b):
+                    ouverts.remove(o)
+                    fermer(o, t)
+                break
+    for o in ouverts:
+        if dernier - o[0] >= 60:
+            fermer(o, dernier, complet=False)
+            faits[-1]["en_cours"] = True
+    return sorted(faits, key=lambda c: c["debut"])
+
+
+def regrouper(faits, connus, tableau="", limites=None):
+    """Range les cycles sous un appareil nommé, sinon par signature.
+
+    `limites` : instant à partir duquel un appareil n'est plus cherché dans ce signal.
+    """
+    limites = limites or {}
+    groupes = [{"nom": nom, "v": v, "cycles": [], "connu": True} for nom, v in connus.items()]
+    libres = []
+    for c in faits:
+        notes = [(e, i) for i, g in enumerate(groupes)
+                 if c["debut"] < limites.get(g["nom"], float("inf")) and (e := ressemble(g["v"], c["v"], 0.15)) is not None]
+        if notes:
+            groupes[min(notes)[1]]["cycles"].append(c)
+        else:
+            libres.append(c)
+    amas = []
+    for c in sorted(libres, key=lambda c: c["va"]):
+        g = next((g for g in reversed(amas) if ressemble(g["v"], c["v"], 0.15) is not None), None)
+        if g is None:
+            amas.append(g := {"nom": "", "v": c["v"], "cycles": [], "connu": False})
+        g["cycles"].append(c)
+        g["v"] = [statistics.median(x["v"][i] for x in g["cycles"]) for i in range(3)]
+    return [{**g, "tableau": tableau} for g in groupes + amas if g["cycles"]]
+
+
+def resumer(g, depuis):
+    """Statistiques d'un groupe sur la période affichée."""
+    cs = [c for c in g["cycles"] if c["fin"] > depuis]
+    if not cs:
+        return None
+    durees = [c["fin"] - c["debut"] for c in cs if c["complet"]] or [c["fin"] - c["debut"] for c in cs]
+    heures = [0.0] * 24
+    for c in cs:
+        for t, part in decouper(max(depuis, c["debut"]), c["fin"], heure=True):
+            heures[local(t).hour] += c["va"] * part / 3.6e6
+    d = statistics.median(durees)
+    return {**g, "va": sum(g["v"]), "kwh": sum(heures), "nb": len(cs), "heures": heures, "duree": d,
+            "piste": piste(g["v"], d, g["tableau"]), "phases": "+".join(str(i + 1) for i in actives(g["v"]))}
+
+
+def est_pac(nom):
+    n = nom.lower()
+    return ("pac" in n.split() or "pompe à chaleur" in n) and "piscine" not in n
+
+
+def piste(v, duree, tableau=""):
+    va, ph = sum(v), actives(v)
+    if est_pac(tableau):
+        return "résistance d'appoint" if va >= 4000 else "compresseur ou eau chaude"
+    if "piscine" in tableau.lower():
+        return "filtration" if va < 1500 and duree >= 3600 else "PAC piscine" if duree >= 3600 else "plancha ou traitement"
+    if len(ph) == 3:
+        return "charge de voiture" if va >= 6000 and duree >= 1800 else "moteur triphasé, comme un forage"
+    if va >= 3000 and duree >= 3600:
+        return "charge de voiture ou gros chauffage"
+    if duree >= 3600:
+        return "chauffage, clim ou ballon" if va >= 1000 else "pompe ou clim"
+    return "four, plaque ou machine" if va >= 1500 else "pompe ou petit électroménager"
+
+
+def anormal(g, c):
+    """Cycle en cours depuis bien plus longtemps que d'habitude."""
+    finis = [x["fin"] - x["debut"] for x in g["cycles"] if x["complet"]]
+    return (c["en_cours"] and len(finis) >= 3
+            and c["fin"] - c["debut"] > max(1800, 3 * statistics.median(finis), 1.2 * max(finis)))
+
+
+# ---------------------------------------------------------------- assistant d'identification
+
+def niveau(points, t):
+    """Palier du signal juste avant l'instant t."""
+    pts = [p for p in points if p is not None and p[0] <= t]
+    if not pts or t - pts[-1][0] > TROU:
+        raise ValueError("les mesures sont interrompues, réessaie quand le direct fonctionne")
+    return resume([p for p in pts if p[0] >= t - 12] or pts[-1:]), pts[-1][3]
+
+
+def saut(bas, haut, exact):
+    """Puissance ajoutée entre deux paliers, par phase ; None si elle est trop faible."""
+    d, total = [y - x for x, y in zip(bas[1], haut[1])], haut[0] - bas[0]
+    if total < (40 if exact else VOLT):
+        return None
+    mini = max(25 if exact else VOLT / 2, 0.25 * max(d))
+    v = [x if x >= mini else 0.0 for x in d]
+    if not any(v):
+        return None
+    return v if exact else [x * total / sum(v) for x in v]
+
+
+def identifier(db, temps, tableaux):
+    """Cherche ce qui s'est arrêté puis remis en marche.
+
+    `temps` : instants où l'appareil tournait, était éteint, puis tournait de nouveau.
+    """
+    marche, arret, reprise = temps
+    if not marche < arret < reprise <= marche + 3600:
+        raise ValueError("étapes incohérentes")
+    trouves, douteux = [], False
+    for n in [*tableaux, None]:
+        a, b = marche - 200, reprise + 1
+        points = list(grille(db, a, b, n) if n else residu(db, a, b, tableaux))
+        try:
+            (haut, e1), (bas, e2), (haut2, e3) = (niveau(points, t) for t in temps)
+        except ValueError:
+            if n:                                   # un capteur en panne n'empêche pas de chercher ailleurs
+                continue
+            raise
+        exact = e1 and e2 and e3
+        x, y = saut(bas, haut, exact), saut(bas, haut2, exact)
+        if x and y and actives(x) == actives(y) and abs(sum(x) - sum(y)) <= max(40, 0.3 * max(sum(x), sum(y))):
+            trouves.append({"tableau": n or "", "v": [(i + j) / 2 for i, j in zip(x, y)]})
+        elif (x and sum(x) >= SEUIL) or (y and sum(y) >= SEUIL):
+            douteux = True
+    trouves.sort(key=lambda f: -sum(f["v"]))
+    if not trouves:
+        return {"etat": "instable" if douteux else "rien"}
+    if len(trouves) > 1 and sum(trouves[1]["v"]) > 0.3 * sum(trouves[0]["v"]):
+        return {"etat": "plusieurs"}
+    f = trouves[0]
+    va_ = sum(f["v"])
+    return {**f, "etat": "trouve", "va": va_, "phases": "+".join(str(i + 1) for i in actives(f["v"])), "suivi": va_ >= SEUIL}
+
+
+# ---------------------------------------------------------------- prix
+
+def tarif(prix):
+    """Prix du kWh par quart d'heure de la journée, ou None s'il n'est pas renseigné."""
+    if not prix:
+        return None
+    if isinstance(prix, (int, float)):
+        return [float(prix)] * 96
+    if "hp" not in prix:
+        return [float(prix["base"])] * 96
+    table = [float(prix["hp"])] * 96
+    for plage in prix.get("heures_creuses", []):
+        a, b = ((int(h) * 60 + int(m)) // 15 for h, m in (x.strip().split(":") for x in plage.split("-")))
+        for q in range(a, b if b > a else b + 96):
+            table[q % 96] = float(prix["hc"])
+    return table
+
+
+def quart(ts):
+    d = local(ts)
+    return d.hour * 4 + d.minute // 15
+
+
+def prix_moyen(table, a, b):
+    if not table:
+        return 0.0
+    points = range(int(a), max(int(a) + 1, int(b)), 900)
+    return sum(table[quart(t)] for t in points) / len(points)
+
+
+# ---------------------------------------------------------------- énergie par jour
+
+class Cumul:
+    """Laisse passer un signal en cumulant énergie, coût et couverture par jour."""
+
+    def __init__(self, table):
+        self.table, self.kwh, self.cout, self.vus = table, defaultdict(float), defaultdict(float), defaultdict(int)
+        self.nuits, self.profil, self.exact, self.dernier = defaultdict(list), [[0.0] * 4 for _ in range(24)], True, None
+
+    def suivre(self, points):
+        cle = jour = h = None
+        prix = 0.0
+        for p in points:
+            if p is not None:
+                if p[0] // 900 != cle:          # les changements d'heure tombent sur un quart d'heure
+                    cle, d = p[0] // 900, local(p[0])
+                    jour, h = d.date().isoformat(), d.hour
+                    prix = self.table[h * 4 + d.minute // 15] if self.table else 0.0
+                k = p[4] * PAS / 3.6e6
+                self.kwh[jour] += k
+                self.cout[jour] += k * prix
+                self.vus[jour] += PAS
+                r, q = self.profil[h], p[2]
+                r[0] += q[0]
+                r[1] += q[1]
+                r[2] += q[2]
+                r[3] += 1
+                if 1 <= h < 5:
+                    self.nuits[jour].append(p[1])
+                self.exact = self.exact and p[3]
+                self.dernier = p[0]
+            yield p
+
+    def lire(self, points):
+        for _ in self.suivre(points):
+            pass
+        return self
+
+
+def par_index(db, debut, fin, tableau=None, flux=None):
+    """kWh par jour d'après le compteur d'énergie, insensible aux petites coupures."""
+    table, filtre, args = ("mesures", "", ()) if tableau is None else ("tableaux", "tableau=? AND", (tableau,))
+    col = "idx"
+    if flux:
+        table, filtre, args, col = "flux", "nom=? AND", flux[:1], {"plus": "plus", "moins": "moins"}[flux[1]]
+
+    def a(t):
+        l = db.execute(f"SELECT ts,{col} FROM {table} WHERE {filtre} ts<=? AND {col} IS NOT NULL ORDER BY ts DESC LIMIT 1", (*args, t)).fetchone()
+        return l[1] if l and t - l[0] <= 600 else None
+    out, t = {}, debut
+    while t < fin:
+        suite = minuit(t, 1)
+        x, y = a(t), a(min(suite, fin))
+        if x is not None and y is not None and y >= x:
+            out[jour_de(t)] = (y - x) / 1000
+        t = suite
+    return out
+
+
+def par_flux(db, debut, fin, table):
+    """kWh de chaque jour : produit, chargé, déchargé, acheté, injecté, et coût de l'achat."""
+    out = defaultdict(lambda: defaultdict(float))
+    sens = {"production": ("produit", None), "batterie": ("decharge", "charge"), "reseau": ("achete", "injecte")}
+    for nom, genre in db.execute("SELECT DISTINCT nom,genre FROM flux WHERE ts>=? AND ts<?", (debut, fin)).fetchall():
+        plus, moins = sens[genre]
+        somme = defaultdict(lambda: [0.0, 0.0, 0.0])
+        lignes = db.execute("SELECT ts,w FROM flux WHERE nom=? AND ts>=? AND ts<? ORDER BY ts", (nom, debut, fin)).fetchall()
+        for (a, w), (b, _) in zip(lignes, lignes[1:]):
+            k, s = w * min(b - a, TROU) / 3.6e6, somme[jour_de(a)]
+            s[k < 0] += abs(k)
+            s[2] += max(0, k) * (table[quart(a)] if table else 0)
+        index = [par_index(db, debut, fin, flux=(nom, c)) for c in ("plus", "moins")]
+        for j, (x, y, cout) in somme.items():       # l'index du capteur survit aux coupures
+            vrai = index[0].get(j, x)
+            out[j][plus] += vrai
+            if moins:
+                out[j][moins] += index[1].get(j, y)
+            if genre == "reseau":
+                out[j]["cout"] += cout * (vrai / x if x else 1)
+    return out
+
+
+def energie(ici, genres, moyen):
+    """Bilan de la production sur la période affichée ; None sans panneaux ni batterie."""
+    if not {"production", "batterie"} & set(genres):
+        return None
+    s = {k: sum(j["flux"].get(k, 0) for j in ici) for k in ("produit", "charge", "decharge", "injecte")}
+    out = {**s, "complet": "reseau" in genres, "batterie": "batterie" in genres, "production": "production" in genres,
+           "par_jour": [j["flux"].get("produit", 0) for j in ici]}
+    if out["complet"]:
+        conso, achat = sum(j["kwh"] for j in ici), sum(j["achete"] for j in ici)
+        out.update(garde=max(0, s["produit"] - s["injecte"]), autonomie=max(0, 1 - achat / conso) if conso else 0,
+                   evite=max(0, conso - achat) * moyen if moyen else None)
+    return out
+
+
+def jour_de(ts):
+    return local(ts).date().isoformat()
+
+
+# ---------------------------------------------------------------- analyse
+
+def lire_signaux(db, jours, maintenant, table):
+    """Partie longue : relit les mesures et repère les cycles, sans rien savoir des noms d'appareils."""
+    fin = int(maintenant) + 1 if maintenant else int(datetime.now().timestamp()) + 1
+    debut = minuit(fin, -2 * jours)
+    noms = [n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux WHERE ts>=? AND ts<? ORDER BY tableau", (debut, fin))]
+    linky, maison, tabs = Cumul(table), Cumul(table), {}
+    for n in noms:
+        c = Cumul(table)
+        # Un « cycle » de plus d'un jour est la dérive d'un appareil à puissance variable.
+        courts = [x for x in cycles(c.suivre(grille(db, debut, fin, n))) if x["fin"] - x["debut"] < 86400]
+        premier, = db.execute("SELECT min(ts) FROM tableaux WHERE tableau=?", (n,)).fetchone()
+        tabs[n] = {"cumul": c, "index": par_index(db, debut, fin, n), "premier": premier, "cycles": courts}
+    if noms:
+        linky.lire(grille(db, debut, fin))
+        faits = cycles(maison.suivre(residu(db, debut, fin, noms)))
+    else:
+        faits = cycles(linky.suivre(grille(db, debut, fin)))
+        maison = linky
+    return {"debut": debut, "fin": fin, "noms": noms, "linky": linky, "maison": maison, "tabs": tabs, "cycles": faits}
+
+
+def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
+    """Analyse les `jours` derniers jours et les compare aux `jours` précédents.
+
+    `signaux` évite de relire les mesures quand seuls des noms ou des tableaux ont changé.
+    """
+    table = tarif(prix)
+    # 1. Le Linky, puis chaque tableau, puis ce qui reste une fois les tableaux retirés.
+    x = signaux or lire_signaux(db, jours, maintenant, table)
+    debut, fin, noms, tabs, faits = x["debut"], x["fin"], x["noms"], x["tabs"], x["cycles"]
+    courant = minuit(fin, -jours)
+    maison = copy.deepcopy(x["maison"])             # les totaux du Linky sont complétés plus bas
+    linky = maison if x["maison"] is x["linky"] else copy.deepcopy(x["linky"])
+    declares = {nom: ([a, b, c], lieu or MAISON) for nom, a, b, c, lieu in db.execute("SELECT nom,p1,p2,p3,tableau FROM appareils")}
+    groupes = []
+    for n in noms:
+        groupes += regrouper(tabs[n]["cycles"], {a: v for a, (v, lieu) in declares.items() if lieu == n}, n)
+
+    refait = defaultdict(float)
+    for a, b, wh, src in db.execute("SELECT debut,fin,wh,source FROM reconstitue WHERE debut>=? AND debut<?", (debut, fin)):
+        for t, s in decouper(a, b):
+            j, k = jour_de(t), wh * s / (b - a) / 1000
+            refait[j] += k
+            linky.kwh[j] += k
+            linky.cout[j] += k * prix_moyen(table, t, t + s)
+            linky.vus[j] += s if src == "historique" else 0   # sans historique, la répartition reste inconnue
+
+    # 2. La voiture : sessions de charge, et leur trace retirée des appareils à identifier.
+    kwh, cout = defaultdict(lambda: defaultdict(float)), defaultdict(lambda: defaultdict(float))
+    sessions = db.execute("SELECT debut,fin,kwh FROM sessions WHERE fin>? AND debut<?", (debut, fin)).fetchall()
+    for a, b, k in sessions:
+        for t, s in decouper(a, b):
+            if t >= debut:
+                part = k * s / max(1, b - a)
+                kwh[VOITURE][jour_de(t)] += part
+                cout[VOITURE][jour_de(t)] += part * prix_moyen(table, t, t + s)
+    # Un four allumé pendant la charge reste un four : seules les fortes puissances sont celles de la voiture.
+    faits = [c for c in faits if c["va"] < 1300 or not any(
+        min(b, c["fin"]) - max(a, c["debut"]) > 0.7 * (c["fin"] - c["debut"])
+        and c["va"] >= 0.3 * k * 3.6e6 / max(1, b - a) for a, b, k in sessions)]
+    # Un appareil d'un tableau mesuré n'est cherché ici que pour la période d'avant le capteur,
+    # sauf si le capteur ne l'a jamais vu : il est alors sans doute rattaché au mauvais tableau.
+    vus = {g["nom"] for g in groupes if g["connu"]}
+    limites = {a: tabs[lieu]["premier"] for a, (_, lieu) in declares.items() if a in vus}
+    groupes += regrouper(faits, {a: v for a, (v, _) in declares.items()}, "", limites)
+    for g in groupes:
+        g["lieu"] = g["tableau"] or (declares[g["nom"]][1] if g["connu"] else MAISON)
+        g["ailleurs"] = (g["connu"] and not g["tableau"] and g["lieu"] in noms and g["nom"] not in vus
+                         and any(c["debut"] > tabs[g["lieu"]]["premier"] for c in g["cycles"]))
+    groupes.sort(key=lambda g: -sum(c["kwh"] for c in g["cycles"]))
+    libres = 0
+    for g in groupes:
+        if not g["connu"]:
+            libres += 1
+            g["nom"] = f"G{libres}"
+
+    # 3. Répartition jour par jour ; la somme des postes est le total du compteur.
+    totaux = par_index(db, debut, fin)
+    flux = par_flux(db, debut, fin, table)
+    reels = bool(sources(db, debut, fin))
+    genres = {g for g, in db.execute("SELECT DISTINCT genre FROM flux WHERE ts>=? AND ts<?", (courant, fin))}
+    vides = {j: statistics.quantiles(x, n=10)[0] for j, x in maison.nuits.items() if len(x) >= 720}
+    fond_ref = statistics.median(vides.values()) if vides else 0
+    brut = defaultdict(lambda: defaultdict(float))      # estimations en VA des appareils de la maison
+    bprix = defaultdict(lambda: defaultdict(float))
+    for g in groupes:
+        if g["tableau"] or (g["nom"] == VOITURE and sessions):
+            continue
+        for c in g["cycles"]:
+            for t, s in decouper(c["debut"], c["fin"]):
+                k = c["va"] * s / 3.6e6
+                brut[g["nom"]][jour_de(t)] += k
+                bprix[g["nom"]][jour_de(t)] += k * prix_moyen(table, t, t + s)
+    temps = dict(db.execute("SELECT jour,t FROM temperatures"))
+    journees = []
+    for j in sorted(linky.kwh):
+        moyen = linky.cout[j] / linky.kwh[j] if linky.kwh[j] else 0
+        total = achete = totaux.get(j, linky.kwh[j])
+        ratio, x = 1, flux.get(j, {})
+        if reels and "achete" in x:                 # une part de la consommation n'est pas achetée
+            achete = totaux.get(j, x["achete"])
+            total = max(0, achete + x.get("produit", 0) + x.get("decharge", 0) - x.get("charge", 0) - x.get("injecte", 0))
+            paye = x["cout"] * (achete / x["achete"] if x["achete"] else 1)
+            ratio = min(1, paye / (total * moyen)) if total * moyen else 1
+        moyen *= ratio                              # chaque appareil profite du soleil à part égale, jour par jour
+        partiel = j == jour_de(fin) or linky.vus[j] < 23 * 3600 * 0.98
+        complet = not partiel
+        reste, reste_cout = total, total * moyen
+        for n, x in tabs.items():
+            c = x["cumul"]
+            k = min(reste, x["index"].get(j, c.kwh[j]))
+            p = c.cout[j] / c.kwh[j] * ratio if c.kwh[j] else moyen
+            kwh[n][j], cout[n][j] = k, k * p
+            reste, reste_cout = reste - k, reste_cout - k * p
+            pose = jour_de(x["premier"]) < j
+            complet = complet and pose and (j in x["index"] or c.vus[j] >= 0.95 * linky.vus[j])
+        cout[VOITURE][j] *= ratio
+        # Le signal est en VA, le compteur en Wh : on recale les estimations sur le compteur.
+        facteur = min(1.05, max(0.4, reste / maison.kwh[j])) if maison.kwh[j] else 1
+        if kwh[VOITURE][j] > reste:
+            cout[VOITURE][j] *= reste / kwh[VOITURE][j]
+            kwh[VOITURE][j] = reste
+        reste, reste_cout = reste - kwh[VOITURE][j], reste_cout - cout[VOITURE][j]
+        estimes = {n: (d[j] * facteur, bprix[n][j] * facteur * ratio) for n, d in brut.items() if d[j]}
+        f = min(vides.get(j, fond_ref), 1.3 * fond_ref) * maison.vus[j] / 3.6e6 * facteur
+        estimes[FOND] = (f, f * ratio * (statistics.mean(table) if table else 0))
+        somme = sum(k for k, _ in estimes.values())
+        ajuste = min(1, reste / somme) if somme else 1
+        somme_cout = sum(p for _, p in estimes.values()) * ajuste
+        rabais = max(0, reste_cout) / somme_cout if somme_cout > reste_cout else 1    # jamais plus que le total du jour
+        for n, (k, p) in estimes.items():
+            kwh[n][j], cout[n][j] = k * ajuste, p * ajuste * rabais
+            reste, reste_cout = reste - k * ajuste, reste_cout - cout[n][j]
+        kwh[RESTE][j], cout[RESTE][j] = max(0, reste), max(0, reste_cout)
+        journees.append({"jour": j, "kwh": total, "cout": total * moyen, "index": j in totaux, "refait": refait[j],
+                         "voiture": kwh[VOITURE][j], "partiel": partiel, "complet": complet, "temp": temps.get(j),
+                         "achete": achete, "flux": dict(flux.get(j, {}))})
+
+    # 4. Lecture : classement, variations, climat, points à vérifier.
+    d0 = jour_de(courant)
+    ici, avant = [j for j in journees if j["jour"] >= d0], [j for j in journees if j["jour"] < d0]
+    affiches = [r for g in groupes if (r := resumer(g, courant))]
+    r = {"debut": courant, "fin": fin, "jours": ici, "groupes": affiches, "fond": fond_ref, "fonds": vides,
+         "exact": linky.exact, "derniere": linky.dernier, "tableaux": noms, "prix": bool(table),
+         "nb": max([i + 1 for l in linky.profil for i in range(3) if l[i]], default=1)}
+    r["postes"] = classer(kwh, cout, ici, avant, noms, affiches, bool(sessions))
+    r["par_jour"] = {p["nom"]: [kwh[p["nom"]][j["jour"]] for j in ici] for p in r["postes"]}
+    r["variations"] = variations(kwh, ici, r["postes"])
+    r["climat"] = climat(kwh, avant + ici, noms)
+    achat = sum(j["achete"] for j in ici)
+    r["energie"] = energie(ici, genres, sum(j["cout"] for j in ici) / achat if table and achat else None)
+    r["constats"] = constats(r, table, kwh, cout, sessions)
+    r["lieux"] = par_lieu(r["postes"], affiches, noms)
+    presents = {g["nom"] for g in affiches}
+    r["absents"] = [{"nom": n, "v": v, "lieu": lieu} for n, (v, lieu) in declares.items() if n not in presents]
+    r["alertes"] = [c["texte"] for c in r["constats"] if c["urgent"]]
+    r["bilan"] = bilan(r)
+    return r
+
+
+def classer(kwh, cout, ici, avant, tableaux, groupes, sessions):
+    js, plein = [j["jour"] for j in ici], [j["jour"] for j in ici if j["complet"]]
+    passe = [j["jour"] for j in avant if j["complet"]]
+    total = sum(j["kwh"] for j in ici) or 1
+    total_cout = sum(j["cout"] for j in ici)
+    par_nom, out = {g["nom"]: g for g in groupes if not g["tableau"]}, []
+    for n in list(kwh):
+        k, c = sum(kwh[n][j] for j in js), sum(cout[n][j] for j in js)
+        if k < 0.05:
+            continue
+        g = par_nom.get(n)
+        genre = ("mesuré" if n in tableaux else "sessions" if n == VOITURE and sessions else
+                 "permanent" if n == FOND else "reste" if n == RESTE else "reconnu" if g and g["connu"] else "à nommer")
+        out.append({
+            "nom": n, "genre": genre, "kwh": k, "cout": c, "part": c / total_cout if total_cout else k / total,
+            "piste": g["piste"] if g and not g["connu"] else None,
+            "jour": statistics.mean(kwh[n][j] for j in plein) if plein else None,
+            "avant": statistics.mean(kwh[n][j] for j in passe) if len(passe) >= 5 else None,
+            "details": [x["nom"] for x in groupes if x["tableau"] == n] if n in tableaux else []})
+    return sorted(out, key=lambda p: (p["genre"] == "reste", -p["cout"], -p["kwh"]))
+
+
+def par_lieu(postes, groupes, mesures):
+    """Les mêmes coûts, regroupés par tableau électrique."""
+    lieu = {g["nom"]: g["lieu"] for g in groupes if not g["tableau"]}
+    out = {}
+    for p in postes:
+        n = p["nom"] if p["nom"] in mesures or p["nom"] == VOITURE else lieu.get(p["nom"], MAISON)
+        x = out.setdefault(n, {"nom": n, "kwh": 0, "cout": 0, "part": 0, "mesure": n in mesures or n == VOITURE and p["genre"] == "sessions",
+                               "appareils": list(p["details"])})
+        for k in ("kwh", "cout", "part"):
+            x[k] += p[k]
+        if p["nom"] != n and p["nom"] not in x["appareils"]:
+            x["appareils"].append(p["nom"])
+    return sorted(out.values(), key=lambda x: (-x["cout"], -x["kwh"]))
+
+
+def variations(kwh, ici, postes):
+    """Part de chaque poste dans les écarts d'un jour à l'autre (covariance avec le total)."""
+    js = sorted((j for j in ici if j["complet"]), key=lambda j: j["kwh"])
+    if len(js) < 7:
+        return None
+    tot = [j["kwh"] for j in js]
+    moy, tiers = statistics.mean(tot), len(js) // 3
+    var = sum((x - moy) ** 2 for x in tot)
+    if not moy or (var / len(js)) ** 0.5 < 0.05 * moy:
+        return None
+    out = []
+    for p in postes:
+        x = [kwh[p["nom"]][j["jour"]] for j in js]
+        m = statistics.mean(x)
+        out.append({"nom": p["nom"], "genre": p["genre"], "part": sum((a - m) * (b - moy) for a, b in zip(x, tot)) / var,
+                    "calme": statistics.mean(x[:tiers]), "fort": statistics.mean(x[-tiers:])})
+    return {"postes": sorted(out, key=lambda v: -v["part"]), "jours": len(js),
+            "calme": statistics.mean(tot[:tiers]), "fort": statistics.mean(tot[-tiers:])}
+
+
+def climat(kwh, journees, tableaux):
+    """Compare les 7 derniers jours à ce que la température laissait attendre."""
+    js = [j for j in journees if j["complet"] and j["temp"] is not None]
+    if len(js) < 17:
+        return []
+    ref, recents, out = js[:-7], js[-7:], []
+    froid = lambda j: max(0, CHAUFFE - j["temp"])
+    x = [froid(j) for j in ref]
+    mx = statistics.mean(x)
+    sxx = sum((a - mx) ** 2 for a in x)
+    if sxx < 4 * len(x) or statistics.mean(froid(j) for j in recents) > max(x) + 2:
+        return []                                   # pas assez de contraste pour conclure
+    for n in tableaux or [None]:
+        val = lambda j: kwh[n][j["jour"]] if n else j["kwh"]
+        y = [val(j) for j in ref]
+        my = statistics.mean(y)
+        syy = sum((b - my) ** 2 for b in y)
+        sxy = sum((a - mx) * (b - my) for a, b in zip(x, y))
+        if sxy <= 0 or not syy or (r2 := sxy * sxy / sxx / syy) < 0.3:
+            continue
+        pente = sxy / sxx
+        out.append({"nom": n, "r2": r2, "degre": pente,
+                    "attendu": statistics.mean(my + pente * (froid(j) - mx) for j in recents),
+                    "constate": statistics.mean(val(j) for j in recents)})
+    return out
+
+
+def constats(r, table, kwh, cout, sessions):
+    """Points à vérifier, avec leur coût mensuel quand il est calculable."""
+    out, js = [], [j["jour"] for j in r["jours"]]
+    prix = statistics.mean(table) if table else None
+    moyen = (sum(j["cout"] for j in r["jours"]) / (sum(j["kwh"] for j in r["jours"]) or 1)) if table else None
+
+    appoints = set()
+
+    def ajouter(titre, texte, mois=None, urgent=False, action=None, sujet=None):
+        """mois : argent concerné, pas une économie garantie. sujet : appareil visé, pour son illustration."""
+        out.append({"titre": titre, "texte": texte, "mois": mois, "urgent": urgent, "action": action or titre, "sujet": sujet})
+
+    if r["derniere"] and r["fin"] - r["derniere"] > 600:
+        ajouter("Collecte arrêtée", f"Aucune mesure depuis le {local(r['derniere']):%d/%m à %H:%M} : vérifie le WifiTIC et le collecteur.", urgent=True)
+    for g in r["groupes"]:
+        if g["ailleurs"]:
+            ajouter("Tableau à corriger", f"{g['nom']} est rattaché au tableau {g['lieu']}, mais le capteur de ce tableau ne le voit pas. "
+                    "Change son tableau dans la liste des appareils.")
+        for c in g["cycles"]:
+            if anormal(g, c):
+                finis = [x["fin"] - x["debut"] for x in g["cycles"] if x["complet"]]
+                ajouter("Appareil qui ne s'arrête pas",
+                        f"{g['nom']} ({va(g['va'])}{'' if g['connu'] else ', ' + g['piste'] + ' ?'}) tourne depuis {duree(c['fin'] - c['debut'])}, "
+                        f"contre {duree(statistics.median(finis))} d'habitude. Coût indiqué s'il ne s'arrête plus.",
+                        g["va"] / 1000 * 24 * 30 * prix if prix else None, True,
+                        f"Regarde pourquoi {g['nom']} ne s'arrête plus", g["nom"] if g["connu"] else g["piste"])
+        if est_pac(g["tableau"]) and g["va"] >= 4000 and len(js):
+            k = sum(c["kwh"] for c in g["cycles"] if c["fin"] > r["debut"])
+            n = min(7, len(js))
+            recent = sum(c["kwh"] for c in g["cycles"] if c["fin"] > r["fin"] - n * 86400) / n
+            appoints.add(g["tableau"])
+            ajouter("Résistance d'appoint probable",
+                    f"{g['tableau']} : un palier fixe de {va(g['va'])} s'est déclenché {g['nb']} fois, soit {fr(k, 0)} kWh. "
+                    "Vérifie les réglages de l'appoint électrique et le compteur d'heures de la pompe à chaleur.",
+                    recent * moyen * 30 if moyen else None, recent > 3, f"Limite la résistance d'appoint de {g['tableau']}", "résistance d'appoint")
+    js_fond = sorted(r["fonds"])
+    if len(js_fond) >= 6:
+        ref, der = statistics.median(r["fonds"][j] for j in js_fond[:-1]), r["fonds"][js_fond[-1]]
+        if der > ref + 100 and der > 1.3 * ref:
+            ajouter("Consommation de fond en hausse", f"La nuit dernière : {va(der)}, contre {va(ref)} d'habitude.",
+                    (der - ref) / 1000 * 720 * prix if prix else None, True, "Cherche ce qui est resté allumé cette nuit", FOND)
+    for c in r["climat"]:
+        ecart = c["constate"] - c["attendu"]
+        if ecart > 3 and ecart > 0.2 * c["attendu"]:
+            ajouter("Plus que ce que le froid explique",
+                    f"{c['nom'] or 'La maison'} : {fr(c['constate'], 0)} kWh par jour depuis une semaine, contre {fr(c['attendu'], 0)} attendus "
+                    "à cette température." + (" Cause probable : la résistance d'appoint." if c["nom"] in appoints else ""),
+                    ecart * 30 * moyen if moyen and c["nom"] not in appoints else None, True,
+                    f"Contrôle les réglages de {c['nom'] or 'ton chauffage'}", c["nom"] or "chauffage")
+    t = [j["temp"] for j in r["jours"] if j["temp"] is not None]
+    for p in r["postes"]:
+        if "piscine" in p["nom"].lower() and p["genre"] == "mesuré" and t and statistics.mean(t) < 10 and (p["jour"] or 0) > 4:
+            ajouter("Piscine active en plein froid", f"{p['nom']} : {fr(p['jour'])} kWh par jour alors qu'il fait {fr(statistics.mean(t), 0)} °C en moyenne. "
+                    "Vérifie que la pompe à chaleur est coupée et réduis la filtration, en gardant la protection contre le gel.",
+                    p["jour"] * 30 * moyen if moyen else None, action="Mets la piscine au ralenti pour l'hiver", sujet=p["nom"])
+        if p["nom"] == RESTE and p["part"] > 0.25:
+            ajouter("Une part reste inexpliquée", f"{p['part'] * 100:.0f} % de la consommation n'est pas identifiée. "
+                    "Nommer les groupes ou mesurer un tableau de plus permettrait de l'expliquer.")
+    if table and max(table) > min(table) and sessions:
+        kv, cv = sum(kwh[VOITURE][j] for j in js), sum(cout[VOITURE][j] for j in js)
+        trop = cv - kv * min(table)
+        if kv and trop > 0.15 * cv:
+            ajouter("Voiture chargée en heures pleines", "Programmer toute la charge en heures creuses réduirait son coût.", trop * 30 / len(js),
+                    action="Charge la voiture en heures creuses", sujet=VOITURE)
+    e = r["energie"]
+    if e and e["complet"] and len(js) >= 3 and e["injecte"] > 0.2 * e["produit"] > 0:
+        ajouter("Surplus solaire peu utilisé", f"{fr(e['injecte'], 0)} kWh sur {fr(e['produit'], 0)} produits sont partis vers le réseau. "
+                "Lance l'eau chaude, la filtration, la voiture ou les machines en milieu de journée. Le montant ne déduit pas une éventuelle revente.",
+                e["injecte"] * 30 / len(js) * prix if prix else None, action="Décale des usages aux heures de soleil", sujet="panneaux solaires")
+    if r["fond"] > 300 and prix:
+        ajouter("Consommation permanente", f"{va(r['fond'])} tournent en continu dans la maison : frigo, lampe UV, box, veilles, ventilation. "
+                "Coupe les circuits un par un pour voir ce qui pèse.", r["fond"] / 1000 * 720 * prix,
+                action="Traque ce qui tourne jour et nuit", sujet=FOND)
+    return sorted(out, key=lambda c: (not c["urgent"], -(c["mois"] or 0)))
+
+
+def bilan(r):
+    """Les deux phrases qui répondent à la question."""
+    vrais = [p for p in r["postes"] if p["genre"] != "reste"]
+    if not vrais:
+        return []
+    p = vrais[0]
+    nom = lambda x: f"« {x['nom']} »" + (f" ({x['piste']} ?)" if x.get("piste") else "")
+    eur = f", soit {fr(p['cout'] / max(1, len(r['jours'])) * 30, 0)} € par mois à ce rythme" if r["prix"] else ""
+    out = [f"{nom(p)} est le premier poste : {p['part'] * 100:.0f} % {'du coût' if r['prix'] else 'de la consommation'}{eur}."]
+    if r["variations"]:
+        v = r["variations"]["postes"][0]
+        out.append(f"D'un jour à l'autre, c'est surtout « {v['nom']} » qui fait varier la consommation ({min(1, v['part']) * 100:.0f} % des écarts).")
+    hausses = [p for p in r["postes"] if p["avant"] is not None and p["jour"] is not None]
+    if hausses:
+        h = max(hausses, key=lambda p: p["jour"] - p["avant"])
+        d = h["jour"] - h["avant"]
+        if d > 1 and d > 0.1 * h["avant"]:
+            out.append(f"Plus forte hausse par rapport à la période précédente : « {h['nom']} », +{fr(d)} kWh par jour.")
+    return out
+
+
+def texte(r):
+    if not r["jours"]:
+        return "Pas encore de mesures."
+    out = r["bilan"] + [""]
+    for c in r["constats"]:
+        m = f" (environ {fr(c['mois'], 0)} € par mois)" if c["mois"] else ""
+        out.append(f"  {'!' if c['urgent'] else '-'} {c['titre']}{m} : {c['texte']}")
+    out += ["", f"{'Poste':<28}{'Source':<11}{'kWh':>8}{'Coût':>9}{'Part':>7}{'kWh/jour':>10}{'Avant':>8}"]
+    for p in r["postes"]:
+        out.append(f"{p['nom'][:27]:<28}{p['genre']:<11}{fr(p['kwh'], 0):>8}{fr(p['cout'], 2) + ' €' if r['prix'] else '':>9}"
+                   f"{p['part'] * 100:>5.0f} %{fr(p['jour']) if p['jour'] is not None else '':>10}{fr(p['avant']) if p['avant'] is not None else '':>8}")
+    out += ["", f"{'Appareil':<12}{'Tableau':<20}{'Phases':<8}{'Puissance':>10}{'Cycles':>8}{'Durée':>9}{'kWh':>8}  Heures / piste"]
+    for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:25]:
+        out.append(f"{g['nom'][:11]:<12}{(g['tableau'] or 'reste')[:19]:<20}{g['phases']:<8}{va(g['va']):>10}{g['nb']:>8}{duree(g['duree']):>9}"
+                   f"{fr(g['kwh']):>8}  {heures_fortes(g['heures'])}" + ("" if g["connu"] else f" ({g['piste']} ?)"))
+    return "\n".join(out)

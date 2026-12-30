@@ -1,0 +1,22 @@
+services:
+  broker:
+    image: eclipse-mosquitto:2
+    restart: unless-stopped
+    ports: ["8883:8883"]
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./acl:/mosquitto/config/acl:ro
+      - ./secrets:/mosquitto/secrets:ro
+  recepteur:
+    build: {context: .., dockerfile: droplet/Dockerfile}
+    restart: unless-stopped
+    command: recevoir
+    depends_on: [broker]
+    volumes: ["./donnees:/donnees"]
+  rapport:
+    build: {context: .., dockerfile: droplet/Dockerfile}
+    restart: unless-stopped
+    command: servir --adresse 0.0.0.0
+    # Visible seulement depuis le droplet : on y accède par un tunnel SSH.
+    ports: ["127.0.0.1:8080:8080"]
+    volumes: ["./donnees:/donnees"]

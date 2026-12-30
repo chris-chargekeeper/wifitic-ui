@@ -1,0 +1,35 @@
+# Données personnelles et secrets : ne jamais publier
+config.json
+config.*.json
+.config.json.*
+!config.exemple.json
+*.db
+*.db-*
+*.db.*
+*.sqlite*
+*.gz
+*.csv
+*.pdf
+*.xls*
+*.pem
+*.key
+*.cles
+*.collecte
+*.verrou
+*.zip
+.env*
+sauvegardes/
+secrets/
+donnees/
+droplet/secrets/
+droplet/donnees/
+releves/
+factures/
+rapport.html
+
+# Outils locaux
+.claude/
+.DS_Store
+__pycache__/
+venv/
+.venv/

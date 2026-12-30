@@ -1,0 +1,260 @@
+# Ma conso : ce que coûte chaque appareil, avec un Linky et un WifiTIC
+
+![Accueil, avec les données fictives de la démo](docs/accueil.jpg)
+
+Lit un compteur Linky avec un WifiTIC, repère les démarrages et les arrêts phase par phase, puis classe les postes par coût et explique ce qui fait varier la consommation.
+
+Projet indépendant, sans lien avec Enedis, TotalEnergies ni le fabricant du WifiTIC. Python 3.9 ou plus, sans dépendance (sauf `paho-mqtt` pour `recevoir`). Pour l'essayer sans matériel : `python3 demo.py`.
+
+Deux installations possibles :
+
+- **Chez toi** : une machine allumée en permanence interroge le WifiTIC (`servir` fait tout : lecture, analyse et interface).
+- **Sur un droplet** : le WifiTIC envoie ses mesures en MQTT chiffré (`recevoir`). Rien à laisser allumé chez toi, à part la box et le module.
+
+## Premier essai, sur le réseau de la maison
+
+Sur un Mac, double-clique sur **Ma conso.command**. Sinon :
+
+```bash
+python3 conso.py servir --ouvrir
+```
+
+Clique ensuite sur le voyant en haut de la page : un guide pas à pas connecte le WifiTIC au Wi-Fi, le cherche sur le réseau, teste la liaison et lance l'enregistrement. L'adresse et l'identifiant du boîtier sont écrits dans `config.json`, jamais dans la base ni dans les sauvegardes.
+
+Pour un démarrage automatique sur Mac, ajoute **Ma conso.command** dans Réglages Système > Général > Ouverture. Si la recherche échoue, autorise Terminal ou Python dans Confidentialité et sécurité > Réseau local.
+
+## Utilisation
+
+| Commande | Effet |
+|---|---|
+| `python3 conso.py analyser` | Classe les postes par coût, explique les variations et liste les points à vérifier |
+| `python3 conso.py nommer G1 "Forage"` | Nomme un groupe, reconnu ensuite automatiquement |
+| `python3 conso.py servir` | Lit le WifiTIC et ouvre l'interface web sur http://127.0.0.1:8080 |
+| `python3 conso.py collecter` | Lit le WifiTIC sans interface |
+| `python3 conso.py verifier` | Teste la liaison et chaque capteur |
+| `python3 demo.py` | Même interface avec une maison fictive à quatre tableaux, sans matériel, sur http://127.0.0.1:8791 |
+| `python3 demo.py --solaire --port 8793` | La même avec panneaux et batterie |
+| `python3 conso.py importer-releves f1 f2` | Importe l'historique du fournisseur ou d'Enedis |
+| `python3 conso.py rattraper` | Comble les interruptions tout de suite (sinon fait en arrière-plan) |
+| `python3 conso.py importer-zaptec f.csv --debut "Col A" --fin "Col B" --kwh "Col C"` | Importe les charges ; indique les noms de colonnes du fichier |
+
+Les numéros G1, G2... peuvent changer d'une analyse à l'autre : nomme un groupe juste après `analyser`.
+
+## Connecter le WifiTIC au Wi-Fi
+
+D'après la notice du fabricant (révision 1.2 du 24/03/2025). Le module ne capte que le **2,4 GHz**.
+
+1. Au premier démarrage, le voyant clignote en rouge et le module crée un Wi-Fi `wifiTIC_XXXXXX`.
+2. Connecte un téléphone ou un ordinateur à ce Wi-Fi, et reste dessus même s'il annonce « pas d'accès Internet ».
+3. Ouvre `http://192.168.123.1` (ou `http://192.168.1.1` si son logiciel est antérieur à la version 1.5.0).
+4. Configuration > Réseau : choisis le réseau 2,4 GHz, saisis sa clé, puis Appliquer.
+5. Rouge fixe : connecté au Wi-Fi. Vert fixe : le compteur est lu. Vert clignotant : pas de données du compteur.
+6. Cherche l'adresse du module dans la box ou la borne Wi-Fi, réserve-la, et mets-la dans `hote`.
+
+Pour recommencer : appuie entre 5 et 10 secondes sur le bouton. L'historique est conservé.
+
+## Coûts, tableaux et météo
+
+Tout se règle dans `config.json` :
+
+```json
+"prix": {"hp": 0.21, "hc": 0.16, "heures_creuses": ["22:00-06:00"]},
+"meteo": {"latitude": 48.9, "longitude": 2.4},
+"tableaux": [
+  {"nom": "PAC chauffage", "hote": "192.168.1.51"},
+  {"nom": "Piscine", "hote": "192.168.1.52", "phases": [1, 2, 3]}
+]
+```
+
+- **`prix`** : un nombre pour un prix unique, ou la forme ci-dessus avec les valeurs de ton contrat. L'abonnement n'est pas compté.
+- **`tableaux`** : un Shelly Pro 3EM en mode triphasé par tableau. `phases` indique à quelle phase du Linky correspondent ses voies A, B et C. Mets « PAC » dans le nom du tableau de la pompe à chaleur : c'est ce qui active la recherche de la résistance d'appoint. Sur un droplet, remplace `hote` par `sujet` (par exemple `tableaux/pac`), le préfixe MQTT réglé dans le Shelly, avec l'envoi des changements d'état activé et le compte `shelly`.
+- **`meteo`** : facultatif, se choisit plutôt dans Réglages. Envoie la position, arrondie à environ 10 km, à Open-Meteo. Chaque mois affiche alors sa température, et le programme dit si la météo peut expliquer une hausse.
+
+## Panneaux solaires et batterie
+
+Un capteur Shelly Pro 3EM peut aussi mesurer ce qui produit. Ajoute `genre` à son entrée dans `tableaux` :
+
+```json
+{"nom": "Réseau", "hote": "192.168.1.60", "genre": "reseau"},
+{"nom": "Panneaux", "hote": "192.168.1.61", "genre": "production"},
+{"nom": "Batterie", "hote": "192.168.1.62", "genre": "batterie", "inverse": true}
+```
+
+- Convention : positif quand l'énergie entre dans la maison (achat, production, décharge). `inverse` retourne une pince posée dans l'autre sens.
+- Le capteur `reseau` est nécessaire pour connaître l'injection et la vraie consommation : sans lui, rien n'est inventé.
+- Testé seulement avec des données simulées.
+
+## L'interface
+
+- **Accueil** : ce que coûte un mois, les appareils les plus gourmands, où agir et combien d'euros sont en jeu.
+- **Appareils** : chaque appareil reconnu, avec son picto (choisi d'après son nom), ses horaires, et le détail d'une journée.
+- **Historique** : années, mois, prix, pics. **Réglages** : tarifs, factures, relevés, sauvegarde, thème clair ou sombre.
+
+Elle s'adapte au téléphone, à la tablette et à l'ordinateur, et s'installe comme une application : iPhone, Safari > Partager > « Sur l'écran d'accueil » ; Android, Chrome > « Installer l'application ». Hors de `localhost`, l'installation complète demande une adresse HTTPS. **L'interface n'a pas de mot de passe : ne l'expose jamais telle quelle sur Internet.**
+
+## Voyant du WifiTIC
+
+En haut de la page : vert, tout va bien ; orange, courte coupure ou capteur de tableau muet ; rouge, panne ; gris, pas encore branché.
+Un clic donne la cause, quoi faire, le dernier contact et la part de mesures reçues sur 24 h.
+
+## Sauvegarde
+
+Chaque jour, `servir`, `collecter` et `recevoir` font une copie vérifiée et compressée de la base, et gardent les 30 dernières.
+Par défaut elles vont dans `sauvegardes/`, à côté de la base : cela protège d'une erreur, pas d'une panne du disque.
+Pour les mettre ailleurs, indique un dossier dans `config.json` (son dossier parent doit exister) :
+
+```json
+"sauvegarde": {"dossier": "/Volumes/MonDisque/conso", "garder": 30}
+```
+
+Pour changer de serveur, utilise **Réglages > Base de données** : télécharge la base sur l'ancien, puis envoie le fichier sur le nouveau. `config.json` (adresses et mots de passe) est à refaire à part.
+
+Pour restaurer en ligne de commande, sans arrêter la collecte :
+
+```bash
+python3 conso.py restaurer sauvegardes/conso-2026-12-30.db.gz
+```
+
+La base remplacée est gardée à côté, sous le nom `conso-avant-restauration-…`, et ses mesures plus récentes que la copie sont conservées.
+
+## Piloter l'outil avec Claude
+
+L'interface expose aussi un accès MCP sur `/mcp`, fermé tant qu'aucune clé n'existe. Le plus simple : **Réglages > Connecter Claude** crée la clé et donne la commande à copier. En ligne de commande (ne colle jamais la clé dans une conversation) :
+
+```bash
+python3 conso.py cle lecture
+```
+
+`lecture` consulte. `ecriture` peut aussi sauvegarder, ajouter un relevé ou un montant et nommer un appareil. Aucune des deux ne supprime ni ne remplace quoi que ce soit. Recréer une clé annule l'ancienne ; `--revoquer` la retire.
+
+Puis déclare l'outil dans Claude Code, en remplaçant `MA_CLE` :
+
+```bash
+claude mcp add --transport http conso http://localhost:8080/mcp --header "Authorization: Bearer MA_CLE"
+```
+
+Sur un droplet, la même adresse marche à travers le tunnel SSH. Les données que Claude consulte sont envoyées à Anthropic.
+
+## Historique, tarifs et factures
+
+Dans **Réglages > Importer ton historique**, le format est reconnu à son contenu :
+
+| Source | Fichiers | Vérifié avec |
+|---|---|---|
+| Enedis, tous fournisseurs | Excel quotidien et courbe de charge, anciens CSV | formats publiés, données fictives |
+| EDF | ZIP ou CSV du suivi conso | formats publiés, données fictives |
+| TotalEnergies | CSV « Mes relèves » | vrais fichiers |
+| Engie, Plenitude, Octopus et autres | passe par le fichier Enedis | aucun export propre trouvé |
+| Autre CSV ou Excel | tu désignes les colonnes | données fictives |
+
+Seules les dates et les valeurs sont gardées, pas le numéro de compteur.
+
+La page **Historique** marche sans WifiTIC, à partir des relevés du fournisseur :
+
+```bash
+python3 conso.py importer-releves ~/Downloads/Releve-*.csv
+```
+
+- **Relevés** : fichiers « Mes relèves » de TotalEnergies, ou saisie à la main. Seuls la date et l'index sont enregistrés.
+- **Montants** : recopie le détail d'un mois du site (énergie, abonnement, total) ; « Utiliser comme tarif » en déduit le prix du kWh.
+- **Tarifs** : saisis dans la page, ils remplacent le `prix` de `config.json`. Les montants passés sont calculés au tarif actuel ; seules les factures donnent les montants réellement payés.
+- **Première année incomplète** : estimée d'après la part que les mêmes dates pèsent les années pleines, avec sa fourchette.
+- **Pics, journée type et comparaison chiffrée des heures creuses** : ils demandent les mesures du WifiTIC (7 jours au moins pour les deux derniers).
+
+## Identifier un appareil et choisir son tableau
+
+- **Identifier un appareil** (dans l'interface) : le programme te demande de l'éteindre puis de le rallumer, trouve le saut de puissance et l'associe à son nom. Coche « Démarre doucement » pour une clim ou une pompe à chaleur. Sous 300 VA, il donne la puissance mais ne peut pas suivre l'appareil.
+- **Changer de tableau** : modifie le tableau dans la liste des appareils. Les coûts sont recalculés sur toute la période. Si le tableau a un capteur, c'est lui qui fait foi, et le programme signale un appareil rattaché au mauvais endroit.
+
+## Comment les coûts sont répartis
+
+1. Le total de chaque jour vient de l'index du Linky.
+2. On en retire les tableaux mesurés, puis les charges de la voiture.
+3. Dans ce qui reste, on reconnaît les appareils à leurs démarrages et arrêts, et on isole la consommation permanente de la nuit.
+4. Le solde est affiché comme « Non identifié ». La somme des postes est toujours le total du compteur.
+
+## Installation sur un droplet
+
+Il faut un nom de domaine pointant vers le droplet (ici `linky.exemple.fr`), Docker et certbot. Les commandes se lancent sur le droplet, en root, dans le dossier `droplet/`.
+
+1. Certificat (le port 80 doit être joignable pendant l'opération) :
+
+   ```bash
+   certbot certonly --standalone -d linky.exemple.fr
+   ```
+
+2. Mots de passe du module et du programme, saisis au clavier :
+
+   ```bash
+   mkdir -p secrets donnees && docker run --rm -it -v "$PWD/secrets:/s" eclipse-mosquitto:2 sh -c "mosquitto_passwd -c /s/passwd wifitic && mosquitto_passwd /s/passwd conso && mosquitto_passwd /s/passwd shelly"
+   ```
+
+3. Droits et certificats. À relancer à chaque renouvellement (option `--deploy-hook` de certbot), suivi de `docker compose restart broker` :
+
+   ```bash
+   cp -L /etc/letsencrypt/live/linky.exemple.fr/{fullchain,privkey}.pem secrets/ && chown -R 1883:1883 secrets && chmod 700 secrets && chmod 600 secrets/*
+   ```
+
+4. Configuration : copie `../config.exemple.json` vers `donnees/config.json`. Dans `mqtt`, mets `hote` à `broker`, `utilisateur` à `conso` et son mot de passe. Puis :
+
+   ```bash
+   chown -R 1000:1000 donnees && chmod 600 donnees/config.json && docker compose up -d --build
+   ```
+
+5. Pare-feu : ouvre seulement SSH et 8883 (et 80 pour certbot). Le rapport n'est pas public ; depuis ton ordinateur :
+
+   ```bash
+   ssh -L 8080:127.0.0.1:8080 root@linky.exemple.fr
+   ```
+
+   puis ouvre http://127.0.0.1:8080.
+
+6. Dans l'interface du WifiTIC, CONFIGURATION > MQTT : serveur `mqtts://linky.exemple.fr:8883`, identifiant `wifitic` et son mot de passe, sujet racine `wifitic`.
+
+7. Contrôle : `docker compose logs -f broker recepteur`. Le broker doit afficher la connexion de `wifitic`.
+
+Pour les autres commandes : `docker compose run --rm recepteur analyser`.
+
+**À confirmer : la prise en charge de `mqtts://` par le WifiTIC.** Si le module refuse, n'ouvre pas le port 1883 à la place : le mot de passe et les mesures circuleraient en clair. Passe par un VPN entre la box et le droplet, ou par `collecter` chez toi.
+
+## Après une coupure
+
+Pendant la collecte, le programme cherche les trous toutes les 10 minutes et les comble :
+
+1. **Total** : l'index du Linky avant et après la coupure donne les kWh exacts. Cela marche partout, même sans accès à l'historique.
+2. **Répartition** : si le WifiTIC est joignable (`hote` renseigné), son historique répartit ces kWh par tranches de 10 minutes. Sinon ils sont répartis uniformément et le jour reste marqué incomplet, puis le programme réessaie toutes les 6 heures.
+
+Sur un droplet, `hote` ne peut être renseigné que si un VPN relie le droplet à la maison. N'expose jamais l'API du WifiTIC sur Internet.
+Les données reconstituées n'ont pas de détail par phase et ne servent pas à la détection des appareils.
+
+## Limites
+
+- Deux appareils de même puissance sur la même phase sont confondus.
+- Sous 300 VA, un appareil reste dans la consommation de fond.
+- Deux appareils qui changent d'état à la même seconde peuvent être mal séparés.
+- Un appareil à puissance variable (pompe à chaleur) est mal reconnu par le Linky seul : mesure son tableau.
+- En mode TIC historique, la puissance par phase est approchée (ampères entiers).
+- Les kWh par appareil sont des estimations en VA ; les totaux par jour viennent de l'index du compteur quand il est disponible.
+- Le programme ne détecte pas un courant de fuite à la terre.
+
+- La résistance d'appoint est déduite d'un palier de 4 kVA ou plus sur le tableau de la PAC : à confirmer sur la machine.
+- Le guide de connexion suit la notice du WifiTIC ; il n'a été essayé qu'avec un boîtier simulé.
+- Les capteurs Shelly et l'envoi MQTT n'ont été testés qu'avec des réponses simulées.
+
+## Voir aussi
+
+[AuroreVgn/wifiTIC](https://github.com/AuroreVgn/wifiTIC) relie le WifiTIC à Home Assistant. Ses trames d'exemple ont servi à vérifier notre lecture du triphasé.
+
+## Données personnelles
+
+Ta base, tes sauvegardes, tes clés, tes relevés, tes factures et `config.json` sont exclus du dépôt par `.gitignore`. Ne les ajoute jamais de force : une courbe de consommation montre quand un logement est vide.
+
+## Tests
+
+```bash
+python3 -m unittest
+```
+
+## Licence
+
+[MIT](LICENSE). Une partie des pictos vient de Phosphor Icons, sous licence MIT : voir [LICENCES.md](LICENCES.md).

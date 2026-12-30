@@ -1,0 +1,1152 @@
+"""Tests avec une maison et un WifiTIC simulés : python3 -m unittest -v"""
+import contextlib
+import html
+import io
+import json
+import os
+import re
+import random
+import struct
+import tempfile
+import threading
+import unittest
+import urllib.error
+import urllib.request
+import zipfile
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+from unittest.mock import patch
+
+import analyse
+import conso
+import demo
+import historique
+import imports
+import outils
+
+J0 = int(datetime(2026, 11, 2, tzinfo=conso.PARIS).timestamp())
+H = 3600
+
+
+def trame(app=None, amp=None, total=None, idx=1000):
+    n = len(app or amp)
+    phases = [{k: v[i] for k, v in (("app", app), ("iinst", amp)) if v} for i in range(n)]
+    c = {"phases": phases, "counters": [{"value": idx}], "runningPeriod": "HP"}
+    if total is not None:
+        c["papp_g"] = total
+    return {"consumption": c, "counter": {"state": "ok", "modulation": 2 if app else 1, "type": 2}}
+
+
+def maison(jours):
+    """(début, durée, VA par phase, nom) d'une maison plausible."""
+    e = []
+    for j in range(jours):
+        d = J0 + j * 86400
+        e.append((d + 2 * H, 3 * H, (0, 2200, 0), "ballon"))
+        e.append((d + 10 * H, 6 * H, (900, 0, 0), "piscine"))
+        e += [(d + h * H + 700, 600, (500, 500, 500), "forage") for h in (7, 13, 19)]
+        if j % 3 == 0:
+            e.append((d + 22 * H + 1300, 4 * H, (3700, 3700, 3700), "voiture"))
+    return e
+
+
+def remplir(db, evts, jours, historique, graine=1):
+    alea, idx, prec, ecrit = random.Random(graine), 0.0, None, 0
+    lignes = []
+    for t in range(J0, J0 + jours * 86400, 5):
+        ph = [150 + alea.gauss(0, 8) for _ in range(3)]
+        for d, l, v, _ in evts:
+            if d <= t < d + l:
+                ph = [a + b for a, b in zip(ph, v)]
+        idx += sum(ph) * 5 / 3600
+        if historique:
+            m = conso.decoder(trame(amp=[round(x / 230) for x in ph], total=round(sum(ph), -1), idx=int(idx)))
+        else:
+            m = conso.decoder(trame(app=[round(x) for x in ph], idx=int(idx)))
+        if prec is None or t - ecrit >= 60 or conso.a_changer(prec, m):
+            lignes.append((t, m["total"], *m["phases"], int(m["exact"]), m["index"], m["periode"]))
+            prec, ecrit = m, t
+    with db:
+        db.executemany("INSERT INTO mesures VALUES(?,?,?,?,?,?,?,?)", lignes)
+
+
+class Decodage(unittest.TestCase):
+    def test_trame_reelle_triphasee(self):
+        """Trame d'un vrai WifiTIC en triphasé standard, publiée par le projet AuroreVgn/wifiTIC (MIT, voir LICENCES.md)."""
+        m = conso.decoder({"time": "2026-12-09T22:35:46+0100", "consumption": {
+            "period": 0, "phases": [{"app": 410, "iinst": 2}, {"app": 564, "iinst": 3}, {"app": 572, "iinst": 2}],
+            "runningPeriod": "Toutes heures", "counters": [{"value": 43414118}]},
+            "counter": {"modulation": 2, "state": "ok", "contract": 1, "type": 2, "psous": 9, "pcoup": 9,
+                        "phases": [{"voltage": 232}, {"voltage": 225}, {"voltage": 231}]}})
+        self.assertEqual((m["total"], m["phases"], m["exact"], m["index"], m["mode"]), (1546, [410, 564, 572], True, 43414118, "standard"))
+
+    def test_standard(self):
+        m = conso.decoder(trame(app=[404, 561, 586]))
+        self.assertEqual((m["total"], m["phases"], m["exact"]), (1551, [404, 561, 586], True))
+
+    def test_historique(self):
+        m = conso.decoder(trame(amp=[2, 3, 2], total=1550))
+        self.assertEqual((m["total"], m["phases"], m["exact"]), (1550, [460, 690, 460], False))
+
+    def test_ancien_format(self):
+        m = conso.decoder({"phases": [{"app": 540}], "compteurs": [{"value": 13313106}], "Etat": "ok", "modulation": 1})
+        self.assertEqual((m["total"], m["index"], m["mode"]), (540, 13313106, "historique"))
+
+    def test_trames_refusees(self):
+        incomplete = trame(app=[1, 2, 3])
+        del incomplete["consumption"]["phases"][1]["app"]
+        coupee = trame(app=[1, 2, 3])
+        coupee["counter"]["state"] = "timeout"
+        for d in (incomplete, coupee, [], {}):
+            with self.assertRaises(ValueError):
+                conso.decoder(d)
+
+
+class Detection(unittest.TestCase):
+    JOURS = 9
+
+    def verifier_maison(self, historique):
+        db, evts = conso.ouvrir(":memory:"), maison(self.JOURS)
+        remplir(db, evts, self.JOURS, historique)
+        r = conso.analyser(db, 30, J0 + self.JOURS * 86400 - 1)
+        for nom, phases, puissance in (("ballon", "2", 2200), ("piscine", "1", 900),
+                                       ("forage", "1+2+3", 1500), ("voiture", "1+2+3", 11100)):
+            vrais = [e for e in evts if e[3] == nom]
+            g = [g for g in r["groupes"] if g["phases"] == phases and abs(g["va"] - puissance) < 0.12 * puissance]
+            self.assertEqual(len(g), 1, nom)
+            bons = sum(any(abs(c["debut"] - e[0]) <= 30 and abs(c["fin"] - e[0] - e[1]) <= 30 for c in g[0]["cycles"]) for e in vrais)
+            self.assertGreaterEqual(bons / len(vrais), 0.9, nom)
+            self.assertLessEqual(g[0]["nb"], len(vrais) + 1, nom)
+        attendu = sum(sum(v) * l for _, l, v, _ in evts) / 3.6e6 + 0.45 * 24 * self.JOURS
+        self.assertAlmostEqual(sum(j["kwh"] for j in r["jours"]), attendu, delta=attendu * 0.03)
+        return db, r
+
+    def test_standard(self):
+        self.verifier_maison(False)
+
+    def test_historique(self):
+        self.verifier_maison(True)
+
+    def test_nommer_puis_reconnaitre(self):
+        db, r = self.verifier_maison(False)
+        g = next(g for g in r["groupes"] if g["phases"] == "2")
+        conso.nommer(db, "Ballon <b>", g["v"])
+        r = conso.analyser(db, 30, r["fin"])
+        self.assertEqual(next(g for g in r["groupes"] if g["connu"])["nb"], self.JOURS)
+        self.assertIn("Ballon <b>", conso.texte(r))
+        with self.assertRaises(ValueError):
+            conso.nommer(db, "Ballon <b>", g["v"])
+
+    def test_alertes(self):
+        evts = [e for e in maison(8) if e[3] == "forage" and e[0] < J0 + 7 * 86400]
+        evts.append((J0 + 7 * 86400, 86400, (500, 500, 500), "forage bloqué"))
+        db = conso.ouvrir(":memory:")
+        remplir(db, evts, 8, False)
+        a = conso.analyser(db, 30, J0 + 8 * 86400 - 1)["alertes"]
+        self.assertTrue(any("tourne depuis" in x for x in a), a)
+        self.assertTrue(any("La nuit dernière" in x for x in a), a)
+
+    def test_interruption(self):
+        db = conso.ouvrir(":memory:")
+        evts = [(J0 + H, 10 * H, (0, 2000, 0), "x")]
+        remplir(db, evts, 1, False)
+        db.execute("DELETE FROM mesures WHERE ts>? AND ts<?", (J0 + 2 * H, J0 + 5 * H))
+        r = conso.analyser(db, 30, J0 + 86400 - 1)
+        self.assertTrue(all(c["fin"] - c["debut"] <= H + 120 for g in r["groupes"] for c in g["cycles"]))
+
+    def test_vide(self):
+        r = conso.analyser(conso.ouvrir(":memory:"))
+        self.assertIn("Pas encore", conso.texte(r))
+
+
+class Reseau(unittest.TestCase):
+    def test_collecte_et_sessions(self):
+        class Module(BaseHTTPRequestHandler):
+            n = 0
+
+            def do_GET(self):
+                Module.n += 1
+                ok = Module.n != 2
+                corps = json.dumps(trame(app=[400 + 100 * Module.n, 500, 600])).encode()
+                self.send_response(200 if ok else 500)
+                self.end_headers()
+                self.wfile.write(corps if ok else b"")
+
+            def log_message(self, *a):
+                pass
+
+        srv = HTTPServer(("127.0.0.1", 0), Module)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        with tempfile.TemporaryDirectory() as d:
+            cfg = {**conso.DEFAUT, "hote": f"127.0.0.1:{srv.server_port}", "intervalle_s": 1.1, "base": str(Path(d) / "t.db")}
+            conso.collecter(cfg, tours=3)
+            db = conso.ouvrir(cfg["base"])
+            self.assertEqual(db.execute("SELECT count(*) FROM mesures").fetchone()[0], 2)
+            f = Path(d) / "z.csv"
+            f.write_text("Début;Fin;Énergie\n02/11/2026 22:00;03/11/2026 02:00;44,4\n", encoding="utf-8")
+            self.assertEqual(conso.importer_sessions(db, f, "Début", "Fin", "Énergie"), 1)
+            remplir(db, maison(2), 2, False)
+            js = {j["jour"]: j["voiture"] for j in conso.analyser(db, 30, J0 + 2 * 86400 - 1)["jours"]}
+            self.assertAlmostEqual(js["2026-11-02"], 22.2, places=1)
+            self.assertAlmostEqual(js["2026-11-03"], 22.2, places=1)
+            db.close()
+        srv.shutdown()
+        srv.server_close()
+
+
+class Rattrapage(unittest.TestCase):
+    """Coupure de 9 h 20 à 15 h 40 le 2e jour : la piscine y démarre."""
+    A, B = J0 + 86400 + 9 * H + 1200, J0 + 86400 + 15 * H + 2400
+    EVTS = [(J0 + 86400 + 10 * H, 6 * H, (900, 0, 0), "piscine")]
+
+    def setUp(self):
+        self.db = conso.ouvrir(":memory:")
+        remplir(self.db, self.EVTS, 3, False)
+        self.vrai = conso.analyser(self.db, 30, J0 + 3 * 86400 - 1)["jours"]
+
+    def tearDown(self):
+        self.db.close()
+
+    def couper(self, a, b):
+        self.db.execute("DELETE FROM mesures WHERE ts>? AND ts<?", (a, b))
+
+    def watts(self, t):
+        return 450 + sum(sum(v) for d, l, v, _ in self.EVTS if d <= t < d + l)
+
+    def servir(self, genre):
+        """Module simulé ; genre : json, binaire ou panne."""
+        essai, demandes = self, []
+
+        class Module(BaseHTTPRequestHandler):
+            def do_GET(self):
+                demandes.append(self.path)
+                annee, n = map(int, self.path.split("/")[-2:])
+                base = conso.minuit(J0, n - datetime(2026, 11, 2).timetuple().tm_yday)
+                if genre == "panne" or annee != (2026 if genre == "json" else 126):
+                    return self.send_error(404)
+                if genre == "json":
+                    pts = [[base + i * 600, essai.watts(base + i * 600) * 0.9] for i in range(144)]
+                    corps = json.dumps({"version": 3, "headers": ["Toutes heures", "Production"],
+                                        "data": [pts, [[t, 5000] for t, _ in pts]]}).encode()
+                else:
+                    corps = b"\xfa\x00\x01\x00\x01" + b"".join(
+                        struct.pack("<B10H", i + 1, round(essai.watts(base + i * 600) / 6), *[0] * 8, 999) for i in range(144))
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(corps)
+
+            def log_message(self, *a):
+                pass
+
+        srv = HTTPServer(("127.0.0.1", 0), Module)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return {**conso.DEFAUT, "hote": f"127.0.0.1:{srv.server_port}"}, demandes
+
+    def kwh(self):
+        return conso.analyser(self.db, 30, J0 + 3 * 86400 - 1)["jours"]
+
+    def test_historique_json_et_binaire(self):
+        for genre in ("json", "binaire"):
+            with self.subTest(genre):
+                self.db.execute("DELETE FROM reconstitue")
+                self.couper(self.A, self.B)
+                cfg, demandes = self.servir(genre)
+                self.assertEqual(conso.rattraper(self.db, cfg, 0), (1, 1))
+                parts = self.db.execute("SELECT debut,wh*3600/(fin-debut) FROM reconstitue ORDER BY debut").fetchall()
+                self.assertLess(parts[0][1], 600)               # avant 10 h : le fond seul
+                self.assertGreater(parts[-1][1], 1200)          # ensuite : la piscine
+                n = len(demandes)
+                self.assertEqual(conso.rattraper(self.db, cfg, 0), (0, 0))
+                self.assertEqual(len(demandes), n)
+                j = self.kwh()[1]
+                self.assertFalse(j["partiel"])
+                self.assertAlmostEqual(j["kwh"], self.vrai[1]["kwh"], delta=0.1)
+
+    def test_coupure_a_minuit(self):
+        self.couper(J0 + 86400 - 2 * H, J0 + 86400 + 3 * H)
+        cfg, _ = self.servir("json")
+        self.assertEqual(conso.rattraper(self.db, cfg, 0), (1, 1))
+        for obtenu, vrai in zip(self.kwh(), self.vrai):
+            self.assertAlmostEqual(obtenu["kwh"], vrai["kwh"], delta=0.15)
+
+    def test_sans_historique_puis_retour_du_module(self):
+        self.couper(self.A, self.B)
+        self.assertEqual(conso.rattraper(self.db, dict(conso.DEFAUT), 0), (1, 0))
+        j = self.kwh()[1]
+        self.assertTrue(j["partiel"])
+        self.assertAlmostEqual(j["kwh"], self.vrai[1]["kwh"], delta=0.1)
+        panne, demandes = self.servir("panne")
+        essais = {}
+        self.assertEqual(conso.rattraper(self.db, panne, 0, essais), (0, 0))
+        n = len(demandes)
+        conso.rattraper(self.db, panne, 0, essais)
+        self.assertEqual(len(demandes), n)                      # pas d'insistance
+        cfg, _ = self.servir("json")
+        self.assertEqual(conso.rattraper(self.db, cfg, 0), (1, 1))
+
+    def test_detection_non_faussee(self):
+        self.couper(self.A, self.B)
+        cfg, _ = self.servir("json")
+        conso.rattraper(self.db, cfg, 0)
+        r = conso.analyser(self.db, 30, J0 + 3 * 86400 - 1)
+        self.assertFalse(any(c["debut"] < self.B and c["fin"] > self.A + conso.TROU for g in r["groupes"] for c in g["cycles"]))
+        self.assertGreater(sum(j["refait"] for j in r["jours"]), 0.5)
+
+
+class InterfaceWeb(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        cfg = {**conso.DEFAUT, "base": str(Path(d.name) / "t.db")}
+        db = conso.ouvrir(cfg["base"])
+        maintenant = conso.time.time()
+        decalage = conso.minuit(maintenant, -2) - J0
+        remplir(db, [(J0 + 2 * H, H, (0, 2200, 0), "x"), (J0 + 26 * H, H, (0, 2200, 0), "x")], 2, False)
+        with db:
+            db.execute("DELETE FROM mesures WHERE ts>? AND ts<?", (J0 + 8 * H, J0 + 10 * H))
+            db.execute("UPDATE mesures SET ts=-(ts+?)", (decalage,))
+            db.execute("UPDATE mesures SET ts=-ts")
+        db.close()
+        self.date = conso.local(J0 + decalage).date().isoformat()
+        srv = conso.creer_serveur(conso.Interface(cfg), "127.0.0.1", 0)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.url = f"http://127.0.0.1:{srv.server_port}"
+
+    def lire(self, chemin, corps=None, genre="application/json"):
+        req = urllib.request.Request(self.url + chemin, corps and corps.encode(), {"Content-Type": genre} if corps else {})
+        with urllib.request.urlopen(req, timeout=20) as rep:
+            return json.loads(rep.read())
+
+    def refuse(self, code, *a):
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.lire(*a)
+        e.exception.close()
+        self.assertEqual(e.exception.code, code)
+
+    def test_application_installable(self):
+        for chemin, genre in (("/", "text/html"), ("/app.js", "text/javascript"), ("/style.css", "text/css"), ("/icone-512.png", "image/png")):
+            with urllib.request.urlopen(self.url + chemin, timeout=5) as r:
+                self.assertTrue(r.headers["Content-Type"].startswith(genre), chemin)
+                self.assertIn("default-src 'self'", r.headers["Content-Security-Policy"])
+        icones = {i["src"] for i in self.lire("/manifest.webmanifest")["icons"]}
+        with urllib.request.urlopen(self.url + "/sw.js", timeout=5) as r:
+            garde = {x for x in re.findall(r"'([\w.-]+\.\w+)'", r.read().decode().split("];")[0])}
+        for f in icones | garde:                                     # tout ce que l'application annonce existe
+            with urllib.request.urlopen(f"{self.url}/{f}", timeout=5) as r:
+                self.assertEqual(r.status, 200)
+        self.refuse(404, "/../conso.db")
+        self.refuse(404, "/web/app.js")
+
+    def test_parcours(self):
+        e = self.lire("/api/etat?jours=7")
+        self.assertEqual([(g["nom"], g["phases"], g["nb"]) for g in e["groupes"]], [("G1", "2", 2)])
+        j = self.lire(f"/api/jour?date={self.date}&jours=7")
+        self.assertEqual((len(j["cycles"]), len(j["trous"])), (1, 1))
+        self.assertAlmostEqual(self.lire("/api/direct")["total"], 450, delta=60)
+        corps = json.dumps({"ancien": None, "v": e["groupes"][0]["v"], "nom": "Ballon"})
+        self.lire("/api/nommer", corps)
+        g = self.lire("/api/etat?jours=7")["groupes"][0]
+        self.assertEqual((g["nom"], g["connu"]), ("Ballon", True))
+        self.refuse(400, "/api/nommer", corps)                      # nom déjà pris
+        self.lire("/api/nommer", json.dumps({"ancien": "Ballon", "v": g["v"], "nom": "Eau chaude"}))
+        self.assertEqual(self.lire("/api/etat?jours=7")["groupes"][0]["nom"], "Eau chaude")
+
+    def test_changer_de_tableau_puis_oublier(self):
+        g = self.lire("/api/etat?jours=7")["groupes"][0]
+        self.lire("/api/nommer", json.dumps({"nom": "Clim", "v": g["v"], "tableau": "Maison"}))
+        avant = self.lire("/api/etat?jours=7")
+        self.assertEqual([x["nom"] for x in avant["lieux"]], ["Maison"])
+        self.lire("/api/nommer", json.dumps({"ancien": "Clim", "nom": "Clim", "v": g["v"], "tableau": "Annexe"}))
+        apres = self.lire("/api/etat?jours=7")
+        self.assertEqual(apres["groupes"][0]["lieu"], "Annexe")
+        x = {l["nom"]: l["kwh"] for l in apres["lieux"]}
+        clim = next(p["kwh"] for p in apres["postes"] if p["nom"] == "Clim")
+        self.assertAlmostEqual(x["Annexe"], clim, places=3)
+        self.assertAlmostEqual(sum(x.values()), avant["lieux"][0]["kwh"], places=3)
+        self.lire("/api/oublier", '{"nom":"Clim"}')
+        self.assertFalse(self.lire("/api/etat?jours=7")["groupes"][0]["connu"])
+
+    def test_renommer_ne_relit_pas_le_signal(self):
+        avant = self.lire("/api/etat?jours=7")
+        vrai, conso.lire_signaux = conso.lire_signaux, None         # une relecture échouerait
+        self.addCleanup(setattr, conso, "lire_signaux", vrai)
+        self.lire("/api/nommer", json.dumps({"nom": "Clim", "v": avant["groupes"][0]["v"], "tableau": "Annexe"}))
+        apres = self.lire("/api/etat?jours=7")
+        self.assertEqual(apres["groupes"][0]["nom"], "Clim")
+        self.assertEqual([j["kwh"] for j in apres["jours"]], [j["kwh"] for j in avant["jours"]])
+
+    def test_requetes_refusees(self):
+        self.refuse(400, "/api/interrupteur", '{"nom":"Clim","marche":true}')      # hors démonstration
+        self.refuse(400, "/api/identifier", '{"temps":[1,2]}')
+        self.refuse(400, "/api/nommer", '{"nom":"Maison","v":[1,2,3]}')
+        self.refuse(400, "/api/nommer", '{"nom":"x","v":[1,2,3]}', "text/plain")
+        self.refuse(400, "/api/nommer", '{"nom":"","v":[1,2,3]}')
+        self.refuse(400, "/api/jour?date=hier")
+        self.refuse(404, "/config.json")
+
+
+class Assistant(unittest.TestCase):
+    """Un appareil tourne, s'arrête à 60 s, repart à 120 s ; un autre change parfois en même temps."""
+
+    def essai(self, v, tableau="", perturbe=False, historique=False):
+        db, alea = conso.ouvrir(":memory:"), random.Random(5)
+        for t in range(J0 - 200, J0 + 181, 3):
+            tab = [20 + alea.uniform(-3, 3)] * 3
+            ph = [180 + alea.uniform(-8, 8) for _ in range(3)]
+            if not J0 + 60 <= t < J0 + 120:
+                if tableau:
+                    tab = [a + b for a, b in zip(tab, v)]
+                else:
+                    ph = [a + b for a, b in zip(ph, v)]
+            if perturbe and t >= J0 + 125:
+                ph[1] += 1500
+            tout = [a + b for a, b in zip(ph, tab)]
+            m = conso.decoder(trame(amp=[round(x / 230) for x in tout], total=round(sum(tout), -1)) if historique
+                              else trame(app=[round(x) for x in tout]))
+            conso.enregistrer(db, t, m)
+            if t < J0 + 178:                                        # capteur un peu en retard
+                conso.enregistrer_tableau(db, "Piscine", t, {"w": sum(tab), "phases": tab, "index": None})
+        return analyse.identifier(db, [J0 + 50, J0 + 100, J0 + 180], ["Piscine"])
+
+    def test_sur_la_maison(self):
+        r = self.essai((650, 0, 0))
+        self.assertEqual((r["etat"], r["tableau"], r["phases"], r["suivi"]), ("trouve", "", "1", True))
+        self.assertAlmostEqual(r["va"], 650, delta=30)
+
+    def test_sur_un_tableau_mesure(self):
+        r = self.essai((0, 0, 2000), "Piscine")
+        self.assertEqual((r["etat"], r["tableau"], r["phases"]), ("trouve", "Piscine", "3"))
+
+    def test_tic_historique(self):
+        r = self.essai((700, 700, 700), historique=True)
+        self.assertEqual((r["etat"], r["phases"]), ("trouve", "1+2+3"))
+        self.assertAlmostEqual(r["va"], 2100, delta=150)
+
+    def test_faible_perturbe_ou_absent(self):
+        r = self.essai((0, 80, 0))
+        self.assertEqual((r["etat"], r["suivi"]), ("trouve", False))
+        self.assertEqual(self.essai((650, 0, 0), perturbe=True)["etat"], "instable")
+        self.assertEqual(self.essai((0, 0, 0))["etat"], "rien")
+
+    def test_mesures_interrompues(self):
+        with self.assertRaises(ValueError):
+            analyse.identifier(conso.ouvrir(":memory:"), [J0, J0 + 60, J0 + 120], [])
+
+
+class Sauvegarde(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.d = Path(d.name)
+        self.cfg = {**conso.DEFAUT, "base": str(self.d / "conso.db"), "sauvegarde": {"dossier": "", "garder": 3}}
+        self.db = conso.ouvrir(self.cfg["base"])
+        self.addCleanup(self.db.close)
+        self.mesurer(1)
+
+    def mesurer(self, ts):
+        conso.enregistrer(self.db, ts, {"total": 1, "phases": [1, 0, 0], "exact": True, "index": None, "periode": None})
+
+    def test_copie_et_restauration(self):
+        f = conso.sauvegarder(self.cfg)                          # base ouverte, écritures encore dans le journal WAL
+        self.assertIsNone(conso.sauvegarder(self.cfg))           # une seule par jour
+        self.assertEqual([x.name for x in f.parent.iterdir()], [f.name])
+        self.mesurer(2)                                          # plus récente que la copie : gardée
+        with self.db:
+            self.db.execute("DELETE FROM mesures WHERE ts=1")    # perdue depuis la copie : retrouvée
+        avant = conso.restaurer(self.cfg, f)                     # la connexion ouverte continue de marcher
+        self.mesurer(3)
+        for chemin, n in ((self.cfg["base"], 3), (avant, 1)):
+            db = conso.ouvrir(str(chemin))
+            self.assertEqual(db.execute("SELECT count(*) FROM mesures").fetchone()[0], n)
+            db.close()
+
+    def test_base_abimee(self):
+        f = conso.sauvegarder(self.cfg)
+        self.db.close()
+        Path(self.cfg["base"]).write_bytes(b"abime" * 5000)
+        self.assertTrue(conso.restaurer(self.cfg, f).exists())
+        db = conso.ouvrir(self.cfg["base"])
+        self.assertEqual(db.execute("SELECT count(*) FROM mesures").fetchone()[0], 1)
+        db.close()
+
+    def serveur(self, cfg, demo=None):
+        srv = conso.creer_serveur(conso.Interface(cfg, demo), "127.0.0.1", 0)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_port}"
+
+    def envoyer(self, url, corps, genre="application/octet-stream"):
+        with urllib.request.urlopen(urllib.request.Request(url + "/api/base", corps, {"Content-Type": genre}), timeout=20) as rep:
+            return json.loads(rep.read())
+
+    def test_changement_de_serveur(self):
+        historique.ajouter_releve(self.db, "2026-12-27", 41234)
+        conso.nommer(self.db, "Four", (0, 0, 2600))
+        with urllib.request.urlopen(self.serveur(self.cfg) + "/api/base", timeout=20) as rep:
+            self.assertIn("conso-", rep.headers["Content-Disposition"])
+            fichier = rep.read()
+        (self.d / "neuf").mkdir()
+        neuf = {**self.cfg, "base": str(self.d / "neuf" / "conso.db")}
+        db = conso.ouvrir(neuf["base"])                          # le nouveau serveur enregistre déjà
+        self.addCleanup(db.close)
+        conso.enregistrer(db, 50, {"total": 9, "phases": [9, 0, 0], "exact": True, "index": None, "periode": None})
+        conso.battre(db, 50, 50)
+        url = self.serveur(neuf)
+        for corps, genre in ((b"rien", "application/octet-stream"), (fichier[:-40], "application/octet-stream"), (fichier, "text/plain")):
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                self.envoyer(url, corps, genre)
+            e.exception.close()
+        self.assertEqual(db.execute("SELECT count(*) FROM releves").fetchone()[0], 0)
+        d = self.envoyer(url, fichier)
+        self.assertEqual(d["nb"], {"mesures": 2, "releves": 1, "factures": 0, "appareils": 1})
+        self.assertEqual(db.execute("SELECT vu FROM liaison").fetchone()[0], 50)
+        self.assertEqual(db.execute("SELECT idx FROM releves").fetchone()[0], 41234)
+
+    def test_demo_refusee(self):
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.envoyer(self.serveur(self.cfg, {"Clim": {"marche": False}}), b"x")
+        e.exception.close()
+
+    def test_garde_les_dernieres(self):
+        d = self.d / "sauvegardes"
+        d.mkdir()
+        (d / "photo.jpg").write_text("à garder")
+        for j in range(1, 6):
+            conso.sauvegarder(self.cfg, f"2026-01-0{j}")
+        self.assertEqual(sorted(x.name for x in d.iterdir()), [f"conso-2026-01-0{j}.db.gz" for j in (3, 4, 5)] + ["photo.jpg"])
+
+    def test_refus(self):
+        faux = self.d / "faux.db.gz"
+        with conso.gzip.open(faux, "wb") as g:
+            g.write(b"pas une base" * 500)
+        with self.assertRaises(ValueError):
+            conso.restaurer(self.cfg, faux)
+        self.assertEqual(self.db.execute("SELECT count(*) FROM mesures").fetchone()[0], 1)
+        absent = {**self.cfg, "sauvegarde": {"dossier": str(self.d / "debranche" / "conso"), "garder": 3}}
+        with self.assertRaises(OSError):
+            conso.sauvegarder(absent)
+        with patch.object(conso, "verifiee", return_value=False), self.assertRaises(ValueError):
+            conso.sauvegarder(self.cfg)
+        self.assertEqual(conso.etat_copies(self.cfg)["nb"], 0)
+
+
+class Claude(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.cfg = {**conso.DEFAUT, "base": str(Path(d.name) / "conso.db")}
+        srv = conso.creer_serveur(conso.Interface(self.cfg), "127.0.0.1", 0)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.url = f"http://127.0.0.1:{srv.server_port}/mcp"
+
+    def demander(self, cle, methode, params=None, **entetes):
+        corps = json.dumps({"jsonrpc": "2.0", "id": 1, "method": methode, "params": params or {}}).encode()
+        req = urllib.request.Request(self.url, corps, {"Content-Type": "application/json", "Authorization": f"Bearer {cle}", **entetes})
+        with urllib.request.urlopen(req, timeout=20) as rep:
+            return json.loads(rep.read())
+
+    def refuse(self, code, *a, **k):
+        with self.assertRaises(urllib.error.HTTPError) as e:
+            self.demander(*a, **k)
+        e.exception.close()
+        self.assertEqual(e.exception.code, code)
+
+    def appeler(self, cle, outil, **a):
+        r = self.demander(cle, "tools/call", {"name": outil, "arguments": a})
+        return (r["result"]["isError"], r["result"]["content"][0]["text"]) if "result" in r else r["error"]["code"]
+
+    def test_cles(self):
+        self.refuse(401, "", "ping")
+        lecture, ecriture = (outils.changer_cle(self.cfg, d) for d in outils.DROITS)
+        f = outils.fichier_cles(self.cfg)
+        self.assertNotIn(lecture, f.read_text())
+        self.assertEqual(f.stat().st_mode & 0o777, 0o600)
+        self.refuse(401, lecture + "x", "ping")
+        self.refuse(403, lecture, "ping", Origin="http://ailleurs.example")
+        noms = lambda c: {o["name"] for o in self.demander(c, "tools/list")["result"]["tools"]}
+        self.assertEqual(noms(lecture), {"etat_wifitic", "bilan_appareils", "historique"})
+        self.assertEqual(noms(ecriture), set(outils.OUTILS))
+        self.assertEqual(self.appeler(lecture, "ajouter_releve", jour="2026-12-27", index_kwh=5), -32602)
+        neuve = outils.changer_cle(self.cfg, "lecture")
+        self.refuse(401, lecture, "ping")
+        self.assertEqual(self.demander(neuve, "ping")["result"], {})
+        outils.changer_cle(self.cfg, "lecture", revoquer=True)
+        self.refuse(401, neuve, "ping")
+
+    def test_outils(self):
+        cle = outils.changer_cle(self.cfg, "ecriture")
+        self.assertFalse(self.appeler(cle, "ajouter_releve", jour="2026-11-27", index_kwh=1000)[0])
+        self.assertFalse(self.appeler(cle, "ajouter_releve", jour="2026-12-27", index_kwh=1500)[0])
+        self.assertTrue(self.appeler(cle, "ajouter_releve", jour="2026-12-27", index_kwh=1600)[0])      # jamais remplacé
+        self.assertTrue(self.appeler(cle, "ajouter_releve", jour="27/12/2026", index_kwh=1600)[0])
+        self.assertTrue(self.appeler(cle, "ajouter_releve", jour="2026-12-28")[0])
+        self.assertFalse(self.appeler(cle, "ajouter_montant", debut="2026-11-27", fin="2026-12-27", total_ttc=99)[0])
+        self.assertTrue(self.appeler(cle, "ajouter_montant", debut="2026-11-27", fin="2026-12-27", total_ttc=5)[0])
+        h = json.loads(self.appeler(cle, "historique")[1])
+        self.assertEqual((h["mois"][-1]["kwh"], h["montants"][0]["montant"], h["releves"][0]["idx"]), (500, 99, 1500))
+        self.assertTrue(json.loads(self.appeler(cle, "sauvegarder")[1])["creee"])
+        self.assertEqual(json.loads(self.appeler(cle, "etat_wifitic")[1])["liaison"]["niveau"], "absent")
+        self.assertFalse(self.appeler(cle, "bilan_appareils")[0])
+        self.assertTrue(self.appeler(cle, "nommer_appareil", appareil="G9", nouveau_nom="x")[0])
+
+
+class Production(unittest.TestCase):
+    def test_signe_et_inversion(self):
+        em = {"a_act_power": -900, "b_act_power": -600, "c_act_power": 0}
+        d = {"total_act": 10, "total_act_ret": 20}
+        m = conso.decoder_flux(em, d, inverse=True)
+        self.assertEqual((m["w"], m["phases"][0], m["plus"], m["moins"]), (1500, 900, 20, 10))
+        self.assertEqual(conso.decoder_flux(em, d)["w"], -1500)
+        with self.assertRaises(ValueError):
+            conso.decoder_flux({"a_act_power": 1}, d)
+
+    def monter(self, reseau=True):
+        """Trois jours : 600 W en continu, un four le soir, des panneaux à midi, une batterie l'après-midi."""
+        db, ix = conso.ouvrir(":memory:"), defaultdict(float)
+        m, f = [], []
+        for t in range(J0, J0 + 3 * 86400 + 1, 20):
+            h = (t - J0) % 86400 / 3600
+            maison = 600 + (2600 if 19 <= h < 20 else 0)
+            prod = 3000 if 11 <= h < 15 else 0
+            bat = -1000 if 11 <= h < 13 else 1000 if 19 <= h < 20 else 0
+            net = maison - prod - bat
+            m.append((t, max(0, net), 0, 0, max(0, net), 1, ix["linky"], None))
+            for n, g, w in (("Toit", "production", prod), ("Accu", "batterie", bat), ("Arrivée", "reseau", net)):
+                if g != "reseau" or reseau:
+                    f.append((n, g, t, w, 0, 0, w, ix[n, 0], ix[n, 1]))
+                ix[n, int(w < 0)] += abs(w) * 20 / 3600
+            ix["linky"] += max(0, net) * 20 / 3600
+        with db:
+            db.executemany("INSERT INTO mesures VALUES(?,?,?,?,?,?,?,?)", m)
+            db.executemany("INSERT INTO flux VALUES(?,?,?,?,?,?,?,?,?)", f)
+        self.addCleanup(db.close)
+        return analyse.analyser(db, 3, J0 + 3 * 86400 - 1, 0.2)
+
+    def test_consommation_reelle(self):
+        r = self.monter()
+        jour = 0.6 * 24 + 2.6                                       # ce que la maison consomme vraiment
+        for j in r["jours"]:
+            self.assertAlmostEqual(j["kwh"], jour, delta=0.1)
+            self.assertAlmostEqual(j["cout"], j["achete"] * 0.2, delta=0.02)
+        self.assertAlmostEqual(sum(p["kwh"] for p in r["postes"]), 3 * jour, delta=0.2)
+        self.assertAlmostEqual(sum(p["cout"] for p in r["postes"]), sum(j["cout"] for j in r["jours"]), delta=0.02)
+        self.assertEqual([(g["nb"], round(g["va"], -2)) for g in r["groupes"]], [(3, 2600)])   # le soleil n'est pas un appareil
+        e = r["energie"]
+        self.assertAlmostEqual(e["produit"], 36, delta=0.3)
+        self.assertAlmostEqual(e["injecte"], 3 * (1.4 * 2 + 2.4 * 2), delta=0.3)
+        self.assertAlmostEqual(e["autonomie"], 1 - sum(j["achete"] for j in r["jours"]) / (3 * jour), delta=0.01)
+        self.assertIn("Surplus solaire peu utilisé", [c["titre"] for c in r["constats"]])
+
+    def test_sans_capteur_reseau(self):
+        r = self.monter(False)
+        self.assertFalse(r["energie"]["complet"])                   # l'injection reste inconnue : rien n'est inventé
+        self.assertNotIn("autonomie", r["energie"])
+        self.assertAlmostEqual(r["jours"][0]["kwh"], r["jours"][0]["achete"])
+
+
+def xlsx(*feuilles):
+    """Petit classeur Excel fictif : textes partagés, comme dans les vrais fichiers, et nombres."""
+    communs, b = [], io.BytesIO()
+    with zipfile.ZipFile(b, "w") as z:
+        z.writestr("xl/workbook.xml", "<workbook/>")
+        for n, lignes in enumerate(feuilles, 1):
+            x = ""
+            for i, l in enumerate(lignes, 1):
+                x += f'<row r="{i}">'
+                for j, v in enumerate(l):
+                    if isinstance(v, str):
+                        communs.append(v)
+                        x += f'<c r="{chr(66 + j)}{i}" t="s"><v>{len(communs) - 1}</v></c>'
+                    elif v is not None:
+                        x += f'<c r="{chr(66 + j)}{i}"><v>{v}</v></c>'
+                x += "</row>"
+            z.writestr(f"xl/worksheets/sheet{n}.xml", f'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>{x}</sheetData></worksheet>')
+        z.writestr("xl/sharedStrings.xml", "<sst>" + "".join(f"<si><t>{html.escape(c)}</t></si>" for c in communs) + "</sst>")
+    return b.getvalue()
+
+
+class Imports(unittest.TestCase):
+    """Fichiers fictifs, construits d'après les formats publiés."""
+    META = "Identifiant PRM;Type de donnees;Date de debut;Date de fin;Grandeur physique;Grandeur metier;Etape metier;Unite;Pas en minutes\n"
+
+    def setUp(self):
+        self.db = conso.ouvrir(":memory:")
+        self.addCleanup(self.db.close)
+
+    def jours(self):
+        return dict(self.db.execute("SELECT jour,round(kwh,3) FROM quotidien ORDER BY jour"))
+
+    def test_enedis_excel_quotidien(self):
+        f = xlsx([["Accueil"]], [["PRM", "00000000000000"], [], ["Date", "Valeur (en kWh)"], ["26/07/2024", 7], ["27/07/2024", "NA"], ["28/07/2024", 9.5]])
+        self.assertIn("2 jours lus", historique.importer(self.db, f))
+        self.assertEqual(self.jours(), {"2024-07-26": 7, "2024-07-28": 9.5})
+
+    def test_enedis_excel_courbe(self):
+        t = datetime(2025, 1, 1)
+        L = [[f"{t + timedelta(minutes=30 * i):%d/%m/%Y %H:%M:%S}", f"{t + timedelta(minutes=30 * i + 30):%d/%m/%Y %H:%M:%S}", 1.5] for i in range(60)]
+        historique.importer(self.db, xlsx([["Début", "Fin", "Valeur (en kW)"], *L]))
+        self.assertEqual(self.jours(), {"2025-01-01": 36})          # le 2 janvier est incomplet : écarté
+
+    def test_enedis_index_et_production(self):
+        bloc = lambda sens, idx: (self.META + f"0;Index;x;x;Energie active;{sens};Comptage Brut;Wh\nHorodate;Type de releve;EAS F1;EAS F2;EAS T\n"
+                                  + "".join(f"2020-08-0{2 + i}T00:00:00+02:00;Arrêté quotidien;1;2;{v}\n" for i, v in enumerate(idx)))
+        f = bloc("Consommation", (5000000, 5012000, 5030500)) + "\nPeriode;Identifiant calendrier fournisseur\n" + bloc("Production", (100, 9000100, 9000200))
+        historique.importer(self.db, ("\ufeff" + f).encode())
+        self.assertEqual(self.jours(), {"2020-08-02": 12, "2020-08-03": 18.5})
+
+    def test_enedis_courbe_csv(self):
+        t = datetime(2022, 1, 18)
+        L = "".join(f"{t + timedelta(minutes=30 * i + 30):%Y-%m-%dT%H:%M:%S}+01:00;1000;\n" for i in range(48))
+        historique.importer(self.db, (self.META + "0;Courbe de charge;x;x;Energie active;Consommation;Comptage Brut;W;\nHorodate;Valeur\n" + L).encode())
+        self.assertEqual(self.jours(), {"2022-01-18": 24})
+        with self.assertRaises(ValueError):                         # des puissances maximales ne font pas des kWh
+            historique.importer(self.db, (self.META + "0;Puissance maximale quotidienne;x;x;x;Consommation;x;W;\nHorodate;Valeur\n" + L).encode())
+
+    def test_edf_zip(self):
+        heures = ["00:00:00"] + [f"{h:02}:{m}:00" for h in range(23, -1, -1) for m in ("30", "00")][:-1]
+        p = "\nRécapitulatif de mes puissances atteintes en W\n\nDate et heure de relève par le distributeur;Puissance atteinte (W);Nature de la donnée\n\n30/01/2026;;\n"
+        p += "".join(f"{h};2000;Réelle\n" for h in heures) + "09:09:06;9999;Réelle\n"
+        i = "Date de relevé de l'index;Type d'index;Index Heures Creuses (kWh);Index Heures Pleines (kWh);Index Base (kWh)\n02/02/2026;Réel;110;220;\n01/02/2026;Réel;105;207;\n"
+        b = io.BytesIO()
+        with zipfile.ZipFile(b, "w") as z:
+            z.writestr("mes-puissances.csv", p.encode("latin-1"))
+            z.writestr("mes-index.csv", i.encode("latin-1"))
+        historique.importer(self.db, b.getvalue())
+        self.assertEqual(self.jours(), {"2026-01-30": 48, "2026-02-01": 18})
+        historique.importer(self.db, "Date de consommation;Consommation (kWh);Nature\n02/01/2026;19,00;Réelle\n".encode())
+        self.assertEqual(self.jours()["2026-01-02"], 19)
+
+    def test_colonnes_au_choix(self):
+        f = "Client;Jour;Conso\nX;01/03/2025;12,5\nX;02/03/2025;13\n".encode()
+        with self.assertRaises(imports.Inconnu) as e:
+            historique.importer(self.db, f)
+        self.assertEqual(e.exception.colonnes, ["Client", "Jour", "Conso"])
+        historique.importer(self.db, f, {"date": "1", "valeur": "2", "nature": "kwh"})
+        self.assertEqual(self.jours(), {"2025-03-01": 12.5, "2025-03-02": 13})
+        historique.importer(self.db, b"d,i\n2025-01-31,1000\n2025-02-28,1400\n", {"date": "0", "valeur": "1", "nature": "index"})
+        self.assertEqual(self.db.execute("SELECT count(*) FROM releves").fetchone()[0], 2)
+        for mauvais in ({"date": "0", "valeur": "2", "nature": "kwh"}, {"date": "1", "valeur": "2", "nature": "x"}):
+            with self.assertRaises(ValueError):
+                historique.importer(self.db, f, mauvais)
+        for octets in (b"", b"PK\x03\x04abime", b"\0\1\2", b"rien"):
+            with self.assertRaises(ValueError):
+                historique.importer(self.db, octets)
+
+    def test_mois_calendaires_sans_releve(self):
+        d = date(2025, 1, 10)
+        L = "".join(f"{d + timedelta(i):%d/%m/%Y};10\n" for i in range(100) if i != 40)     # un jour manque
+        historique.importer(self.db, ("Date;Valeur (en kWh)\n" + L).encode())
+        h = historique.historique(self.db, conso.DEFAUT, datetime(2025, 9, 1, 12, tzinfo=conso.PARIS).timestamp())
+        self.assertEqual([(m["fin"], round(m["kwh"])) for m in h["mois"]], [("2025-01-31", 220), ("2025-02-28", 280), ("2025-03-31", 310), ("2025-04-19", 190)])
+        self.assertTrue(h["mois"][-1]["en_cours"])
+
+    def test_cale_sur_les_releves(self):
+        for j, i in (("2025-02-27", 1000), ("2025-03-27", 1290)):
+            historique.ajouter_releve(self.db, j, i)
+        L = lambda k: ("Date;Valeur (en kWh)\n" + "".join(f"{date(2025, 1, 1) + timedelta(i):%d/%m/%Y};{k}\n" for i in range(100))).encode()
+        with self.assertRaisesRegex(ValueError, "bon compteur"):
+            historique.importer(self.db, L(50))
+        historique.importer(self.db, L(10))
+        x = historique.Index(self.db)
+        self.assertAlmostEqual(x.entre(date(2025, 2, 27), date(2025, 3, 27))[0], 290)       # l'index fait foi
+        self.assertAlmostEqual(x.entre(date(2025, 1, 27), date(2025, 2, 27))[0], 310)
+        self.assertAlmostEqual(x.a(date(2025, 3, 28))[0], 1300)
+        h = historique.historique(self.db, conso.DEFAUT, datetime(2025, 9, 1, 12, tzinfo=conso.PARIS).timestamp())
+        self.assertEqual([m["fin"] for m in h["mois"]], ["2025-02-27", "2025-03-27", "2025-04-10"])
+
+    def test_par_l_interface(self):
+        with tempfile.TemporaryDirectory() as d:
+            ihm = conso.Interface({**conso.DEFAUT, "base": str(Path(d) / "t.db")})
+            r = ihm.importer(b"a;b\n01/03/2025;12\n02/03/2025;13\n")
+            self.assertEqual((r["ok"], r["colonnes"]), (False, ["a", "b"]))
+            self.assertTrue(ihm.importer(b"Date;Valeur (en kWh)\n01/03/2025;12\n")["ok"])
+
+
+class Reconnexion(unittest.TestCase):
+    TRAME = {"etat": "ok", "phases": [{"app": 500, "iinst": 2}], "compteurs": [1000]}
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.f = Path(d.name) / "config.json"
+        self.f.write_text(json.dumps({"hote": "192.168.1.9", "utilisateur": "moi", "mot_de_passe": "secret-test", "prix": 0.2}))
+        self.cfg = conso.lire_config(self.f)
+        self.ihm = conso.Interface(self.cfg)
+
+    def test_adresse_de_la_maison_seulement(self):
+        self.assertEqual(conso.adresse_locale("http://192.168.1.25/"), "192.168.1.25")
+        for x in ("8.8.8.8", "127.0.0.1", "169.254.169.254", "exemple.fr", "192.168.1.25:80", "192.168.1.2/../x", ""):
+            with self.assertRaises(ValueError, msg=x):
+                conso.adresse_locale(x)
+
+    def test_branche_et_enregistre(self):
+        recus = []
+        with patch.object(conso, "interroger", lambda c: recus.append(c) or self.TRAME):
+            r = self.ihm.brancher({"hote": "192.168.1.30"})
+        self.assertTrue(r["ok"] and r["compteur"])
+        self.assertEqual(recus[0]["mot_de_passe"], "")              # jamais envoyé à une nouvelle adresse
+        d = json.loads(self.f.read_text())
+        self.assertEqual((d["hote"], d["prix"]), ("192.168.1.30", 0.2))
+        self.assertEqual(self.f.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.cfg["hote"], "192.168.1.30")          # la collecte en cours suit
+
+    def test_garde_le_mot_de_passe_connu(self):
+        with patch.object(conso, "interroger", lambda c: self.TRAME):
+            self.ihm.brancher({"hote": "192.168.1.9", "utilisateur": "moi", "mot_de_passe": ""})
+        self.assertEqual(json.loads(self.f.read_text())["mot_de_passe"], "secret-test")
+        with self.ihm.base() as db:
+            self.assertNotIn("secret-test", json.dumps(self.ihm.liaison(db)))
+
+    def test_echecs_expliques_sans_rien_changer(self):
+        avant = self.f.read_text()
+        for e, cause in ((urllib.error.HTTPError("u", 401, "", {}, None), "acces"), (OSError("x"), "injoignable"), (ValueError("x"), "autre")):
+            with patch.object(conso, "interroger", side_effect=e):
+                self.assertEqual(self.ihm.brancher({"hote": "192.168.1.30"}), {"ok": False, "cause": cause})
+        with patch.object(conso, "interroger", lambda c: {"autre": 1}):
+            self.assertEqual(self.ihm.brancher({"hote": "192.168.1.30"})["cause"], "autre")
+        self.assertEqual(self.f.read_text(), avant)
+        with patch.object(conso, "interroger", lambda c: {"etat": "ko"}):
+            self.assertEqual(self.ihm.brancher({"hote": "192.168.1.30"}), {"ok": True, "compteur": False})
+
+    def test_repart_apres_correction(self):
+        r = conso.Reglage(self.cfg)
+        self.assertFalse(r.change())
+        self.f.write_text(json.dumps({"hote": "192.168.1.77"}))
+        os.utime(self.f, (1, 1))
+        self.assertTrue(r.change())
+        self.assertEqual(self.cfg["hote"], "192.168.1.77")
+
+    def test_une_seule_collecte(self):
+        with conso.seul_a_collecter(self.cfg) as a, conso.seul_a_collecter(self.cfg) as b:
+            self.assertEqual((a, b), (True, False))
+
+    def test_collecte_lancee_par_l_interface(self):
+        """Sans autre commande : l'adresse arrive, les mesures suivent."""
+        fait = threading.Event()
+        self.cfg["hote"] = ""
+
+        def collecter(cfg):
+            fait.set()
+            threading.Event().wait()
+        with patch.object(conso, "collecter", collecter), patch.object(conso, "veiller", lambda *a, **k: None):
+            threading.Thread(target=conso.tenir_collecte, args=(self.cfg,), daemon=True).start()
+            self.assertFalse(fait.wait(0.3))
+            self.cfg["hote"] = "192.168.1.30"
+            self.assertTrue(fait.wait(6))
+
+
+class Meteo(unittest.TestCase):
+    def test_archives_et_cause(self):
+        db = conso.ouvrir(":memory:")
+        self.addCleanup(db.close)
+        idx = 1000
+        for an, n in ((2024, 300), (2025, 600)):                    # deux fois plus, sans qu'il fasse plus froid
+            historique.ajouter_releve(db, f"{an}-10-31", idx)
+            idx += n
+            historique.ajouter_releve(db, f"{an}-11-30", idx)
+        historique.choisir_position(db, {"lieu": "Exemple", "latitude": 48.87654, "longitude": 2.34567})
+        urls = []
+
+        def rendre(url):
+            urls.append(url)
+            a, b = (re.search(k + r"=([\d-]+)", url) for k in ("start_date", "end_date"))
+            d = datetime.fromisoformat(a[1] if a else "2026-10-01")
+            fin = datetime.fromisoformat(b[1] if b else "2026-12-01")
+            js = [(d + conso.timedelta(i)).date().isoformat() for i in range((fin - d).days + 1)]
+            return {"daily": {"time": js, "temperature_2m_mean": [10.0] * len(js)}}
+        with patch.object(conso, "lire_json", rendre):
+            conso.actualiser_meteo(db, conso.DEFAUT)
+            conso.actualiser_meteo(db, conso.DEFAUT)
+        self.assertEqual(sum("archive" in u for u in urls), 1)      # les archives ne sont demandées qu'une fois
+        self.assertTrue(all("latitude=48.9&longitude=2.3" in u for u in urls))
+        h = historique.historique(db, conso.DEFAUT, datetime(2025, 12, 1, 12, tzinfo=conso.PARIS).timestamp())
+        m = next(m for m in h["mois"] if m["fin"] == "2025-11-30")
+        self.assertEqual((m["temp"], m["temp_avant"], m["cause"]), (10, 10, "autre"))
+        froid = {"kwh": 200, "avant": 100, "temp": 5, "temp_avant": 9}
+        self.assertEqual(historique.cause_meteo(froid), "meteo")
+        self.assertIsNone(historique.cause_meteo({**froid, "kwh": 101}))
+
+
+class Voyant(unittest.TestCase):
+    def test_etats(self):
+        t = 1_000_000
+        for l, muets, niveau, titre in [
+                (None, [], "absent", "WifiTIC non branché"),
+                ((t - 5, t - 5, None), [], "ok", "WifiTIC connecté"),
+                ((t - 5, t - 5, None), ["PAC"], "attention", "Capteur muet"),
+                ((t - 5, t - 90, "injoignable"), [], "attention", "Reconnexion en cours"),
+                ((t - 5, t - 900, "injoignable"), [], "panne", "WifiTIC injoignable"),
+                ((t - 5, None, "tic"), [], "panne", "Compteur non lu"),
+                ((t - 5, t - 900, None), [], "panne", "WifiTIC muet"),
+                ((t - 5, t - 900, "broker"), [], "panne", "Relais MQTT injoignable"),
+                ((t - 900, t - 900, None), [], "panne", "Enregistrement arrêté"),
+                ((t - 900, t - 900, "acces"), [], "panne", "Accès refusé")]:
+            with self.subTest(titre):
+                self.assertEqual(conso.etat_liaison(l, t, muets)[:2], (niveau, titre))
+
+    def test_collecte(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        cfg = {**conso.DEFAUT, "base": str(Path(d.name) / "t.db"), "intervalle_s": 0}
+        ihm = conso.Interface(cfg)
+        self.assertEqual(ihm.direct()["liaison"]["niveau"], "absent")
+        refus = urllib.error.HTTPError("http://x", 401, "non", {}, None)
+        self.addCleanup(refus.close)
+        for reponse, niveau, titre in [
+                ({"phases": [{"app": 700}]}, "ok", "WifiTIC connecté"),
+                (OSError("coupé"), "attention", "Reconnexion en cours"),
+                ({"Etat": "nok"}, "attention", "Reconnexion en cours"),
+                ({"phases": [{"app": 700}]}, "ok", "WifiTIC connecté"),
+                (refus, "panne", "Accès refusé")]:
+            with patch.object(conso, "interroger", side_effect=[reponse]), patch("builtins.print"):
+                try:
+                    conso.collecter(cfg, tours=1)
+                except SystemExit:
+                    self.assertIs(reponse, refus)
+            l = ihm.direct()["liaison"]
+            self.assertEqual((l["niveau"], l["titre"]), (niveau, titre))
+        self.assertIsNotNone(l["vu"])
+
+
+class Historique(unittest.TestCase):
+    ENTETE = '"Numero de compteur";"Numero d\'appareil";Energie;"Date de la rélève";Relève;"Consommation";"Totale"\n'
+    MAINTENANT = int(datetime(2026, 11, 20, 12, tzinfo=conso.PARIS).timestamp())
+
+    def setUp(self):
+        """Trois ans de relevés au 27 : 600 kWh par mois, puis 1000 de juin à octobre la dernière année."""
+        self.db, idx, lignes = conso.ouvrir(":memory:"), 10000, []
+        self.addCleanup(self.db.close)
+        for n in range(37):
+            a, m = divmod(2023 * 12 + 9 + n, 12)
+            if n:
+                idx += 1000 if n > 24 and 6 <= m + 1 <= 10 else 600
+            lignes.append(f'123;456;ELEC;27/{m + 1:02}/{a};"BASE : {idx} kWh";"x";"x"')
+            if (a, m + 1) == (2025, 8):
+                lignes.append(f'123;456;ELEC;30/08/2025;"BASE : {idx + 50} kWh";"x";"x"')
+        self.nb = historique.importer_releves(self.db, self.ENTETE + "\n".join(reversed(lignes)) + "\n\n")
+        historique.enregistrer_tarifs(self.db, [
+            {"nom": "Base", "prix": "0,20", "abonnement": 24, "actuel": True},
+            {"nom": "HC", "prix": {"hp": 0.21, "hc": 0.16, "heures_creuses": ["22:00-06:00"]}, "abonnement": 24}])
+
+    def test_mois_annees_et_hausse(self):
+        self.assertEqual(self.nb, 38)
+        h = historique.historique(self.db, conso.DEFAUT, self.MAINTENANT)
+        self.assertEqual(len(h["mois"]), 36)                     # le relevé du 30 août ne coupe pas le mois
+        self.assertEqual([round(a["kwh"]) for a in h["annees"]], [7200, 7200, 9200])
+        self.assertEqual(h["douze"]["kwh"], 9200)
+        self.assertAlmostEqual(h["douze"]["cout"], 9200 * 0.2 + 288, delta=1)
+        self.assertEqual([(a["an"], a["kwh"], a["en_cours"]) for a in h["civiles"]], [(2024, 7200, False), (2025, 7200, False), (2026, 8000, True)])
+        self.assertIsNone(h["civiles"][0]["croissance"])
+        self.assertAlmostEqual(h["civiles"][1]["croissance"], 0, delta=0.01)
+        self.assertAlmostEqual(h["civiles"][2]["croissance"], 8000 / 6000 - 1)      # mêmes dates un an plus tôt
+        p = h["projection"]                                      # deux mois connus en 2023, sur douze égaux
+        self.assertEqual((p["an"], p["connu"], p["annees"]), (2023, 1200, 2))
+        self.assertAlmostEqual(p["kwh"], 7200)
+        self.assertLessEqual(p["bas"], p["kwh"])
+        self.assertLessEqual(p["kwh"], p["haut"])
+        x, = h["hausses"]
+        self.assertEqual((x["de"], x["a"], round(x["part"], 2)), ("2026-05-28", "2026-10-27", 1))
+        self.assertAlmostEqual(sum(v for k, v in h["repartition"].items() if k in ("base", "hiver", "ete", "autre")), 9200)
+        hc = h["tarifs"][1]
+        self.assertIsNone(hc["an"])                              # pas de profil horaire : pas de montant inventé
+        self.assertAlmostEqual(hc["seuil"], 0.2)
+        self.assertEqual((h["pics"], h["profil"]), ([], None))
+
+    def test_structure_du_prix(self):
+        # 600 kWh à 0,10 € HT, abonnement 18 € HT, total 144 € TTC dont 24 € d'abonnement TTC
+        historique.ajouter_facture(self.db, "2026-02-27", "2026-03-27", "144,00", None, 60, 18)
+        historique.tarif_depuis(self.db, conso.DEFAUT, "2026-02-28/2026-03-27")
+        h = historique.historique(self.db, conso.DEFAUT, self.MAINTENANT)
+        t = h["tarifs"][0]
+        self.assertEqual((t["prix"], t["energie_ht"], t["abonnement_ht"], t["estime"]), (0.2, 0.1, 18, False))
+        reel, = [m for m in h["mois"] if m["reel"]]
+        self.assertEqual((reel["fin"], reel["cout"], reel["detail"]), ("2026-03-27", 144, {"energie": 60, "abonnement": 18, "taxes": 66}))
+        autre = h["mois"][-1]                                    # 1000 kWh, calculé avec le même tarif
+        self.assertAlmostEqual(autre["cout"], 224)
+        self.assertAlmostEqual(autre["detail"]["taxes"], 224 - 100 - 18)
+        self.assertEqual(h["factures"][0]["kwh"], 600)
+        with self.assertRaises(ValueError):
+            historique.ajouter_facture(self.db, "2026-04-27", "2026-05-27", 50, None, 60, 18)
+
+    def test_entre_deux_releves(self):
+        """Le WifiTIC prolonge les relevés ; la comparaison reste possible hors des jours de relevé."""
+        t = int(datetime(2026, 11, 10, tzinfo=conso.PARIS).timestamp())
+        idx = self.db.execute("SELECT max(idx) FROM releves").fetchone()[0]
+        historique.ajouter_releve(self.db, "2026-11-01", idx + 90)
+        self.db.executemany("INSERT INTO mesures(ts,total,p1,p2,p3,exact,idx) VALUES(?,500,500,0,0,1,?)",
+                            [(t + k * 10, (idx + 300) * 1000 + k) for k in range(8641)])
+        self.db.execute("INSERT INTO sessions VALUES(?,?,7)", (t, t + H))
+        self.db.executemany("INSERT INTO tableaux VALUES('PAC',?,2000,2000,0,0,NULL)", [(t + k * 10,) for k in range(360)])
+        h = historique.historique(self.db, conso.DEFAUT, t + 86400 + H)
+        self.assertEqual(h["annees"][-1]["fin"], "2026-11-10")
+        self.assertIsNone(h["annees"][-1]["compare"])            # aucun point commun avec l'an passé depuis le 27
+        self.assertEqual((h["douze"]["fin"], h["douze"]["kwh"]), ("2026-10-27", 9200))
+        self.assertEqual([a["nom"] for a in h["pics"][0]["appareils"]], [historique.VOITURE, "PAC"])
+
+    def test_saisies_refusees(self):
+        for f in (lambda: historique.ajouter_releve(self.db, "2026-01-05", 1),
+                  lambda: historique.importer_releves(self.db, self.ENTETE + '1;2;ELEC;05/11/2026;"BASE : 3 kWh";;'),
+                  lambda: historique.importer_releves(self.db, "a;b\n1;2"),
+                  lambda: historique.ajouter_facture(self.db, "2026-02-01", "2026-01-01", 10),
+                  lambda: historique.enregistrer_tarifs(self.db, [{"nom": "x", "prix": 0.2}])):
+            with self.assertRaises(ValueError):
+                f()
+        self.assertEqual(self.db.execute("SELECT count(*) FROM releves").fetchone()[0], 38)
+
+    def test_heures_pleines_et_creuses(self):
+        db = conso.ouvrir(":memory:")
+        historique.importer_releves(db, self.ENTETE + '1;2;ELEC;27/10/2026;"HP : 1 200 kWh HC : 800 kWh";;')
+        self.assertEqual(db.execute("SELECT idx FROM releves").fetchone()[0], 2000)
+
+    def test_avec_mesures(self):
+        db = conso.ouvrir(":memory:")
+        remplir(db, [(J0 + j * 86400 + 2 * H, H, (6000, 0, 0), "x") for j in range(9)], 9, False)
+        historique.enregistrer_tarifs(db, [
+            {"nom": "Base", "prix": 0.20, "actuel": True},
+            {"nom": "HC", "prix": {"hp": 0.21, "hc": 0.16, "heures_creuses": ["22:00-06:00"]}}])
+        h = historique.historique(db, conso.DEFAUT, J0 + 9 * 86400 - 1, [("Four", J0, J0 + 10 * 86400, 6000)])
+        self.assertAlmostEqual(h["pics"][0]["va"], 6450, delta=60)
+        self.assertEqual(h["pics"][0]["appareils"], [{"nom": "Four", "va": 6000}])
+        self.assertAlmostEqual(sum(h["profil"]), 0.45 * 24 + 6, delta=0.4)
+        self.assertAlmostEqual(h["tarifs"][1]["part_hc"], (0.45 * 8 + 6) / (0.45 * 24 + 6), delta=0.02)
+        self.assertLess(h["tarifs"][1]["an"], h["tarifs"][0]["an"])
+        self.assertEqual(db.execute("SELECT count(*) FROM bilans").fetchone()[0], 8)     # le jour en cours n'est pas figé
+
+
+class Couts(unittest.TestCase):
+    PRIX = {"hp": 0.20, "hc": 0.10, "heures_creuses": ["22:00-06:00"]}
+
+    def controler_somme(self, r):
+        """La somme des postes est le total du compteur, chaque jour."""
+        for i, j in enumerate(r["jours"]):
+            self.assertAlmostEqual(sum(v[i] for v in r["par_jour"].values()), j["kwh"], delta=0.05)
+        self.assertAlmostEqual(sum(p["cout"] for p in r["postes"]), sum(j["cout"] for j in r["jours"]), delta=0.05)
+
+    def test_tarif(self):
+        t = analyse.tarif(self.PRIX)
+        self.assertEqual([t[q] for q in (0, 23, 24, 87, 88, 95)], [0.10, 0.10, 0.20, 0.20, 0.10, 0.10])
+        self.assertEqual(analyse.tarif(0.2), [0.2] * 96)
+        self.assertIsNone(analyse.tarif(None))
+
+    def test_postes_sans_capteur(self):
+        db = conso.ouvrir(":memory:")
+        remplir(db, maison(9), 9, False)
+        r = conso.analyser(db, 9, J0 + 9 * 86400 - 1, self.PRIX)
+        self.controler_somme(r)
+        p = {x["piste"]: x for x in r["postes"]}
+        self.assertAlmostEqual(p["chauffage, clim ou ballon"]["cout"], 9 * 2.2 * 3 * 0.10, delta=0.3)     # 2 h à 5 h : creuses
+        self.assertAlmostEqual(p["pompe ou clim"]["cout"], 9 * 0.9 * 6 * 0.20, delta=0.5)                  # 10 h à 16 h : pleines
+        self.assertEqual(r["variations"]["postes"][0]["nom"], next(x["nom"] for x in r["postes"] if "voiture" in (x["piste"] or "")))
+
+    def test_four_pendant_une_charge(self):
+        db = conso.ouvrir(":memory:")
+        charge = (J0 + 20 * H, 4 * H, (3700, 3700, 3700), "voiture")
+        remplir(db, [charge, (J0 + 21 * H, H, (0, 0, 2600), "four")], 2, False)
+        db.execute("INSERT INTO sessions VALUES(?,?,44.4)", (charge[0], charge[0] + charge[1]))
+        r = conso.analyser(db, 2, J0 + 2 * 86400 - 1)
+        self.assertEqual([(g["phases"], g["nb"]) for g in r["groupes"]], [("3", 1)])
+        self.controler_somme(r)
+
+    def test_arret_manque(self):
+        """Un démarrage sans arrêt reconnu ne doit pas rester compté des jours."""
+        def points():
+            for t in range(J0, J0 + 86400, 5):
+                k = (t - J0) / H
+                p1 = 2000 if 1 <= k < 2 else 1400 if 2 <= k < 2.5 else 0        # s'éteint en deux temps
+                yield t, 150 + p1, (150 + p1, 0, 0), 1, 150 + p1
+        for c in analyse.cycles(points()):
+            self.assertLess(c["fin"], J0 + 3 * H)
+
+    def test_appareil_rattache_au_mauvais_tableau(self):
+        db = conso.ouvrir(":memory:")
+        remplir(db, [(J0 + h * H, H, (900, 0, 0), "clim") for h in (3, 10, 27, 34)], 2, False)
+        with db:
+            db.executemany("INSERT INTO tableaux VALUES('Piscine',?,30,10,10,10,NULL)", [(t,) for t in range(J0, J0 + 2 * 86400, 60)])
+        conso.nommer(db, "Clim", (900, 0, 0), "Piscine")
+        r = conso.analyser(db, 2, J0 + 2 * 86400 - 1)
+        self.assertEqual([(g["nom"], g["lieu"], g["nb"]) for g in r["groupes"]], [("Clim", "Piscine", 4)])
+        self.assertIn("Tableau à corriger", [c["titre"] for c in r["constats"]])
+        self.controler_somme(r)
+        conso.nommer(db, "Clim", (900, 0, 0), "Maison", "Clim")
+        r = conso.analyser(db, 2, J0 + 2 * 86400 - 1)
+        self.assertNotIn("Tableau à corriger", [c["titre"] for c in r["constats"]])
+        self.assertIn("Clim", next(x for x in r["lieux"] if x["nom"] == "Maison")["appareils"])
+
+    def test_shelly(self):
+        em = {"a_aprt_power": 100, "b_aprt_power": 200, "c_aprt_power": 300, "total_act_power": 540}
+        m = conso.decoder_shelly(em, {"total_act": 1234.5}, (2, 3, 1))
+        self.assertEqual((m["phases"], m["w"], m["index"], m["sens"]), ([300, 100, 200], 540, 1234.5, True))
+        self.assertFalse(conso.decoder_shelly({**em, "total_act_power": -5}, None)["sens"])
+        with self.assertRaises(ValueError):
+            conso.decoder_shelly({**em, "b_aprt_power": None}, None)
+
+    def test_meteo_position_arrondie(self):
+        urls, vrai = [], conso.lire_json
+        conso.lire_json = lambda u: urls.append(u) or {"daily": {"time": ["2026-11-02"], "temperature_2m_mean": [7.5]}}
+        self.addCleanup(setattr, conso, "lire_json", vrai)
+        db = conso.ouvrir(":memory:")
+        self.assertEqual(conso.actualiser_meteo(db, dict(conso.DEFAUT)), 0)
+        self.assertEqual(urls, [])                              # rien n'est envoyé sans réglage
+        conso.actualiser_meteo(db, {**conso.DEFAUT, "meteo": {"latitude": 48.87654, "longitude": 2.34567}})
+        self.assertIn("latitude=48.9&longitude=2.3", urls[0])
+        self.assertNotIn("48.8765", urls[0])
+
+    def test_premiere_ouverture_simultanee(self):
+        with tempfile.TemporaryDirectory() as d, ThreadPoolExecutor(8) as g:
+            for n in range(12):
+                for cols in g.map(self.colonnes, [str(Path(d) / f"{n}.db")] * 8):
+                    self.assertIn("tableau", cols)
+
+    @staticmethod
+    def colonnes(chemin):
+        with contextlib.closing(conso.ouvrir(chemin)) as db:
+            return [c[1] for c in db.execute("PRAGMA table_info(appareils)")]
+
+    def test_ancienne_base(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = str(Path(d) / "a.db")
+            db = conso.sqlite3.connect(f)
+            db.execute("CREATE TABLE appareils(nom TEXT PRIMARY KEY, p1 REAL, p2 REAL, p3 REAL)")
+            db.execute("INSERT INTO appareils VALUES('Four',0,0,2600)")
+            db.commit()
+            db.close()
+            db = conso.ouvrir(f)
+            self.assertEqual(db.execute("SELECT nom,tableau FROM appareils").fetchall(), [("Four", "")])
+            db.close()
+
+    def test_maison_a_quatre_tableaux(self):
+        maintenant = int(datetime(2026, 12, 15, 19, tzinfo=conso.PARIS).timestamp())
+        self.addCleanup(setattr, demo, "JOURS", demo.JOURS)
+        demo.JOURS = 28
+        db = conso.ouvrir(":memory:")
+        evts, _ = demo.generer(db, maintenant)
+        db.execute("DELETE FROM tableaux WHERE ts>?", (maintenant - 45,))       # capteurs un peu en retard
+        r = conso.analyser(db, 14, maintenant, demo.PRIX)
+        self.controler_somme(r)
+        self.assertEqual(r["postes"][0]["nom"], demo.PAC)
+        titres = [c["titre"] for c in r["constats"]]
+        for t in ("Résistance d'appoint probable", "Plus que ce que le froid explique", "Appareil qui ne s'arrête pas", "Piscine active en plein froid"):
+            self.assertIn(t, titres)
+
+        def vrai(nom):
+            return sum(sum(v) * demo.COSPHI[tab] * (min(d + l, maintenant) - d) / 3.6e6
+                       for d, l, v, n, tab in evts if n == nom and r["debut"] <= d < maintenant)
+        p = {x["nom"]: x["kwh"] for x in r["postes"]}
+        self.assertAlmostEqual(p["Four"], vrai("four"), delta=0.1 * vrai("four"))
+        self.assertAlmostEqual(p["Voiture"], vrai("voiture"), delta=0.1 * vrai("voiture"))
+        forage = next(x["kwh"] for x in r["postes"] if "forage" in (x["piste"] or ""))
+        self.assertAlmostEqual(forage, vrai("forage"), delta=0.1 * vrai("forage"))
+
+
+if __name__ == "__main__":
+    unittest.main()

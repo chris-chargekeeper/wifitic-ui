@@ -1,0 +1,18 @@
+{
+  "hote": "",
+  "utilisateur": "",
+  "mot_de_passe": "",
+  "intervalle_s": 3,
+  "base": "conso.db",
+  "prix": null,
+  "meteo": null,
+  "sauvegarde": {"dossier": "", "garder": 30},
+  "tableaux": [],
+  "mqtt": {
+    "hote": "127.0.0.1",
+    "port": 1883,
+    "utilisateur": "",
+    "mot_de_passe": "",
+    "sujet": "wifitic"
+  }
+}
