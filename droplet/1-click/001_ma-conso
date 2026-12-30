@@ -1,0 +1,3 @@
+#!/bin/bash
+# Premier démarrage : chaque serveur crée ses propres mots de passe et son certificat.
+exec /usr/local/bin/ma-conso demarrer

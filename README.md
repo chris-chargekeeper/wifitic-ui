@@ -9,7 +9,7 @@ Projet indépendant, sans lien avec Enedis, TotalEnergies ni le fabricant du Wif
 Deux installations possibles :
 
 - **Chez toi** : une machine allumée en permanence interroge le WifiTIC (`servir` fait tout : lecture, analyse et interface).
-- **Sur un droplet** : le WifiTIC envoie ses mesures en MQTT chiffré (`recevoir`). Rien à laisser allumé chez toi, à part la box et le module.
+- **Sur un serveur** (DigitalOcean, Scaleway, OVHcloud) : un seul collage à la création, puis HTTPS et mot de passe automatiques. Rien à laisser allumé chez toi, à part la box et le module. Voir [Installer sur un serveur](droplet/LISEZMOI.md).
 
 ## Premier essai, sur le réseau de la maison
 
@@ -67,7 +67,7 @@ Tout se règle dans `config.json` :
 ```
 
 - **`prix`** : un nombre pour un prix unique, ou la forme ci-dessus avec les valeurs de ton contrat. L'abonnement n'est pas compté.
-- **`tableaux`** : un Shelly Pro 3EM en mode triphasé par tableau. `phases` indique à quelle phase du Linky correspondent ses voies A, B et C. Mets « PAC » dans le nom du tableau de la pompe à chaleur : c'est ce qui active la recherche de la résistance d'appoint. Sur un droplet, remplace `hote` par `sujet` (par exemple `tableaux/pac`), le préfixe MQTT réglé dans le Shelly, avec l'envoi des changements d'état activé et le compte `shelly`.
+- **`tableaux`** : un Shelly Pro 3EM en mode triphasé par tableau. `phases` indique à quelle phase du Linky correspondent ses voies A, B et C. Mets « PAC » dans le nom du tableau de la pompe à chaleur : c'est ce qui active la recherche de la résistance d'appoint. Sur un serveur, remplace `hote` par `sujet` (par exemple `tableaux/pac`), le préfixe MQTT réglé dans le Shelly, avec l'envoi des changements d'état activé et le compte `shelly`.
 - **`meteo`** : facultatif, se choisit plutôt dans Réglages. Envoie la position, arrondie à environ 10 km, à Open-Meteo. Chaque mois affiche alors sa température, et le programme dit si la météo peut expliquer une hausse.
 
 ## Panneaux solaires et batterie
@@ -90,7 +90,7 @@ Un capteur Shelly Pro 3EM peut aussi mesurer ce qui produit. Ajoute `genre` à s
 - **Appareils** : chaque appareil reconnu, avec son picto (choisi d'après son nom), ses horaires, et le détail d'une journée.
 - **Historique** : années, mois, prix, pics. **Réglages** : tarifs, factures, relevés, sauvegarde, thème clair ou sombre.
 
-Elle s'adapte au téléphone, à la tablette et à l'ordinateur, et s'installe comme une application : iPhone, Safari > Partager > « Sur l'écran d'accueil » ; Android, Chrome > « Installer l'application ». Hors de `localhost`, l'installation complète demande une adresse HTTPS. **L'interface n'a pas de mot de passe : ne l'expose jamais telle quelle sur Internet.**
+Elle s'adapte au téléphone, à la tablette et à l'ordinateur, et s'installe comme une application : iPhone, Safari > Partager > « Sur l'écran d'accueil » ; Android, Chrome > « Installer l'application ». Hors de `localhost`, l'installation complète demande une adresse HTTPS. Lancée chez toi, **l'interface n'a pas de mot de passe : ne l'expose jamais telle quelle sur Internet.** L'installation sur un serveur, elle, est protégée. Voir [SECURITY.md](SECURITY.md).
 
 ## Voyant du WifiTIC
 
@@ -133,7 +133,13 @@ Puis déclare l'outil dans Claude Code, en remplaçant `MA_CLE` :
 claude mcp add --transport http conso http://localhost:8080/mcp --header "Authorization: Bearer MA_CLE"
 ```
 
-Sur un droplet, la même adresse marche à travers le tunnel SSH. Les données que Claude consulte sont envoyées à Anthropic.
+Sur un serveur, remplace `http://localhost:8080` par son adresse HTTPS. Les données que Claude consulte sont envoyées à Anthropic.
+
+**Le skill** [`claude/ma-conso`](claude/ma-conso/SKILL.md) apprend à Claude à enquêter sur une hausse, faire le bilan du mois, comparer une offre, saisir une facture depuis une photo et identifier un appareil. Il ne contient aucune clé. Pour l'installer, depuis ce dossier :
+
+```bash
+mkdir -p ~/.claude/skills && cp -R claude/ma-conso ~/.claude/skills/
+```
 
 ## Historique, tarifs et factures
 
@@ -173,49 +179,16 @@ python3 conso.py importer-releves ~/Downloads/Releve-*.csv
 3. Dans ce qui reste, on reconnaît les appareils à leurs démarrages et arrêts, et on isole la consommation permanente de la nuit.
 4. Le solde est affiché comme « Non identifié ». La somme des postes est toujours le total du compteur.
 
-## Installation sur un droplet
+## Installation sur un serveur
 
-Il faut un nom de domaine pointant vers le droplet (ici `linky.exemple.fr`), Docker et certbot. Les commandes se lancent sur le droplet, en root, dans le dossier `droplet/`.
+À la création du serveur (Ubuntu 24.04), colle ces deux lignes dans le champ « Cloud-init », « Initialization scripts » ou « script de post-installation » :
 
-1. Certificat (le port 80 doit être joignable pendant l'opération) :
+```
+#include
+https://raw.githubusercontent.com/chris-chargekeeper/wifitic-ui/main/droplet/installer.sh
+```
 
-   ```bash
-   certbot certonly --standalone -d linky.exemple.fr
-   ```
-
-2. Mots de passe du module et du programme, saisis au clavier :
-
-   ```bash
-   mkdir -p secrets donnees && docker run --rm -it -v "$PWD/secrets:/s" eclipse-mosquitto:2 sh -c "mosquitto_passwd -c /s/passwd wifitic && mosquitto_passwd /s/passwd conso && mosquitto_passwd /s/passwd shelly"
-   ```
-
-3. Droits et certificats. À relancer à chaque renouvellement (option `--deploy-hook` de certbot), suivi de `docker compose restart broker` :
-
-   ```bash
-   cp -L /etc/letsencrypt/live/linky.exemple.fr/{fullchain,privkey}.pem secrets/ && chown -R 1883:1883 secrets && chmod 700 secrets && chmod 600 secrets/*
-   ```
-
-4. Configuration : copie `../config.exemple.json` vers `donnees/config.json`. Dans `mqtt`, mets `hote` à `broker`, `utilisateur` à `conso` et son mot de passe. Puis :
-
-   ```bash
-   chown -R 1000:1000 donnees && chmod 600 donnees/config.json && docker compose up -d --build
-   ```
-
-5. Pare-feu : ouvre seulement SSH et 8883 (et 80 pour certbot). Le rapport n'est pas public ; depuis ton ordinateur :
-
-   ```bash
-   ssh -L 8080:127.0.0.1:8080 root@linky.exemple.fr
-   ```
-
-   puis ouvre http://127.0.0.1:8080.
-
-6. Dans l'interface du WifiTIC, CONFIGURATION > MQTT : serveur `mqtts://linky.exemple.fr:8883`, identifiant `wifitic` et son mot de passe, sujet racine `wifitic`.
-
-7. Contrôle : `docker compose logs -f broker recepteur`. Le broker doit afficher la connexion de `wifitic`.
-
-Pour les autres commandes : `docker compose run --rm recepteur analyser`.
-
-**À confirmer : la prise en charge de `mqtts://` par le WifiTIC.** Si le module refuse, n'ouvre pas le port 1883 à la place : le mot de passe et les mesures circuleraient en clair. Passe par un VPN entre la box et le droplet, ou par `collecter` chez toi.
+Quelques minutes plus tard, tape `ma-conso` dans la console du serveur : elle donne l'adresse, le mot de passe et les réglages du WifiTIC. Détails, hébergeurs et protections : [droplet/LISEZMOI.md](droplet/LISEZMOI.md).
 
 ## Après une coupure
 
@@ -224,7 +197,7 @@ Pendant la collecte, le programme cherche les trous toutes les 10 minutes et les
 1. **Total** : l'index du Linky avant et après la coupure donne les kWh exacts. Cela marche partout, même sans accès à l'historique.
 2. **Répartition** : si le WifiTIC est joignable (`hote` renseigné), son historique répartit ces kWh par tranches de 10 minutes. Sinon ils sont répartis uniformément et le jour reste marqué incomplet, puis le programme réessaie toutes les 6 heures.
 
-Sur un droplet, `hote` ne peut être renseigné que si un VPN relie le droplet à la maison. N'expose jamais l'API du WifiTIC sur Internet.
+Sur un serveur, `hote` ne peut être renseigné que si un VPN relie le serveur à la maison. N'expose jamais l'API du WifiTIC sur Internet.
 Les données reconstituées n'ont pas de détail par phase et ne servent pas à la détection des appareils.
 
 ## Limites

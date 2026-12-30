@@ -1,22 +1,51 @@
+# Seuls trois ports sont ouverts sur Internet : 80 et 443 (interface, chiffrée) et 8883 (mesures du WifiTIC, chiffrées).
+name: ma-conso
+x-journal: &journal {driver: json-file, options: {max-size: "5m", max-file: "3"}}
+x-programme: &programme
+  logging: *journal
+  image: ma-conso
+  restart: unless-stopped
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  volumes: ["./donnees:/donnees"]
 services:
+  https:
+    image: caddy:2
+    logging: *journal
+    mem_limit: 300m
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      ADRESSE: ${ADRESSE:?lance d'abord installer.sh}
+      GENRE: ${GENRE:?lance d'abord installer.sh}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificats:/data
   broker:
     image: eclipse-mosquitto:2
+    logging: *journal
+    mem_limit: 150m
     restart: unless-stopped
+    entrypoint: ["/bin/sh", "/mosquitto/broker.sh"]
+    environment:
+      ADRESSE: ${ADRESSE:?lance d'abord installer.sh}
     ports: ["8883:8883"]
     volumes:
+      - ./broker.sh:/mosquitto/broker.sh:ro
       - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
-      - ./acl:/mosquitto/config/acl:ro
+      - ./acl:/mosquitto/acl:ro
       - ./secrets:/mosquitto/secrets:ro
+      - certificats:/certificats:ro
   recepteur:
+    <<: *programme
     build: {context: .., dockerfile: droplet/Dockerfile}
-    restart: unless-stopped
     command: recevoir
+    mem_limit: 300m
     depends_on: [broker]
-    volumes: ["./donnees:/donnees"]
-  rapport:
-    build: {context: .., dockerfile: droplet/Dockerfile}
-    restart: unless-stopped
-    command: servir --adresse 0.0.0.0
-    # Visible seulement depuis le droplet : on y accède par un tunnel SSH.
-    ports: ["127.0.0.1:8080:8080"]
-    volumes: ["./donnees:/donnees"]
+  interface:
+    <<: *programme
+    command: servir --adresse 0.0.0.0 --protege
+    mem_limit: 700m
+    depends_on: [recepteur]
+volumes:
+  certificats:

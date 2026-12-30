@@ -51,6 +51,14 @@ def fr(x, n=1):
     return Chiffre(f"{x:.{n}f}".replace(".", ","))
 
 
+def wh(x, n=1, ref=None):
+    """Énergie en Wh, kWh ou MWh selon sa taille, ou selon `ref` pour comparer deux valeurs."""
+    m = abs(x if ref is None else ref)
+    if m >= 9999.5:
+        return Chiffre(fr(x / 1000) + " MWh")
+    return Chiffre(f"{x * 1000:.0f} Wh" if 0 < m < 0.9995 else fr(x, n) + " kWh")
+
+
 def duree(s):
     return Chiffre(f"{s / 60:.0f} min" if s < 5400 else f"{s / 3600:.1f} h".replace(".", ","))
 
@@ -839,9 +847,9 @@ def constats(r, table, kwh, cout, sessions):
             recent = sum(c["kwh"] for c in g["cycles"] if c["fin"] > r["fin"] - n * 86400) / n
             appoints.add(g["tableau"])
             ajouter(T("Résistance d'appoint probable"),
-                    T("{0} : un palier fixe de {1} s'est déclenché {2} fois, soit {3} kWh. "
+                    T("{0} : un palier fixe de {1} s'est déclenché {2} fois, soit {3}. "
                       "Vérifie les réglages de l'appoint électrique et le compteur d'heures de la pompe à chaleur.",
-                      g["tableau"], va(g["va"]), g["nb"], fr(k, 0)),
+                      g["tableau"], va(g["va"]), g["nb"], wh(k, 0)),
                     recent * moyen * 30 if moyen else None, recent > 3, T("Limite la résistance d'appoint de {0}", g["tableau"]), "résistance d'appoint")
     js_fond = sorted(r["fonds"])
     if len(js_fond) >= 6:
@@ -853,17 +861,17 @@ def constats(r, table, kwh, cout, sessions):
         ecart = c["constate"] - c["attendu"]
         if ecart > 3 and ecart > 0.2 * c["attendu"]:
             ajouter(T("Plus que ce que le froid explique"),
-                    T("{0} : {1} kWh par jour depuis une semaine, contre {2} attendus à cette température.{3}",
-                      c["nom"] or T("La maison"), fr(c["constate"], 0), fr(c["attendu"], 0),
+                    T("{0} : {1} par jour depuis une semaine, contre {2} attendus à cette température.{3}",
+                      c["nom"] or T("La maison"), wh(c["constate"], 0), wh(c["attendu"], 0, c["constate"]),
                       T(" Cause probable : la résistance d'appoint.") if c["nom"] in appoints else ""),
                     ecart * 30 * moyen if moyen and c["nom"] not in appoints else None, True,
                     T("Contrôle les réglages de {0}", c["nom"] or T("ton chauffage")), c["nom"] or "chauffage")
     t = [j["temp"] for j in r["jours"] if j["temp"] is not None]
     for p in r["postes"]:
         if est_piscine(p["nom"]) and p["genre"] == "mesuré" and t and statistics.mean(t) < 10 and (p["jour"] or 0) > 4:
-            ajouter(T("Piscine active en plein froid"), T("{0} : {1} kWh par jour alors qu'il fait {2} °C en moyenne. "
+            ajouter(T("Piscine active en plein froid"), T("{0} : {1} par jour alors qu'il fait {2} °C en moyenne. "
                     "Vérifie que la pompe à chaleur est coupée et réduis la filtration, en gardant la protection contre le gel.",
-                    p["nom"], fr(p["jour"]), fr(statistics.mean(t), 0)),
+                    p["nom"], wh(p["jour"]), fr(statistics.mean(t), 0)),
                     p["jour"] * 30 * moyen if moyen else None, action=T("Mets la piscine au ralenti pour l'hiver"), sujet=p["nom"])
         if p["nom"] == RESTE and p["part"] > 0.25:
             ajouter(T("Une part reste inexpliquée"), T("{0} % de la consommation n'est pas identifiée. "
@@ -876,9 +884,9 @@ def constats(r, table, kwh, cout, sessions):
                     action=T("Charge la voiture en heures creuses"), sujet=VOITURE)
     e = r["energie"]
     if e and e["complet"] and len(js) >= 3 and e["injecte"] > 0.2 * e["produit"] > 0:
-        ajouter(T("Surplus solaire peu utilisé"), T("{0} kWh sur {1} produits sont partis vers le réseau. "
+        ajouter(T("Surplus solaire peu utilisé"), T("{0} sur {1} produits sont partis vers le réseau. "
                 "Lance l'eau chaude, la filtration, la voiture ou les machines en milieu de journée. Le montant ne déduit pas une éventuelle revente.",
-                fr(e["injecte"], 0), fr(e["produit"], 0)),
+                wh(e["injecte"], 0, e["produit"]), wh(e["produit"], 0)),
                 e["injecte"] * 30 / len(js) * prix if prix else None, action=T("Décale des usages aux heures de soleil"), sujet="panneaux solaires")
     if r["fond"] > 300 and prix:
         ajouter(T("Consommation permanente"), T("{0} tournent en continu dans la maison : frigo, lampe UV, box, veilles, ventilation. "
@@ -909,7 +917,7 @@ def bilan(r):
         h = max(hausses, key=lambda p: p["jour"] - p["avant"])
         d = h["jour"] - h["avant"]
         if d > 1 and d > 0.1 * h["avant"]:
-            out.append(T("Plus forte hausse par rapport à la période précédente : « {0} », +{1} kWh par jour.", h["nom"], fr(d)))
+            out.append(T("Plus forte hausse par rapport à la période précédente : « {0} », +{1} par jour.", h["nom"], wh(d)))
     return out
 
 

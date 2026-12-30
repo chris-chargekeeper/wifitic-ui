@@ -126,7 +126,7 @@ def phrases_py(t):
     for n in ast.walk(ast.parse(t)):
         if isinstance(n, ast.Call):
             nom = getattr(n.func, "id", getattr(n.func, "attr", ""))
-            if nom in ("T", "ValueError", "refus"):
+            if nom in ("T", "ValueError", "Refus", "refus"):
                 out += [a.value for a in n.args[:1] if isinstance(a, ast.Constant) and isinstance(a.value, str)]
             elif nom == "nombre_positif":
                 out += [a.value for a in n.args[1:2] if isinstance(a, ast.Constant)]
@@ -135,10 +135,10 @@ def phrases_py(t):
 
 def inventaire():
     lire = lambda *p: ICI.joinpath(*p).read_text(encoding="utf-8")
-    L = phrases_html(lire("web", "index.html"))
-    for f in ("app", "guide", "langue"):
+    L = phrases_html(lire("web", "index.html")) + phrases_html(lire("web", "connexion.html"))
+    for f in ("app", "connexion", "guide", "langue"):
         L += phrases_js(lire("web", f + ".js"))
-    for f in ("conso", "analyse", "historique", "imports"):
+    for f in ("conso", "acces", "analyse", "historique", "imports"):
         L += phrases_py(lire(f + ".py"))
     ignore = {"Ma conso", "…", "kWh", "€"}
     return [x for x in dict.fromkeys(L) if x not in ignore]

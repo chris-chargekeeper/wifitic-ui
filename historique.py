@@ -12,7 +12,7 @@ from datetime import date, timedelta
 
 import imports
 from langues import T
-from analyse import PARIS, PAS, TROU, VOITURE, datetime, grille, jour_de, local, minuit, prix_moyen, quart, tarif
+from analyse import PARIS, PAS, TROU, VOITURE, datetime, grille, jour_de, local, minuit, prix_moyen, quart, tarif, wh
 
 HIVER, ETE = (11, 12, 1, 2, 3), (5, 6, 7, 8, 9)
 
@@ -48,8 +48,15 @@ def nombre_positif(x, nom, maxi=1e7):
     return x
 
 
+def verifier_date(j, avance=1):
+    """Une date absurde rendrait l'historique incalculable. Un jour d'avance : l'horloge d'un serveur n'est pas à l'heure de Paris."""
+    if not date(2005, 1, 1) <= j <= date.today() + timedelta(avance):
+        raise ValueError("cette date est impossible")
+    return j
+
+
 def ajouter_releve(db, jour, idx, approx=False):
-    jour, idx = date.fromisoformat(jour).isoformat(), nombre_positif(idx, "index")
+    jour, idx = verifier_date(date.fromisoformat(jour)).isoformat(), nombre_positif(idx, "index")
     avant = db.execute("SELECT max(idx) FROM releves WHERE jour<?", (jour,)).fetchone()[0]
     apres = db.execute("SELECT min(idx) FROM releves WHERE jour>?", (jour,)).fetchone()[0]
     if (avant is not None and idx < avant) or (apres is not None and idx > apres):
@@ -72,7 +79,7 @@ def importer_releves(db, texte):
         if len(l) <= max(i_date, i_idx) or not l[i_date].strip():
             continue
         # Une ligne peut porter plusieurs registres (heures pleines et creuses) : l'index est leur somme.
-        valeurs = re.findall(r"(\d[\d \u00a0\u202f]*(?:,\d+)?)\s*kWh", l[i_idx])
+        valeurs = re.findall(r"(\d[\d \u00a0\u202f]*(?:,\d+)?)\s*kWh", l[i_idx][:200])
         if valeurs:
             lus[datetime.strptime(l[i_date].strip(), "%d/%m/%Y").date().isoformat()] = sum(
                 float(re.sub(r"\s", "", v).replace(",", ".")) for v in valeurs)
@@ -82,6 +89,9 @@ def importer_releves(db, texte):
 
 
 def enregistrer_index(db, lus):
+    for j, v in lus.items():
+        verifier_date(date.fromisoformat(j))
+        nombre_positif(v, "index")
     tous = {**dict(db.execute("SELECT jour,idx FROM releves")), **lus}
     suite = [tous[j] for j in sorted(tous)]
     if suite != sorted(suite):
@@ -121,15 +131,15 @@ def enregistrer_jours(db, jours):
     for (a, x), (b, y) in zip(releves, releves[1:]):
         k = [jours.get(a + timedelta(n)) for n in range(1, (b - a).days + 1)]
         if len(k) >= 20 and None not in k and abs(sum(k) - (y - x)) > max(20, 0.2 * (y - x)):
-            raise ValueError(T("du {0} au {1}, ce fichier compte {2} kWh et tes relevés {3} : est-ce le bon compteur ?",
-                               f"{a:%d/%m/%Y}", f"{b:%d/%m/%Y}", f"{sum(k):.0f}", f"{y - x:.0f}"))
+            raise ValueError(T("du {0} au {1}, ce fichier compte {2} et tes relevés {3} : est-ce le bon compteur ?",
+                               f"{a:%d/%m/%Y}", f"{b:%d/%m/%Y}", wh(sum(k), 0, y - x), wh(y - x, 0)))
     with db:
         db.executemany("INSERT OR REPLACE INTO quotidien VALUES(?,?)", [(j.isoformat(), k) for j, k in jours.items()])
     return T("{0} jours lus, du {1} au {2}", len(jours), f"{min(jours):%d/%m/%Y}", f"{max(jours):%d/%m/%Y}")
 
 
 def ajouter_facture(db, debut, fin, montant, kwh=None, energie=None, abonnement=None):
-    a, b = date.fromisoformat(debut), date.fromisoformat(fin)
+    a, b = verifier_date(date.fromisoformat(debut), 366), verifier_date(date.fromisoformat(fin), 366)
     if b < a:
         raise ValueError("la fin précède le début")
     montant = nombre_positif(montant, "montant")

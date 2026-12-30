@@ -1,0 +1,131 @@
+#!/bin/bash
+# Commande du serveur : « ma-conso » affiche l'adresse et, la première fois, les mots de passe.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+cd "$(dirname "$(readlink -f "$0")")"
+umask 077
+
+hasard() { openssl rand -hex 32 | cut -c1-24; }
+
+adresse_ip() {      # adresse publique, demandée au système puis à l'hébergeur
+    python3 - <<'PY'
+import ipaddress, socket, urllib.request
+def bonne(x):
+    try:
+        return ipaddress.ip_address(x.strip()).version == 4 and ipaddress.ip_address(x.strip()).is_global and x.strip()
+    except ValueError:
+        return False
+def systeme():
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("1.1.1.1", 53))              # choisit une route, n'envoie rien
+        return s.getsockname()[0]
+def lire(u):
+    return urllib.request.urlopen(u, timeout=3).read().decode()
+def scaleway():
+    return next(l.split("=", 1)[1].strip("'\"") for l in lire("http://169.254.42.42/conf").splitlines() if l.startswith("PUBLIC_IP_ADDRESS="))
+for f in (systeme, lambda: lire("http://169.254.169.254/metadata/v1/interfaces/public/0/ipv4/address"),
+          lambda: lire("http://169.254.169.254/latest/meta-data/public-ipv4"), scaleway):
+    try:
+        if bonne(x := f()):
+            print(x.strip())
+            break
+    except (OSError, StopIteration):
+        pass
+PY
+}
+
+compte() {          # compte <nom> <mot de passe> : ajoute ou remplace un compte du broker
+    touch secrets/passwd
+    printf '%s:%s\n' "$1" "$2" > secrets/neuf
+    docker run --rm --network none -v "$PWD/secrets:/s" eclipse-mosquitto:2 mosquitto_passwd -U /s/neuf >/dev/null 2>&1
+    { grep -v "^$1:" secrets/passwd || true; cat secrets/neuf; } > secrets/passwd.tmp
+    cat secrets/passwd.tmp > secrets/passwd     # même fichier, pour le conteneur qui le lit
+    rm -f secrets/passwd.tmp secrets/neuf
+}
+
+choisir() {         # choisir <adresse ou domaine>
+    local genre=domaine
+    [[ $1 =~ ^[0-9.]+$ ]] && genre=ip
+    [[ $1 =~ ^[A-Za-z0-9.-]+\.[A-Za-z0-9-]+$ ]] || { echo "« $1 » n'est pas un nom de domaine." >&2; exit 2; }
+    printf 'ADRESSE=%s\nGENRE=%s\n' "${1,,}" "$genre" > .env
+}
+
+pret() {
+    [ -f .env ] || [ ! -d secrets ] || { echo "Adresse publique introuvable. Tape : ma-conso domaine ton-domaine.fr" >&2; exit 1; }
+    [ -f .env ] && [ -f donnees/config.json ] || { echo "L'installation n'est pas terminée. Attends quelques minutes, puis retape ma-conso." >&2; exit 1; }
+}
+
+demarrer() {
+    mkdir -p secrets donnees
+    if [ ! -f .env ]; then
+        local ip; ip=$(adresse_ip)
+        [ -n "$ip" ] || { echo "Adresse publique introuvable. Tape : ma-conso domaine ton-domaine.fr" >&2; exit 1; }
+        choisir "$ip"
+    fi
+    if [ ! -f donnees/config.json ]; then
+        local mot; mot=$(hasard)
+        compte conso "$mot"
+        MOT=$mot python3 - <<'PY'
+import json, os
+d = json.load(open("../config.exemple.json"))
+d["mqtt"].update(hote="broker", utilisateur="conso", mot_de_passe=os.environ["MOT"])
+json.dump(d, open("donnees/config.json", "w"), ensure_ascii=False, indent=2)
+PY
+        chown -R 1000:1000 donnees
+    fi
+    docker compose up -d --remove-orphans
+}
+
+correctifs() {      # versions corrigées de Caddy, Mosquitto et Python ; lancé aussi chaque semaine
+    docker compose pull -q https broker
+    docker compose build -q --pull
+    docker compose up -d --remove-orphans
+    docker image prune -f >/dev/null
+}
+
+programme() { docker compose run --rm -T --no-deps interface "$@"; }
+
+boitier() {
+    local mot; mot=$(hasard)
+    compte wifitic "$mot"
+    . ./.env
+    cat <<TXT
+
+  À recopier dans la page du WifiTIC, CONFIGURATION > MQTT
+    Serveur         mqtts://$ADRESSE:8883
+    Identifiant     wifitic
+    Mot de passe    $mot
+    Topic racine    wifitic
+TXT
+}
+
+case "${1:-}" in
+    "")
+        pret; . ./.env
+        mot=$(programme mot-de-passe --si-absent)
+        printf '\n  Ton interface   https://%s\n' "$ADRESSE"
+        if [ -n "$mot" ]; then
+            printf '  Mot de passe    %s\n' "$mot"
+            boitier
+            printf '\n  Note-les maintenant : ils ne seront plus affichés.\n\n'
+        else
+            printf '\n  Mot de passe perdu :     ma-conso mot-de-passe\n  Reconnecter le WifiTIC : ma-conso wifitic\n  Nom de domaine :         ma-conso domaine ton-domaine.fr\n  Mettre à jour :          ma-conso mise-a-jour\n\n'
+        fi ;;
+    demarrer) demarrer ;;
+    mot-de-passe) pret; printf '\n  Nouveau mot de passe    %s\n\n' "$(programme mot-de-passe)" ;;
+    wifitic) pret; boitier; echo ;;
+    shelly)
+        pret; . ./.env; mot=$(hasard); compte shelly "$mot"
+        printf '\n  Dans la page du Shelly, MQTT\n    Serveur         %s:8883, avec TLS\n    Identifiant     shelly\n    Mot de passe    %s\n    Préfixe         tableaux/NOM, puis ce même « sujet » dans donnees/config.json\n\n' "$ADRESSE" "$mot" ;;
+    domaine)
+        [ -n "${2:-}" ] || { echo "Usage : ma-conso domaine ton-domaine.fr" >&2; exit 2; }
+        choisir "$2"; demarrer; . ./.env
+        printf '\n  Ton interface   https://%s\n  Dans le WifiTIC, remplace le serveur par mqtts://%s:8883\n\n' "$ADRESSE" "$ADRESSE" ;;
+    mise-a-jour)
+        pret; (umask 022; git -C .. pull -q --ff-only)      # fichiers lisibles par le programme
+        correctifs
+        echo "À jour." ;;
+    correctifs) pret; correctifs ;;
+    etat) pret; docker compose ps; docker compose logs --tail 40 ;;
+    *) echo "Commandes : ma-conso, ma-conso mot-de-passe, wifitic, shelly, domaine, mise-a-jour, etat" >&2; exit 2 ;;
+esac

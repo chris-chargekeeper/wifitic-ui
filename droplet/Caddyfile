@@ -1,0 +1,33 @@
+# HTTPS automatique (Let's Encrypt), avec un nom de domaine ou la simple adresse IP du serveur.
+{
+	default_sni {$ADRESSE}
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 10m
+			idle 2m
+		}
+	}
+}
+
+(ip) {
+	# Let's Encrypt n'accepte une adresse IP qu'avec un certificat de six jours, renouvelé tout seul.
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+}
+
+(domaine) {
+}
+
+{$ADRESSE} {
+	import {$GENRE}
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	# Une petite requête n'est transmise qu'une fois reçue en entier : un envoi très lent n'occupe pas le programme.
+	reverse_proxy interface:8080 {
+		request_buffers 4KB
+	}
+}

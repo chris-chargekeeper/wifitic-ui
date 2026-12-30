@@ -41,6 +41,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 from analyse import (FOND, MAISON, PARIS, RESTE, TROU, VOLT, analyser, anormal, decouper, grille, identifier, lire_signaux, local, minuit,
                      ressemble, tarif, texte, va)
 
+import acces
 import historique
 import imports
 import langues
@@ -168,6 +169,16 @@ def lire_json(url):
         return json.loads(rep.read())
 
 
+class SansRenvoi(urllib.request.HTTPRedirectHandler):
+    """Un boîtier qui renvoie ailleurs recevrait sinon son mot de passe à cette autre adresse."""
+
+    def redirect_request(self, *_):
+        return None
+
+
+SANS_RENVOI = urllib.request.build_opener(SansRenvoi)
+
+
 def telecharger(cfg, chemin):
     if not cfg["hote"]:
         sys.exit("Renseigne « hote » (adresse IP du WifiTIC) dans config.json.")
@@ -175,8 +186,8 @@ def telecharger(cfg, chemin):
     if cfg["utilisateur"]:
         jeton = f"{cfg['utilisateur']}:{cfg['mot_de_passe']}".encode()
         req.add_header("Authorization", "Basic " + base64.b64encode(jeton).decode())
-    with urllib.request.urlopen(req, timeout=8) as rep:
-        return rep.read()
+    with SANS_RENVOI.open(req, timeout=8) as rep:
+        return rep.read(20 << 20)
 
 
 def interroger(cfg, chemin="/rest/teleinfo"):
@@ -187,9 +198,10 @@ def nombre(v):
     if isinstance(v, bool) or v is None:
         return None
     try:
-        return float(v)
-    except (TypeError, ValueError):
+        x = float(v)
+    except (TypeError, ValueError, OverflowError):
         return None
+    return x if abs(x) < 1e12 else None             # écarte aussi « NaN » et l'infini, qui fausseraient tous les calculs
 
 
 def decoder(d):
@@ -233,7 +245,7 @@ def decoder(d):
     return {
         "total": total, "phases": (puissances + [0.0, 0.0])[:3], "nb": len(phases),
         "exact": exact, "index": sum(index) if index and None not in index else None,
-        "periode": None if periode is None else str(periode),
+        "periode": None if periode is None else str(periode)[:40],
         "mode": {1: "historique", 2: "standard"}.get(modulation, "inconnu"),
     }
 
@@ -363,8 +375,8 @@ def verifiee(chemin):
     """Base saine, qui est bien la nôtre et ne contient que des tables."""
     with contextlib.closing(sqlite3.connect(chemin)) as db:
         try:
-            genres = dict(db.execute("SELECT name,type FROM sqlite_master"))
-            return (genres.get("mesures") == "table" and not {"trigger", "view"} & set(genres.values())
+            objets = set(db.execute("SELECT name,type FROM sqlite_master"))      # un déclencheur peut porter le nom d'une table
+            return (("mesures", "table") in objets and not {"trigger", "view"} & {genre for _, genre in objets}
                     and db.execute("PRAGMA integrity_check").fetchone()[0] == "ok")
         except sqlite3.DatabaseError:
             return False
@@ -410,7 +422,7 @@ def deballer(fichier, copie):
         compresse = f.read(2) == b"\x1f\x8b"
     with (gzip.open if compresse else open)(fichier, "rb") as f, open(copie, "wb") as g:
         while bloc := f.read(1 << 20):
-            if g.tell() > 8 << 30:
+            if g.tell() > 8 << 30 or shutil.disk_usage(Path(copie).parent).free < 500 << 20:
                 raise ValueError("fichier trop gros")
             g.write(bloc)
 
@@ -624,7 +636,7 @@ def recevoir(cfg):
                 elif c and not msg.retain and t - c["vu"] >= cfg["intervalle_s"]:
                     c["journal"].ajouter(t, decoder_capteur(c["tab"], json.loads(msg.payload), c["emdata"]))
                     c["vu"] = t
-            except (ValueError, AttributeError) as e:
+            except Exception as e:                  # une trame, même malveillante, ne doit pas arrêter la réception
                 print(f"{c['tab']['nom']} : trame ignorée : {e}", flush=True)
             return
         if msg.retain or t - etat["vu"] < cfg["intervalle_s"]:
@@ -633,7 +645,7 @@ def recevoir(cfg):
             m = decoder(json.loads(msg.payload))
             journal.ajouter(t, m)
             etat.update(vu=t, panne=None, mode=m["mode"])
-        except ValueError as e:
+        except Exception as e:
             etat["panne"] = "tic"
             if t - etat["erreur"] > 600:
                 etat["erreur"] = t
@@ -1203,22 +1215,109 @@ class Interface:
         return {"interrupteurs": self.interrupteurs()}
 
 
-def creer_serveur(ihm, adresse, port):
+COOKIE = "__Host-conso"
+
+
+def nom_local(nom):
+    """Adresse IP, nom de machine ou nom en .local : rien qu'un site Internet puisse porter."""
+    try:
+        return bool(ipaddress.ip_address(nom))
+    except ValueError:
+        return "." not in nom or nom.endswith(".local")
+
+
+class Serveur(ThreadingHTTPServer):
+    """Le nombre de requêtes traitées en même temps est limité : au-delà, la connexion est refusée."""
+
+    def __init__(self, *a):
+        self.places = threading.BoundedSemaphore(64)
+        super().__init__(*a)
+
+    def process_request(self, request, client_address):
+        if self.places.acquire(blocking=False):
+            super().process_request(request, client_address)
+        else:
+            self.shutdown_request(request)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.places.release()
+
+
+def creer_serveur(ihm, adresse, port, protege=False):
+    """`protege` : derrière un relais HTTPS, rien n'est lisible sans mot de passe."""
+    garde = acces.Garde(ihm.cfg) if protege else None
     fichiers = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"), "/icone.svg": ("icone.svg", "image/svg+xml"),
                 "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
-                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "guide", "langue", "pictos", "theme", "sw")},
+                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "connexion", "guide", "langue", "pictos", "theme", "sw")},
                 **{f"/langues/{l}.json": (f"langues/{l}.json", "application/json") for l in langues.LANGUES},
                 **{f"/icone-{t}.png": (f"icone-{t}.png", "image/png") for t in (180, 192, 512)}}
 
     class Page(BaseHTTPRequestHandler):
+        timeout = 30                                # une connexion muette ne garde pas sa place
+
+        def parse_request(self):
+            """Contrôles communs à toutes les requêtes, avant de lire quoi que ce soit d'autre."""
+            if not super().parse_request():
+                return False
+            hote, origine = self.headers.get("Host") or "", self.headers.get("Origin")
+            try:
+                nom, self.taille = urlsplit("//" + hote).hostname or "", int(self.headers.get("Content-Length") or 0)
+                ailleurs = self.command == "POST" and origine and urlsplit(origine).netloc != hote
+                if self.taille < 0 or "Transfer-Encoding" in self.headers:
+                    raise ValueError
+            except ValueError:
+                self.close_connection = True
+                self.refus("requête refusée")
+                return False
+            # Sans mot de passe, un nom de domaine n'a rien à faire ici : un site malveillant peut faire pointer le sien vers cette machine.
+            if ailleurs or (garde is None and not nom_local(nom)):
+                self.close_connection = True
+                self.refus("autre site refusé", 403)
+                return False
+            return True
+
+        def jeton(self):
+            # À la main : la bibliothèque standard perd tout dès qu'un autre cookie est mal formé.
+            for x in self.headers.get("Cookie", "").split(";"):
+                nom, _, valeur = x.strip().partition("=")
+                if nom == COOKIE:
+                    return valeur
+
+        def ouvert(self):
+            return garde is None or garde.valide(self.jeton())
+
+        def biscuit(self, jeton):
+            self.jeton_neuf = f"{COOKIE}={jeton}; Path=/; Max-Age={acces.DUREE if jeton else 0}; Secure; HttpOnly; SameSite=Lax"
+            return {"ok": True}
+
+        def compte(self, chemin, d):
+            """Connexion, déconnexion et changement de mot de passe."""
+            origine = (self.headers.get("X-Forwarded-For") or self.client_address[0]).split(",")[-1].strip()     # posé par le relais
+            if chemin == "/api/connexion":
+                garde.controler(d["mot"], origine)
+                return self.biscuit(garde.ouvrir())
+            if chemin == "/api/deconnexion":
+                garde.fermer(self.jeton())
+                return self.biscuit("")
+            return self.biscuit(garde.changer(d["ancien"], d["nouveau"], origine))
+
         def repondre(self, corps, code=200, genre="application/json"):
             corps = corps if isinstance(corps, bytes) else json.dumps(langues.traduire(corps, self.headers.get("X-Langue"))).encode()
             self.send_response(code)
             self.send_header("Content-Type", genre + ("" if genre.startswith("image/png") else "; charset=utf-8"))
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:")
+            self.send_header("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                             "form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'")
             self.send_header("Content-Length", str(len(corps)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "same-origin")
+            if getattr(self, "jeton_neuf", None):
+                self.send_header("Set-Cookie", self.jeton_neuf)
+                self.jeton_neuf = None
             self.end_headers()
             self.wfile.write(corps)
 
@@ -1228,7 +1327,9 @@ def creer_serveur(ihm, adresse, port):
         def traiter(self, f):
             try:
                 self.repondre(f())
-            except (ValueError, KeyError, TypeError) as e:
+            except acces.Refus as e:
+                self.refus(e, e.code)
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError) as e:
                 self.refus(e)
 
         def telecharger(self):
@@ -1280,6 +1381,16 @@ def creer_serveur(ihm, adresse, port):
                 if not 0 <= (au - du).days <= 366:
                     raise ValueError("choisis une période dans l'ordre, d'un an au plus")
                 return ((au - du).days, None) if au == auj else ((au - du).days + 1, au.isoformat())
+            if u.path == "/connexion" and garde:
+                return self.repondre((ICI / "web" / "connexion.html").read_bytes(), genre="text/html")
+            if u.path == "/" and not self.ouvert():
+                self.send_response(303)
+                self.send_header("Location", "connexion")
+                self.send_header("Content-Length", "0")
+                self.send_header("Cache-Control", "no-store")
+                return self.end_headers()
+            if u.path not in fichiers and u.path != "/mcp" and not self.ouvert():
+                return self.refus("connecte-toi d'abord", 401)
             if u.path in fichiers:
                 nom, genre = fichiers[u.path]
                 self.repondre((ICI / "web" / nom).read_bytes(), genre=genre)
@@ -1287,6 +1398,8 @@ def creer_serveur(ihm, adresse, port):
                 self.traiter(lambda: ihm.etat(*periode()))
             elif u.path == "/api/jour":
                 self.traiter(lambda: ihm.jour(q["date"], *periode()))
+            elif u.path == "/api/acces":
+                self.repondre({"protege": garde is not None})
             elif u.path == "/api/cles":
                 self.traiter(ihm.cles)
             elif u.path == "/api/historique":
@@ -1302,17 +1415,16 @@ def creer_serveur(ihm, adresse, port):
 
         def claude(self, taille):
             """Point d'accès MCP : une clé est toujours exigée, même sur la machine."""
-            origine = self.headers.get("Origin")
             droit = outils.droit_de(ihm.cfg, self.headers.get("Authorization"))
-            if (origine and urlsplit(origine).netloc != self.headers.get("Host")) or not droit:
+            if not droit:
                 self.close_connection = True
-                return self.repondre("clé absente ou refusée".encode(), 401 if not droit else 403, "text/plain")
+                return self.repondre("clé absente ou refusée".encode(), 401, "text/plain")
             if self.headers.get_content_type() != "application/json" or not 0 < taille <= 200000:
                 self.close_connection = True
                 return self.refus("requête refusée")
             try:
                 r = outils.repondre(ihm, json.loads(self.rfile.read(taille)), droit)
-            except ValueError:
+            except (ValueError, RecursionError):
                 r = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON illisible"}}
             if r is None:
                 self.send_response(202)
@@ -1322,13 +1434,18 @@ def creer_serveur(ihm, adresse, port):
 
         def do_POST(self):
             # Exiger du JSON empêche un autre site d'envoyer ce formulaire à notre place.
-            taille = int(self.headers.get("Content-Length") or 0)
-            origine = self.headers.get("Origin")
-            if origine and urlsplit(origine).netloc != self.headers.get("Host"):
-                self.close_connection = True
-                return self.refus("autre site refusé", 403)
+            taille = self.taille
             if self.path == "/mcp":
                 return self.claude(taille)
+            if self.path != "/api/connexion" and not self.ouvert():
+                self.close_connection = True
+                return self.refus("connecte-toi d'abord", 401)
+            if garde and self.path in ("/api/connexion", "/api/deconnexion", "/api/mot-de-passe"):
+                if self.headers.get_content_type() != "application/json" or not 0 < taille <= 2000:
+                    self.close_connection = True
+                    return self.refus("requête refusée")
+                corps = self.rfile.read(taille)
+                return self.traiter(lambda: self.compte(self.path, json.loads(corps)))
             if self.path == "/api/base":
                 return self.recevoir_base(taille)
             u = urlsplit(self.path)
@@ -1342,7 +1459,10 @@ def creer_serveur(ihm, adresse, port):
                        "/api/saisir": ihm.saisir, "/api/cle": ihm.changer_cle,
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
                        "/api/interrupteur": ihm.basculer}
+            if garde and self.path in ("/api/chercher", "/api/brancher"):
+                actions = {}                        # un serveur loué n'a pas à sonder le réseau de l'hébergeur
             if self.path not in actions or self.headers.get_content_type() != "application/json" or taille > 200000:
+                self.close_connection = True
                 return self.refus("requête refusée")
             corps = self.rfile.read(taille)
             self.traiter(lambda: actions[self.path](json.loads(corps)))
@@ -1350,7 +1470,7 @@ def creer_serveur(ihm, adresse, port):
         def log_message(self, *a):
             pass
 
-    return ThreadingHTTPServer((adresse, port), Page)
+    return Serveur((adresse, port), Page)
 
 
 def suivre_meteo(cfg):
@@ -1364,7 +1484,7 @@ def suivre_meteo(cfg):
         time.sleep(6 * 3600)
 
 
-def servir(cfg, adresse, port, demo=None):
+def servir(cfg, adresse, port, demo=None, protege=False):
     print(f"Interface sur http://{adresse}:{port}/", flush=True)
     ihm = Interface(cfg, demo)
     if demo is None:
@@ -1372,7 +1492,7 @@ def servir(cfg, adresse, port, demo=None):
         for tache in (suivre_meteo, tenir_collecte):
             threading.Thread(target=tache, args=(cfg,), daemon=True).start()
     threading.Thread(target=ihm.analyse, args=(30,), daemon=True).start()       # prête avant l'ouverture de la page
-    creer_serveur(ihm, adresse, port).serve_forever()
+    creer_serveur(ihm, adresse, port, protege).serve_forever()
 
 
 def main(argv=None):
@@ -1390,6 +1510,9 @@ def main(argv=None):
     q.add_argument("--adresse", default="127.0.0.1")
     q.add_argument("--port", type=int, default=8080)
     q.add_argument("--ouvrir", action="store_true", help="ouvre aussi la page dans le navigateur")
+    q.add_argument("--protege", action="store_true", help="exige un mot de passe ; à placer derrière un relais HTTPS")
+    q = c.add_parser("mot-de-passe", help="crée un nouveau mot de passe pour l'interface")
+    q.add_argument("--si-absent", action="store_true", help="ne fait rien s'il en existe déjà un")
     q = c.add_parser("nommer", help="donne un nom à un groupe")
     q.add_argument("groupe")
     q.add_argument("nom")
@@ -1439,6 +1562,9 @@ def main(argv=None):
     elif a.cmd == "cle":
         cle = outils.changer_cle(cfg, a.droit, a.revoquer)
         print(f"Nouvelle clé, affichée une seule fois :\n{cle}" if cle else "Clé révoquée.")
+    elif a.cmd == "mot-de-passe":
+        if not (a.si_absent and acces.lire(cfg)):
+            print(acces.generer(cfg))
     elif a.cmd in ("sauvegarder", "restaurer"):
         try:
             if a.cmd == "sauvegarder":
@@ -1453,7 +1579,7 @@ def main(argv=None):
         try:
             if a.ouvrir:
                 threading.Timer(1, webbrowser.open, (f"http://localhost:{a.port}/",)).start()
-            servir(cfg, a.adresse, a.port)
+            servir(cfg, a.adresse, a.port, protege=a.protege)
         except OSError as e:
             if e.errno != errno.EADDRINUSE:
                 raise

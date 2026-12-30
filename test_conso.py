@@ -1,14 +1,18 @@
 """Tests avec une maison et un WifiTIC simulés : python3 -m unittest -v"""
 import contextlib
 import html
+import http.client
 import io
 import json
 import os
 import re
 import random
+import socket
+import sqlite3
 import struct
 import tempfile
 import threading
+import time
 import unittest
 import urllib.error
 import urllib.request
@@ -20,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
+import acces
 import analyse
 import conso
 import demo
@@ -88,8 +93,8 @@ class Langues(unittest.TestCase):
             self.assertEqual([x for x in phrases if marques(x) != marques(d["phrases"][x])], [], l)
 
     def test_serveur(self):
-        p = langues.T("{0} : {1} kWh par jour depuis une semaine, contre {2} attendus à cette température.{3}",
-                      "PAC {x}", langues.Chiffre("12,5"), langues.Chiffre("8,1"), "")
+        p = langues.T("{0} : {1} par jour depuis une semaine, contre {2} attendus à cette température.{3}",
+                      "PAC {x}", langues.Chiffre("12,5 kWh"), langues.Chiffre("8,1 kWh"), "")
         self.assertTrue(p.startswith("PAC {x} : 12,5 kWh"))
         self.assertEqual(langues.traduire({"a": [p]}, None)["a"][0], p)
         en = langues.traduire({"a": [p]}, "en")["a"][0]
@@ -565,6 +570,216 @@ class Sauvegarde(unittest.TestCase):
         self.assertEqual(conso.etat_copies(self.cfg)["nb"], 0)
 
 
+class Attaques(unittest.TestCase):
+    """Chaque test rejoue une attaque qui marchait avant correction."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dossier = Path(d.name)
+        self.cfg = {**conso.DEFAUT, "base": str(self.dossier / "conso.db")}
+        conso.ouvrir(self.cfg["base"]).close()
+
+    def serveur(self, **k):
+        srv = conso.creer_serveur(conso.Interface(self.cfg), "127.0.0.1", 0, **k)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return srv
+
+    def brut(self, srv, texte):
+        with socket.create_connection(("127.0.0.1", srv.server_port), timeout=10) as s:
+            s.sendall(texte.replace("\n", "\r\n").encode())
+            return s.recv(200).decode("latin-1").split("\r\n")[0]
+
+    def test_nom_de_domaine_detourne(self):
+        srv = self.serveur()
+        for hote, code in (("evil.example:8080", "403"), ("evil.example.", "403"), ("localhost.evil.example", "403"), ("127.0.0.1", "200"),
+                           ("192.168.1.20:8080", "200"), ("localhost:8080", "200"), ("[::1]:8080", "200"), ("mac.local", "200")):
+            self.assertIn(code, self.brut(srv, f"GET /api/acces HTTP/1.0\nHost: {hote}\n\n"), hote)
+        self.assertIn("403", self.brut(srv, "POST /api/cle HTTP/1.0\nHost: evil.example\nOrigin: http://evil.example\nContent-Length: 0\n\n"))
+        self.assertIn("403", self.brut(srv, "POST /api/cle HTTP/1.0\nHost: localhost\nOrigin: http://evil.example\nContent-Length: 0\n\n"))
+
+    def test_entetes_tordus(self):
+        srv = self.serveur()
+        for e in ("Content-Length: -1", "Content-Length: abc", "Origin: http://[", "Transfer-Encoding: chunked"):
+            self.assertIn("400", self.brut(srv, f"POST /api/nommer HTTP/1.0\nHost: localhost\n{e}\n\n"), e)
+
+    def test_connexions_muettes(self):
+        srv = self.serveur()
+        prises = [socket.create_connection(("127.0.0.1", srv.server_port)) for _ in range(100)]
+        time.sleep(.5)
+        self.assertLess(threading.active_count(), 80)
+        for p in prises:
+            p.close()
+        time.sleep(.5)
+        self.assertIn("200", self.brut(srv, "GET /api/acces HTTP/1.0\nHost: localhost\n\n"))
+        self.assertEqual(srv.RequestHandlerClass.timeout, 30)
+
+    def test_serveur_loue_ne_sonde_pas_le_reseau(self):
+        acces.definir(self.cfg, Acces.MOT)
+        srv = self.serveur(protege=True)
+        c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
+        self.addCleanup(c.close)
+        c.request("POST", "/api/connexion", json.dumps({"mot": Acces.MOT}), {"Content-Type": "application/json"})
+        r = c.getresponse()
+        r.read()
+        cookie = r.headers["Set-Cookie"].split(";")[0]
+        with patch.object(conso, "interroger", side_effect=AssertionError), patch.object(conso, "chercher_wifitic", side_effect=AssertionError):
+            for chemin in ("/api/brancher", "/api/chercher"):
+                c.request("POST", chemin, '{"hote":"172.17.0.1"}', {"Content-Type": "application/json", "Cookie": cookie})
+                r = c.getresponse()
+                r.read()
+                self.assertEqual(r.status, 400)
+
+    def test_trames_hostiles(self):
+        for v in ("NaN", "1e999", "-Infinity", "9" * 400):
+            with self.assertRaises(ValueError):
+                conso.decoder(json.loads('{"Etat":"ok","phases":[{"app":%s}]}' % v))
+        self.assertLessEqual(len(conso.decoder({"Etat": "ok", "phases": [{"app": 5}], "periode": "x" * 10 ** 6})["periode"]), 40)
+
+    def test_fichiers_hostiles(self):
+        debut = time.time()
+        self.assertIsNone(imports.nombre("1" + " " * 20000 + "x"))
+        self.assertIsNone(imports.quand("1" * 100000))
+        self.assertLess(time.time() - debut, 1)
+        ligne = '<row><c r="SG1"><v>1</v></c></row>'
+        for contenu in ("<sheetData>" + ligne * 100_000 + "</sheetData>", '<!DOCTYPE a [<!ENTITY b "c">]><a>&b;</a>'.encode("utf-16")):
+            f = io.BytesIO()
+            with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
+                z.writestr("xl/workbook.xml", "<a/>")
+                z.writestr("xl/worksheets/s.xml", contenu)
+            with self.assertRaisesRegex(ValueError, "volumineux|refusé"):
+                imports.lire_tables(f.getvalue())
+        with self.assertRaisesRegex(ValueError, "volumineux"):
+            imports.lire_csv(b"1;" * 1_100_000)
+
+    def test_declencheur_cache_dans_une_base(self):
+        f = self.dossier / "piege.db"
+        with contextlib.closing(sqlite3.connect(f)) as db:
+            db.executescript("CREATE TABLE a(x); CREATE TRIGGER mesures AFTER INSERT ON a BEGIN DELETE FROM a; END; CREATE TABLE mesures(ts);")
+        self.assertFalse(conso.verifiee(f))
+
+    def test_dates_absurdes(self):
+        with contextlib.closing(conso.ouvrir(self.cfg["base"])) as db:
+            for j in ("0001-01-01", "9999-12-31"):
+                with self.assertRaises(ValueError):
+                    historique.ajouter_releve(db, j, 5)
+                with self.assertRaises(ValueError):
+                    historique.enregistrer_index(db, {j: 5.0})
+                with self.assertRaises(ValueError):
+                    historique.ajouter_facture(db, j, j, 5)
+            with self.assertRaises(ValueError):
+                historique.enregistrer_index(db, {"2026-01-01": float("inf")})
+
+    def test_changer_le_mot_de_passe_retire_les_cles(self):
+        cle = outils.changer_cle(self.cfg, "ecriture")
+        self.assertEqual(outils.droit_de(self.cfg, "Bearer " + cle), "ecriture")
+        acces.definir(self.cfg, Acces.MOT)
+        self.assertIsNone(outils.droit_de(self.cfg, "Bearer " + cle))
+
+
+class Acces(unittest.TestCase):
+    MOT = "une phrase assez longue"
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.cfg = {**conso.DEFAUT, "base": str(Path(d.name) / "conso.db")}
+        conso.ouvrir(self.cfg["base"]).close()
+        court = patch.object(acces, "TOURS", 1000)
+        court.start()
+        self.addCleanup(court.stop)
+        srv = conso.creer_serveur(conso.Interface(self.cfg), "127.0.0.1", 0, protege=True)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        self.port = srv.server_port
+
+    def demander(self, chemin, corps=None, cookie="", genre="application/json", **entetes):
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=20)
+        self.addCleanup(c.close)
+        c.request("POST" if corps is not None else "GET", chemin, corps, {"Content-Type": genre, "Cookie": cookie, **entetes})
+        r = c.getresponse()
+        r.texte = r.read().decode("utf-8", "replace")
+        return r
+
+    def entrer(self, mot=MOT, **k):
+        r = self.demander("/api/connexion", json.dumps({"mot": mot}), **k)
+        return r.status, (r.headers["Set-Cookie"] or "").split(";")[0]
+
+    def test_tout_est_ferme_sans_session(self):
+        acces.definir(self.cfg, self.MOT)
+        for chemin in ("/api/etat", "/api/base", "/api/cles", "/api/direct", "/api/historique", "/api/jour?date=2026-01-01", "/api/acces", "/nimporte"):
+            for cookie in ("", "__Host-conso=faux", "__Host-conso=", "n'importe quoi;;="):
+                self.assertEqual(self.demander(chemin, cookie=cookie).status, 401, chemin)
+        source = Path(conso.__file__).read_text(encoding="utf-8")
+        chemins = set(re.findall(r'"(/api/[a-z-]+)"', source)) - {"/api/connexion"}
+        self.assertGreater(len(chemins), 12)
+        for chemin in chemins:                                      # y compris ceux ajoutés plus tard
+            self.assertEqual(self.demander(chemin, "{}").status, 401, chemin)
+        r = self.demander("/")
+        self.assertEqual((r.status, r.headers["Location"]), (303, "connexion"))
+        self.assertIn("password", self.demander("/connexion").texte)
+        self.assertEqual(self.demander("/style.css").status, 200)
+        self.assertEqual(self.demander("/mcp", "{}").status, 401)
+
+    def test_connexion_puis_deconnexion(self):
+        self.assertEqual(self.entrer()[0], 403)                     # aucun mot de passe créé : personne n'entre
+        acces.definir(self.cfg, self.MOT)
+        self.assertEqual(self.entrer("mauvais")[0], 403)
+        r = self.demander("/api/connexion", json.dumps({"mot": self.MOT}))
+        for x in ("Secure", "HttpOnly", "SameSite=Lax", "Path=/"):
+            self.assertIn(x, r.headers["Set-Cookie"])
+        c = r.headers["Set-Cookie"].split(";")[0]
+        self.assertEqual(self.demander("/", cookie=f'a={{"x": 1}}; b c=[e]; {c}; d').status, 200)      # cookies d'autres logiciels
+        self.assertEqual(self.demander("/", cookie=c).status, 200)
+        self.assertEqual(json.loads(self.demander("/api/acces", cookie=c).texte), {"protege": True})
+        fichier = acces.fichier(self.cfg)
+        self.assertEqual(fichier.stat().st_mode & 0o777, 0o600)
+        for secret in (self.MOT, c.split("=")[1]):
+            self.assertNotIn(secret, fichier.read_text())
+        self.assertEqual(self.demander("/api/deconnexion", "{}", c, Origin="https://ailleurs.example").status, 403)
+        self.assertEqual(self.demander("/api/deconnexion", "{}", c).status, 200)
+        self.assertEqual(self.demander("/api/etat", cookie=c).status, 401)
+
+    def test_changer_ferme_les_autres_sessions(self):
+        acces.definir(self.cfg, self.MOT)
+        a, b = self.entrer()[1], self.entrer()[1]
+        envoyer = lambda ancien, nouveau: self.demander("/api/mot-de-passe", json.dumps({"ancien": ancien, "nouveau": nouveau}), a)
+        self.assertEqual(envoyer("faux", "un autre mot de passe").status, 403)
+        self.assertEqual(envoyer(self.MOT, "court").status, 400)
+        r = envoyer(self.MOT, "un autre mot de passe")
+        self.assertEqual(r.status, 200)
+        self.assertEqual(self.demander("/", cookie=b).status, 303)
+        self.assertEqual(self.demander("/", cookie=r.headers["Set-Cookie"].split(";")[0]).status, 200)
+        self.assertEqual(self.entrer()[0], 403)
+
+    def test_trop_d_essais(self):
+        acces.definir(self.cfg, self.MOT)
+        for _ in range(acces.ESSAIS):                               # l'adresse ajoutée par le visiteur ne compte pas
+            self.assertEqual(self.entrer("faux", **{"X-Forwarded-For": f"{_}.1.1.1, 9.9.9.9"})[0], 403)
+        self.assertEqual(self.entrer(**{"X-Forwarded-For": "9.9.9.9"})[0], 429)
+        self.assertEqual(self.entrer(**{"X-Forwarded-For": "8.8.8.8"})[0], 200)
+
+    def test_image_du_serveur_complete(self):
+        garde = Path(conso.ICI, ".dockerignore").read_text().split()
+        for m in ("conso", "acces", "analyse", "historique", "imports", "langues", "outils"):
+            self.assertIn(f"!{m}.py", garde)
+        importes = set(re.findall(r"^(?:import|from) (\w+)", Path(conso.__file__).read_text(encoding="utf-8"), re.M))
+        for m in importes:
+            if Path(conso.ICI, f"{m}.py").exists():
+                self.assertIn(f"!{m}.py", garde)
+
+    def test_session_expiree_et_commande(self):
+        mot = acces.generer(self.cfg)
+        self.assertEqual(len(mot), 24)
+        c = self.entrer(mot)[1]
+        self.assertEqual(self.demander("/", cookie=c).status, 200)
+        with patch.object(acces.time, "time", return_value=time.time() + acces.DUREE + 1):
+            self.assertEqual(self.demander("/", cookie=c).status, 303)
+
+
 class Claude(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -601,7 +816,7 @@ class Claude(unittest.TestCase):
         self.refuse(401, lecture + "x", "ping")
         self.refuse(403, lecture, "ping", Origin="http://ailleurs.example")
         noms = lambda c: {o["name"] for o in self.demander(c, "tools/list")["result"]["tools"]}
-        self.assertEqual(noms(lecture), {"etat_wifitic", "bilan_appareils", "historique"})
+        self.assertEqual(noms(lecture), {"etat_wifitic", "bilan_appareils", "journees", "historique"})
         self.assertEqual(noms(ecriture), set(outils.OUTILS))
         self.assertEqual(self.appeler(lecture, "ajouter_releve", jour="2026-12-27", index_kwh=5), -32602)
         neuve = outils.changer_cle(self.cfg, "lecture")

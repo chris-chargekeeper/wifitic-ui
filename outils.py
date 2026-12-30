@@ -83,6 +83,16 @@ def historique(ihm, a):
     return {**out, "mois": h["mois"][-entier(a.get("mois"), 24, 120):], "montants": h["factures"], "releves": h["releves"][:24]}
 
 
+def journees(ihm, a):
+    au = a.get("au")
+    if au is not None:
+        au = min(date.fromisoformat(au), date.today()).isoformat()
+    e = ihm.etat(entier(a.get("jours"), 30, 92), None if au == date.today().isoformat() else au)
+    return {"jours": [{**{k: j[k] for k in ("jour", "kwh", "cout", "temp", "partiel")},
+                       "postes": {n: v[i] for n, v in e["par_jour"].items() if v[i] >= 0.05}} for i, j in enumerate(e["jours"])],
+            "mesures_depuis": e["premier"], "climat": e["climat"], "variations": e["variations"]}
+
+
 def releve(ihm, a):
     j = date.fromisoformat(a["jour"]).isoformat()
     if any(r["jour"] == j for r in ihm.historique()["releves"]):
@@ -112,11 +122,18 @@ JOUR = {"type": "string", "description": "AAAA-MM-JJ"}
 OUTILS = {
     "etat_wifitic": (False, "État de la liaison avec le compteur, puissance actuelle en VA, date de la dernière sauvegarde.",
                      {}, [], lambda i, a: i.direct()),
-    "bilan_appareils": (False, "Coût et consommation par poste, points à vérifier et appareils reconnus. Demande des mesures du WifiTIC.",
+    "bilan_appareils": (False, "Coût et consommation par poste, points à vérifier et appareils reconnus. Demande des mesures du WifiTIC. "
+                        "« a_verifier » : « mois » en euros par mois, « urgent » à dire d'abord. Appareils : « duree » en secondes, « nb » de mises en marche. "
+                        "Postes et appareils sont calculés différemment : quelques pour cent d'écart sont normaux.",
                         {"jours": {**E, "description": "1 à 30, 21 par défaut"}}, [], bilan),
     "historique": (False, "Consommation et coût par année et par mois, pics, journée type, tarifs, montants payés et relevés. "
-                   "« approx » : valeur approchée ; « projection » : année estimée ; « reel » : montant payé, sinon calculé au tarif actuel.",
+                   "« approx » : valeur approchée ; « projection » : année estimée ; « reel » : montant payé, sinon calculé au tarif actuel. "
+                   "« cause » : « meteo » si le mois a été au moins 1 °C plus froid (ou plus chaud l'été) qu'un an avant, ce qui ne dit pas quelle part de la hausse en vient.",
                    {"mois": {**E, "description": "nombre de mois, 24 par défaut"}}, [], historique),
+    "journees": (False, "Détail jour par jour : kWh, coût, température et répartition par poste. Sert à dater une hausse et à trouver sa cause. "
+                 "« partiel » : journée incomplète, à écarter des comparaisons. Rien avant « mesures_depuis ». "
+                 "« climat » : kWh par jour attendus à cette température et constatés, par poste sensible au froid ou au chaud.",
+                 {"jours": {**E, "description": "1 à 92, 30 par défaut"}, "au": {**JOUR, "description": "dernier jour, aujourd'hui par défaut"}}, [], journees),
     "sauvegarder": (True, "Crée la sauvegarde du jour sur le serveur, si elle n'existe pas encore.", {}, [], lambda i, a: i.sauver()),
     "ajouter_releve": (True, "Ajoute un relevé du compteur. Refuse de remplacer un relevé existant.",
                        {"jour": JOUR, "index_kwh": N}, ["jour", "index_kwh"], releve),
@@ -161,7 +178,7 @@ def repondre(ihm, m, droit):
             if set(a) - set(props) or set(req) - set(a):
                 raise ValueError(f"paramètres attendus : {', '.join(props) or 'aucun'}")
             texte, rate = json.dumps(arrondi(f(ihm, a)), ensure_ascii=False), False
-        except (ValueError, KeyError, TypeError, OSError) as e:
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError) as e:
             texte, rate = f"Refusé : {e}", True
         return ok({"content": [{"type": "text", "text": texte}], "isError": rate})
     return erreur(-32601, "méthode inconnue")

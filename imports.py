@@ -16,7 +16,8 @@ from xml.etree import ElementTree
 from analyse import PARIS
 from langues import T
 
-MAXI = 200 << 20
+MAXI = 20 << 20                     # taille dépliée : trois ans de relevés à la demi-heure en font la moitié
+CASES = 1_000_000
 NATURES = ("index", "kwh", "wh", "w")
 
 
@@ -56,19 +57,21 @@ def lire_csv(octets):
         raise ValueError("ce fichier n'est ni un CSV, ni un XLSX, ni un ZIP")
     debut = "\n".join(texte.splitlines()[:30])
     sep = max(";\t,", key=debut.count)
+    if len(octets) > MAXI or texte.count(sep) > CASES or texte.count("\n") > CASES:
+        raise ValueError("fichier trop volumineux")
     return [[c.strip() for c in l] for l in csv.reader(texte.splitlines(), delimiter=sep)]
 
 
 def lire_xlsx(z):
     def xml(nom):
         brut = z.read(nom)
-        if b"<!DOCTYPE" in brut:
+        if b"<!DOCTYPE" in brut.replace(b"\0", b""):       # même écrit en UTF-16
             raise ValueError("fichier refusé")
         return ElementTree.fromstring(brut)
     nu = lambda e: e.tag.rpartition("}")[2]
     textes = lambda e: "".join(t.text or "" for t in e.iter() if nu(t) == "t")
-    communs = [textes(e) for e in xml("xl/sharedStrings.xml")] if "xl/sharedStrings.xml" in z.namelist() else []
-    tables = []
+    communs = [textes(e).strip() for e in xml("xl/sharedStrings.xml")] if "xl/sharedStrings.xml" in z.namelist() else []
+    tables, reste = [], CASES
     for nom in sorted(n for n in z.namelist() if re.fullmatch(r"xl/worksheets/[^/]+\.xml", n)):
         lignes = []
         for ligne in (e for e in xml(nom).iter() if nu(e) == "row"):
@@ -85,7 +88,10 @@ def lire_xlsx(z):
                     continue
                 vals += [""] * (col + 1 - len(vals))
                 v = next((e.text or "" for e in c if nu(e) == "v"), "")
-                vals[col] = (communs[int(v)] if c.get("t") == "s" and v else textes(c) if c.get("t") == "inlineStr" else v).strip()
+                vals[col] = communs[int(v)] if c.get("t") == "s" and v else (textes(c) if c.get("t") == "inlineStr" else v).strip()
+            reste -= len(vals) + 1
+            if reste < 0:
+                raise ValueError("fichier trop volumineux")
             lignes.append(vals)
         tables.append(lignes)
     return tables
@@ -107,6 +113,8 @@ FORMATS = ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S
 def quand(x, excel=False):
     """Heure locale sans fuseau, ou None."""
     x = str(x).strip()
+    if len(x) > 40:
+        return None
     if excel and re.fullmatch(r"\d{5}(\.\d+)?", x):
         return datetime(1899, 12, 30) + timedelta(seconds=round(float(x) * 86400))
     if re.match(r"\d{4}-\d\d-\d\dT", x):
@@ -124,6 +132,8 @@ def quand(x, excel=False):
 
 
 def nombre(x):
+    if len(str(x)) > 40:
+        return None
     m = re.fullmatch(r"(-?\d[\d\s\u00a0\u202f]*(?:[.,]\d+)?)(?:\s*(?:kwh|wh|kw|w|kva|va))?", str(x).strip(), re.I)
     return float(re.sub(r"\s", "", m[1]).replace(",", ".")) if m else None
 
