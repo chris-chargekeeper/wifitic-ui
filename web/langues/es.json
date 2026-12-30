@@ -653,7 +653,7 @@
 "cette date est impossible": "Esta fecha no es posible",
 "<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>Desactiva el 4G/5G del teléfono</b> (datos móviles), y la VPN si usas una. Si no, la página del aparato no se abre.",
 "Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Abre <b>Configuration &gt; Réseau</b> (los aparatos antiguos muestran directamente la lista de redes wifi), elige el wifi de 2,4 GHz de tu router, escribe su contraseña y confirma.",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "La luz debe ponerse en <b>rojo fijo</b> en unos segundos. Después vuelve a conectar el teléfono a tu wifi habitual y reactiva el 4G/5G."
+"La page peut ne rien annoncer. C'est réussi si le voyant devient <b>rouge fixe</b> ou si une adresse apparaît à la ligne <b>IP</b>. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "Puede que la página no diga nada. Ha funcionado si la luz se pone en <b>rojo fijo</b> o si aparece una dirección en la línea <b>IP</b>. Después vuelve a conectar el teléfono a tu wifi habitual y reactiva el 4G/5G."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

@@ -653,7 +653,7 @@
 "cette date est impossible": "Questa data non è possibile",
 "<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>Disattiva il 4G/5G del telefono</b> (dati mobili) e la VPN, se ne usi una. Altrimenti la pagina del dispositivo non si apre.",
 "Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Apri <b>Configuration &gt; Réseau</b> (i dispositivi più vecchi mostrano subito l'elenco delle reti Wi-Fi), scegli il Wi-Fi a 2,4 GHz del modem, inserisci la password e conferma.",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "La spia deve diventare <b>rosso fisso</b> in pochi secondi. Poi rimetti il telefono sul tuo solito Wi-Fi e riattiva il 4G/5G."
+"La page peut ne rien annoncer. C'est réussi si le voyant devient <b>rouge fixe</b> ou si une adresse apparaît à la ligne <b>IP</b>. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "La pagina può non dire nulla. È riuscito se la spia diventa <b>rosso fisso</b> o se compare un indirizzo alla riga <b>IP</b>. Poi rimetti il telefono sul tuo solito Wi-Fi e riattiva il 4G/5G."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

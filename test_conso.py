@@ -1060,6 +1060,24 @@ class Reconnexion(unittest.TestCase):
         with patch.object(conso, "interroger", lambda c: {"etat": "ko"}):
             self.assertEqual(self.ihm.brancher({"hote": "192.168.1.30"}), {"ok": True, "compteur": False})
 
+    def test_vrai_boitier_sans_linky(self):
+        """Trame relevée le 30/12/2026 sur un boîtier alimenté mais pas encore câblé (identifiant remplacé)."""
+        trame = {"time": "2026-12-30T22:16:49+0100", "counter": {"modulation": 2, "id": "000000000000", "state": "timeout", "type": 1}}
+        with patch.object(conso, "interroger", lambda c: trame):
+            self.assertEqual(self.ihm.brancher({"hote": "192.168.1.30"}), {"ok": True, "compteur": False})
+
+    def test_recherche_d_un_boitier_muet(self):
+        """Sans annonce SSDP, le boîtier est trouvé parmi les appareils de la maison, sans confondre avec les autres."""
+        pages = {"192.168.1.43": b'{"counter": {"state": "timeout"}}', "192.168.1.254": b"<html>box</html>", "192.168.1.9": b'{"autre": 1}'}
+
+        def ouvrir(url, timeout):
+            return contextlib.closing(io.BytesIO(pages[url.split("/")[2]]))
+        with patch.object(conso, "voisins", lambda: [f"192.168.1.{n}" for n in range(1, 255)]), \
+                patch.object(conso, "page_ouverte", lambda ip: ip in pages), patch.object(conso.SANS_RENVOI, "open", ouvrir), \
+                patch.object(conso.socket, "socket") as s:
+            s.return_value.__enter__.return_value.recvfrom.side_effect = OSError
+            self.assertEqual(conso.chercher_wifitic(.05), ["192.168.1.43"])
+
     def test_repart_apres_correction(self):
         r = conso.Reglage(self.cfg)
         self.assertFalse(r.change())

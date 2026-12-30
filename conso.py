@@ -137,8 +137,27 @@ def adresse_locale(x):
     return str(ip)
 
 
+CLES_WIFITIC = ("consumption", "counter", "compteurs", "phases", "Etat", "etat")     # sans Linky, seul « counter » est présent
+
+
+def voisins():
+    """Les autres adresses du réseau de cette machine (256 au plus), si c'est bien un réseau privé."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.connect(("192.0.2.1", 9))                 # n'envoie rien : sert à connaître notre propre adresse
+        moi = adresse_locale(s.getsockname()[0])
+    return [str(ip) for ip in ipaddress.ip_network(moi + "/24", strict=False).hosts() if str(ip) != moi]
+
+
+def page_ouverte(ip):
+    try:
+        with socket.create_connection((ip, 80), timeout=1):
+            return True
+    except OSError:
+        return False
+
+
 def chercher_wifitic(attente=3):
-    """Le WifiTIC s'annonce en SSDP : on demande qui est là, puis on ne garde que lui."""
+    """Le WifiTIC peut s'annoncer en SSDP. S'il se tait, on demande à chaque appareil de la maison qui a une page web."""
     demande = ('M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\nST: ssdp:all\r\n\r\n').encode()
     vus, fin = {}, time.monotonic() + attente
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
@@ -155,13 +174,21 @@ def chercher_wifitic(attente=3):
 
     def est_lui(ip):
         try:
-            with urllib.request.urlopen(f"http://{ip}/rest/teleinfo", timeout=3) as rep:
+            with SANS_RENVOI.open(f"http://{ip}/rest/teleinfo", timeout=3) as rep:
                 d = json.loads(rep.read(200000))
-            return isinstance(d, dict) and any(k in d for k in ("consumption", "compteurs", "phases"))
+            return isinstance(d, dict) and any(k in d for k in CLES_WIFITIC)
         except (OSError, ValueError, http.client.HTTPException):
-            return bool(re.search(rb"(?i)wifi.?tic", vus[ip]))     # protégé par un mot de passe, mais il a dit son nom
-    with ThreadPoolExecutor(16) as groupe:
-        return [ip for ip, oui in zip(vus, groupe.map(est_lui, vus)) if oui]
+            return bool(re.search(rb"(?i)wifi.?tic", vus.get(ip, b"")))    # protégé par un mot de passe, mais il a dit son nom
+    with ThreadPoolExecutor(64) as groupe:
+        trouves = [ip for ip, oui in zip(vus, groupe.map(est_lui, vus)) if oui]
+        if trouves:
+            return trouves
+        try:
+            autres = voisins()
+        except (OSError, ValueError):               # pas de réseau domestique
+            return []
+        autres = [ip for ip, oui in zip(autres, groupe.map(page_ouverte, autres)) if oui]
+        return [ip for ip, oui in zip(autres, groupe.map(est_lui, autres)) if oui]
 
 
 def lire_json(url):
@@ -1182,7 +1209,7 @@ class Interface:
             m = decoder(trame)
             r.update(total=m["total"], phases=m["nb"])
         except ValueError:                          # le boîtier est là, c'est le Linky qui manque
-            if not isinstance(trame, dict) or not any(k in trame for k in ("consumption", "compteurs", "phases", "Etat", "etat")):
+            if not isinstance(trame, dict) or not any(k in trame for k in CLES_WIFITIC):
                 return {"ok": False, "cause": "autre"}
             r["compteur"] = False
         try:

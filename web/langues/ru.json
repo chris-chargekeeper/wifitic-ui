@@ -653,7 +653,7 @@
 "cette date est impossible": "Такая дата невозможна",
 "<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>Отключи на телефоне 4G/5G</b> (мобильные данные) и VPN, если он включён. Иначе страница устройства не откроется.",
 "Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Открой <b>Configuration &gt; Réseau</b> (старые устройства сразу показывают список сетей Wi-Fi), выбери Wi-Fi 2,4 ГГц своего роутера, введи пароль и подтверди.",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "Через несколько секунд индикатор должен <b>загореться постоянным красным</b>. После этого верни телефон в обычную сеть Wi-Fi и снова включи 4G/5G."
+"La page peut ne rien annoncer. C'est réussi si le voyant devient <b>rouge fixe</b> ou si une adresse apparaît à la ligne <b>IP</b>. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "Страница может ничего не сообщить. Всё получилось, если индикатор <b>загорелся постоянным красным</b> или в строке <b>IP</b> появился адрес. После этого верни телефон в обычную сеть Wi-Fi и снова включи 4G/5G."
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

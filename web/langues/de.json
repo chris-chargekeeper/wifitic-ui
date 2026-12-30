@@ -653,7 +653,7 @@
 "cette date est impossible": "Dieses Datum ist nicht möglich",
 "<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>Schalte 4G/5G am Handy aus</b> (mobile Daten), und das VPN, falls du eines nutzt. Sonst öffnet sich die Seite des Geräts nicht.",
 "Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Öffne <b>Configuration &gt; Réseau</b> (ältere Geräte zeigen direkt die Liste der WLANs), wähle das 2,4-GHz-WLAN deines Routers, gib das Passwort ein und bestätige.",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "Die LED sollte in wenigen Sekunden <b>dauerhaft rot</b> leuchten. Verbinde das Handy danach wieder mit deinem normalen WLAN und schalte 4G/5G wieder ein."
+"La page peut ne rien annoncer. C'est réussi si le voyant devient <b>rouge fixe</b> ou si une adresse apparaît à la ligne <b>IP</b>. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "Die Seite meldet vielleicht nichts. Es hat geklappt, wenn die LED <b>dauerhaft rot</b> leuchtet oder in der Zeile <b>IP</b> eine Adresse erscheint. Verbinde das Handy danach wieder mit deinem normalen WLAN und schalte 4G/5G wieder ein."
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",

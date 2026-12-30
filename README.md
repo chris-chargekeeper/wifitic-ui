@@ -211,7 +211,7 @@ Les données reconstituées n'ont pas de détail par phase et ne servent pas à 
 - Le programme ne détecte pas un courant de fuite à la terre.
 
 - La résistance d'appoint est déduite d'un palier de 4 kVA ou plus sur le tableau de la PAC : à confirmer sur la machine.
-- Le guide de connexion suit la notice du WifiTIC ; il n'a été essayé qu'avec un boîtier simulé.
+- Le Wi-Fi, la recherche et la connexion ont été essayés avec un vrai WifiTIC, mais pas encore câblé au Linky : la lecture du compteur n'a été testée qu'avec des trames d'exemple.
 - Les capteurs Shelly et l'envoi MQTT n'ont été testés qu'avec des réponses simulées.
 
 ## Langues
