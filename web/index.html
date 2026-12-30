@@ -15,6 +15,7 @@
 <div class="logo"><img src="icone.svg" alt="" width="40" height="40"><b>Ma conso</b></div>
 <button data-v="A"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v8a2 2 0 01-2 2h-4v-6H9v6H5a2 2 0 01-2-2z"/></svg><span>Accueil</span></button>
 <button data-v="D"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3"/></svg><span>Appareils</span></button>
+<button data-v="M"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1.500"/><rect x="3" y="16" width="6" height="5" rx="1.500"/><rect x="15" y="16" width="6" height="5" rx="1.500"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span>Maison</span></button>
 <button data-v="H"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16v-5M11 16V5M16 16V9M20 16v-3"/></svg><span>Historique</span></button>
 <button data-v="R"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Réglages</span></button>
 </nav>
@@ -48,6 +49,15 @@
 <section class="large"><div class="tete"><h2>Comparer les années, mois par mois</h2></div><table id="hmatrice"></table><p class="n">En kWh, chaque mois porte le nom de celui où tombe le relevé. Orange : au moins 20 % de plus que le même mois un an plus tôt ; vert : au moins 20 % de moins.</p></section>
 <section><div class="tete"><h2>Journée type</h2></div><div id="hprofil"></div></section>
 <section><div class="tete"><h2>Pics de puissance</h2></div><div id="hpics"></div></section>
+</div>
+
+<div id="pageM" class="grille" hidden>
+<p class="n large" id="etatfoyer" role="status"></p>
+<section class="large vide" id="mvide" hidden></section>
+<div class="large grille" id="marbre" hidden>
+<section class="large"><div class="tete"><h2>Où part l'électricité</h2><span class="seg" id="vuem"><button data-v="arbre">Arbre</button><button data-v="tableau">Par tableau</button><button data-v="secteur">Par secteur</button><button data-v="piece">Par pièce</button></span></div><div class="mtotal" id="mtotal"></div><div id="arbre"></div></section>
+<section class="large" id="mreste"><div class="tete"><h2>Pas encore rangé</h2></div><div id="ranger"></div></section>
+</div>
 </div>
 
 <div id="pageR" class="grille" hidden>

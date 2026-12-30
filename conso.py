@@ -46,6 +46,7 @@ import alertes
 import historique
 import imports
 import langues
+import maison
 import outils
 from langues import T
 
@@ -1010,9 +1011,10 @@ class Interface:
         r = self.analyse(jours, au)
         with self.base() as db:
             premier = db.execute("SELECT min(ts) FROM mesures").fetchone()[0]
+            ranges = [n["nom"] for n in maison.lire(db)["noeuds"] if n["genre"] == "appareil"]
         champs = ("jours", "postes", "par_jour", "variations", "climat", "constats", "bilan", "fond", "nb", "exact", "prix", "tableaux",
                   "lieux", "absents", "energie")
-        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "interrupteurs": self.interrupteurs(),
+        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "ranges": ranges, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
                 "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "v")}
                             for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:30]]}
@@ -1091,7 +1093,22 @@ class Interface:
     def nommer(self, d):
         with self.base() as db:
             nommer(db, d["nom"], d["v"], d.get("tableau"), d.get("ancien"))
+            maison.suivre(db, d.get("ancien"), d["nom"], str(d.get("tableau") or "").strip()[:40])
         return self.oublier_analyse()
+
+    def maison(self, jours, au=None):
+        """L'arbre de la maison et l'énergie de la période ; il se prépare aussi avant toute mesure."""
+        with self.base() as db:
+            vide = not db.execute("SELECT 1 FROM mesures LIMIT 1").fetchone()
+        r = None if vide else self.analyse(jours, au)
+        with self.base() as db:
+            x = maison.lire(db)
+        return {"rev": x["rev"], "demo": bool(self.demo), **maison.repartir(x["noeuds"], r)}
+
+    def ranger(self, d):
+        with self.base() as db:
+            refaire = maison.enregistrer(db, d["noeuds"], d["rev"])
+        return self.oublier_analyse() if refaire else {"ok": True}
 
     def sauver(self):
         if self.demo:
@@ -1300,7 +1317,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
     garde = acces.Garde(ihm.cfg) if protege else None
     fichiers = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"), "/icone.svg": ("icone.svg", "image/svg+xml"),
                 "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
-                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "connexion", "guide", "langue", "pictos", "theme", "sw")},
+                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "connexion", "foyer", "guide", "langue", "pictos", "theme", "sw")},
                 **{f"/langues/{l}.json": (f"langues/{l}.json", "application/json") for l in langues.LANGUES},
                 **{f"/icone-{t}.png": (f"icone-{t}.png", "image/png") for t in (180, 192, 512)}}
 
@@ -1445,6 +1462,8 @@ def creer_serveur(ihm, adresse, port, protege=False):
                 self.repondre((ICI / "web" / nom).read_bytes(), genre=genre)
             elif u.path == "/api/etat":
                 self.traiter(lambda: ihm.etat(*periode()))
+            elif u.path == "/api/maison":
+                self.traiter(lambda: ihm.maison(*periode()))
             elif u.path == "/api/jour":
                 self.traiter(lambda: ihm.jour(q["date"], *periode()))
             elif u.path == "/api/acces":
@@ -1507,7 +1526,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
             actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/identifier": ihm.identifier,
                        "/api/saisir": ihm.saisir, "/api/cle": ihm.changer_cle,
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
-                       "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes}
+                       "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes, "/api/maison": ihm.ranger}
             if garde and self.path in ("/api/chercher", "/api/brancher"):
                 actions = {}                        # un serveur loué n'a pas à sonder le réseau de l'hébergeur
             if self.path not in actions or self.headers.get_content_type() != "application/json" or taille > 200000:

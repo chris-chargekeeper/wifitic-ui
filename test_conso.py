@@ -32,6 +32,7 @@ import demo
 import historique
 import imports
 import langues
+import maison as foyer
 import outils
 
 J0 = int(datetime(2026, 11, 2, tzinfo=conso.PARIS).timestamp())
@@ -403,6 +404,19 @@ class InterfaceWeb(unittest.TestCase):
         self.refuse(400, "/api/nommer", corps)                      # nom déjà pris
         self.lire("/api/nommer", json.dumps({"ancien": "Ballon", "v": g["v"], "nom": "Eau chaude"}))
         self.assertEqual(self.lire("/api/etat?jours=7")["groupes"][0]["nom"], "Eau chaude")
+
+    def test_ma_maison(self):
+        x = self.lire("/api/maison?jours=7")
+        self.assertGreater(x["kwh"], 0)
+        self.lire("/api/maison", json.dumps({"rev": 0, "noeuds": [MaMaison.N("m", None, "tableau", "Annexe")]}))
+        g = self.lire("/api/etat?jours=7")["groupes"][0]
+        self.lire("/api/nommer", json.dumps({"nom": "Clim", "v": g["v"], "tableau": "Annexe"}))
+        x = self.lire("/api/maison?jours=7")
+        self.assertEqual([(n["nom"], round(n["kwh"], 6)) for n in x["noeuds"]], [(n, round(x["noeuds"][1]["kwh"], 6)) for n in ("Annexe", "Clim")])
+        self.assertGreater(x["noeuds"][0]["kwh"], 1)
+        self.assertEqual(self.lire("/api/etat?jours=7")["ranges"], ["Clim"])
+        with self.assertRaises(urllib.error.HTTPError):
+            self.lire("/api/maison", json.dumps({"rev": 0, "noeuds": []}))
 
     def test_changer_de_tableau_puis_oublier(self):
         g = self.lire("/api/etat?jours=7")["groupes"][0]
@@ -792,6 +806,72 @@ class Acces(unittest.TestCase):
         self.assertEqual(self.demander("/", cookie=c).status, 200)
         with patch.object(acces.time, "time", return_value=time.time() + acces.DUREE + 1):
             self.assertEqual(self.demander("/", cookie=c).status, 303)
+
+
+class MaMaison(unittest.TestCase):
+    N = staticmethod(lambda i, parent, genre, nom, capteur=None: {"id": i, "parent": parent, "genre": genre, "nom": nom, "capteur": capteur})
+
+    def setUp(self):
+        N = self.N
+        self.db = conso.ouvrir(":memory:")
+        self.arbre = [N("m", None, "tableau", "Maison"), N("p", None, "tableau", "Bassin", "Piscine"), N("c", "m", "piece", "Cuisine"), N("f", "c", "appareil", "Four"),
+                      N("l", "p", "appareil", "Filtration"), N("v", None, "appareil", "Voiture"), N("x", "m", "appareil", "Cafe")]
+        poste = lambda nom, genre, kwh: {"nom": nom, "genre": genre, "kwh": kwh, "cout": kwh / 5}
+        g = lambda nom, tableau, kwh: {"nom": nom, "tableau": tableau, "kwh": kwh, "connu": True}
+        self.r = {"postes": [poste("Piscine", "mesuré", 50), poste("Four", "reconnu", 10), poste("Voiture", "sessions", 30), poste("Clim", "reconnu", 5),
+                             poste("G1", "à nommer", 4), poste("Consommation permanente", "permanent", 20), poste("Non identifié", "reste", 1)],
+                  "groupes": [g("Filtration", "Piscine", 40), g("Four", "", 10), g("Clim", "", 5)], "tableaux": ["Piscine"], "absents": [{"nom": "Forage"}], "prix": True}
+
+    def test_la_somme_est_celle_du_compteur(self):
+        def verifier(arbre):
+            x = foyer.repartir(foyer.verifier(arbre), self.r)
+            for k, i in (("kwh", 0), ("cout", 1)):
+                hors = sum(y[k] for y in x["ranger"] if not y["dans"]) + x["anonymes"][i + 1] + x["diffus"][i]
+                self.assertAlmostEqual(sum(n["propre"][i] for n in x["noeuds"]) + hors, x[k])
+                self.assertAlmostEqual(sum(n[k] for n in x["noeuds"] if not n["parent"]) + hors, x[k])
+            return x, {n["nom"]: n for n in x["noeuds"]}
+        x, n = verifier(self.arbre)
+        self.assertEqual([round(n[k]["kwh"], 6) for k in ("Maison", "Cuisine", "Bassin", "Filtration", "Voiture")], [10, 10, 50, 40, 30])
+        self.assertEqual([n[k]["mesure"] for k in ("Maison", "Bassin", "Filtration", "Voiture")], [False, True, False, True])
+        self.assertEqual((n["Four"]["connu"], n["Cafe"]["connu"]), (True, False))
+        self.assertEqual({y["nom"]: y["kwh"] for y in x["ranger"]}, {"Clim": 5, "Forage": 0})
+        # Un appareil rangé hors de son tableau mesuré emporte sa part, sans être compté deux fois.
+        _, n = verifier([{**a, "parent": "m"} if a["id"] == "l" else a for a in self.arbre])
+        self.assertEqual((n["Maison"]["kwh"], n["Bassin"]["kwh"], n["Bassin"]["mesure"]), (50, 10, False))
+        x, _ = verifier([a for a in self.arbre if a["id"] not in "pl"])
+        self.assertEqual({y["nom"] for y in x["ranger"]}, {"Piscine", "Filtration", "Clim", "Forage"})
+        x, _ = verifier([])
+        self.assertEqual(foyer.repartir(self.arbre, None)["kwh"], 0)
+
+    def test_arbres_refuses(self):
+        N = self.N
+        for mauvais in ("x", [N("a", "b", "piece", "A"), N("b", "a", "piece", "B")], [N("a", "z", "piece", "A")], [N("a", None, "piece", " ")],
+                        [N("a", None, "truc", "A")], [N("<a>", None, "piece", "A")], [N("a", None, "piece", "A"), N("a", None, "piece", "B")],
+                        [N("a", None, "appareil", "A"), N("b", "a", "piece", "B")], [N("a", None, "appareil", "Four"), N("b", None, "appareil", "four")],
+                        [N("a", None, "appareil", "Maison")], [N("a", None, "piece", "A", "X"), N("b", None, "piece", "B", "X")],
+                        [N(f"a{i}", None, "piece", "A") for i in range(301)], [N(f"a{i}", f"a{i - 1}" if i else None, "piece", "A") for i in range(12)]):
+            with self.subTest(str(mauvais)[:60]), self.assertRaises(ValueError):
+                foyer.enregistrer(self.db, mauvais, 0)
+        self.assertEqual(foyer.lire(self.db), {"rev": 0, "noeuds": []})
+
+    def test_l_arbre_suit_les_appareils_reconnus(self):
+        db, lieu = self.db, lambda n: self.db.execute("SELECT tableau FROM appareils WHERE nom=?", (n,)).fetchone()
+        db.execute("INSERT INTO tableaux(tableau,ts,p1,p2,p3) VALUES('Piscine',1,0,0,0)")
+        conso.nommer(db, "Four", (0, 0, 2600))
+        self.assertFalse(foyer.enregistrer(db, self.arbre, 0))
+        with self.assertRaises(ValueError):                             # une autre page a enregistré entre-temps
+            foyer.enregistrer(db, self.arbre, 0)
+        self.assertTrue(foyer.enregistrer(db, [{**n, "parent": "p"} if n["id"] == "f" else n for n in self.arbre], 1))
+        self.assertEqual(lieu("Four"), ("Piscine",))
+        self.assertTrue(foyer.enregistrer(db, [{**n, "nom": "Four vapeur"} if n["id"] == "f" else n for n in self.arbre], 2))
+        self.assertEqual((lieu("Four"), lieu("Four vapeur")), (None, ("",)))
+        with self.assertRaises(ValueError):                             # le nom d'un capteur
+            foyer.enregistrer(db, [{**n, "nom": "Piscine"} if n["id"] == "f" else n for n in self.arbre], 3)
+        self.assertEqual(lieu("Four vapeur"), ("",))
+        foyer.suivre(db, "Four vapeur", "Four bas", "")
+        foyer.suivre(db, None, "Robot", "Piscine")
+        n = {x["nom"]: x["parent"] for x in foyer.lire(db)["noeuds"]}
+        self.assertEqual((n["Four bas"], n["Robot"], "Four vapeur" in n), ("c", "p", False))
 
 
 class Alertes(unittest.TestCase):

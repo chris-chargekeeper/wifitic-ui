@@ -66,6 +66,7 @@ async function direct(){
  }catch(e){$('quand').textContent=_t`Programme injoignable`;voyant({niveau:'panne',titre:_t`Ma conso est arrêtée`,detail:_t`L'application ne répond plus sur l'ordinateur qui la fait tourner. Le WifiTIC n'est pas en cause, et tes données sont conservées.`,arret:true,capteurs:[]})}}
 
 async function charger(){
+ if(ici==='M'){etat=null;return chargerM()}
  if(vierge)return;
  const n=++demandeEtat;document.querySelector('main').classList.add('charge');
  try{const e=await api('api/etat?'+qp());if(n!==demandeEtat)return;etat=e;afficher();direct();
@@ -207,7 +208,7 @@ function tableau(){
  tous('button',$('appareils')).forEach(b=>b.onclick=()=>modifier(rangs[b.dataset.i]))}
 
 function modifier(g){const D=$('saisie');
- D.innerHTML=`<h2>${g.connu?esc(g.nom):_t`Nommer `+esc(g.nom)}</h2><form style="display:block"><span id="apercu">${picto(g.nom,g.connu)}</span> <span class="n">${_t`Le picto suit le nom : essaie « Four », « Clim salon » ou « Lave-linge ».`}</span><label>${_t`Nom`}<input name="nom" maxlength="40" required value="${g.connu?esc(g.nom):''}"></label><label>${_t`Tableau`}<input name="lieu" list="lieux" maxlength="40" value="${X(g.tableau||g.lieu)}" ${g.tableau?'disabled':''}></label>${g.tableau?`<p class="n">${_t`Mesuré par le capteur de ce tableau.`}</p>`:''}<p class="n" role="alert"></p><div class="actions"><button class="fort">${_t`Enregistrer`}</button><button type="button" class="fermer">${_t`Annuler`}</button>${g.connu?`<button type="button" class="oubli">${_t`Oublier`}</button>`:''}</div></form>`;
+ D.innerHTML=`<h2>${g.connu?esc(g.nom):_t`Nommer `+esc(g.nom)}</h2><form style="display:block"><span id="apercu">${picto(g.nom,g.connu)}</span> <span class="n">${_t`Le picto suit le nom : essaie « Four », « Clim salon » ou « Lave-linge ».`}</span><label>${_t`Nom`}<input name="nom" maxlength="40" required value="${g.connu?esc(g.nom):''}"></label><label>${_t`Tableau`}<input name="lieu" list="lieux" maxlength="40" value="${X(g.tableau||g.lieu)}" ${g.tableau||etat.ranges.includes(g.nom)?'disabled':''}></label>${g.tableau?`<p class="n">${_t`Mesuré par le capteur de ce tableau.`}</p>`:etat.ranges.includes(g.nom)?`<p class="n">${_t`Son tableau se change dans Ma maison.`}</p>`:''}<p class="n" role="alert"></p><div class="actions"><button class="fort">${_t`Enregistrer`}</button><button type="button" class="fermer">${_t`Annuler`}</button>${g.connu?`<button type="button" class="oubli">${_t`Oublier`}</button>`:''}</div></form>`;
  const F=D.querySelector('form'),dire=t=>D.querySelector('[role=alert]').textContent=t;F.nom.oninput=()=>$('apercu').innerHTML=picto(F.nom.value,!!F.nom.value.trim());D.querySelector('.fermer').onclick=()=>D.close();
  const agir=async(u,d)=>{tous('button',D).forEach(b=>b.disabled=true);dire(_t`Calcul…`);try{await envoyer(u,d);D.close();await charger()}catch(e){tous('button',D).forEach(b=>b.disabled=false);dire(_t`Non enregistré : `+e.message)}};
  F.onsubmit=e=>{e.preventDefault();agir('api/nommer',{ancien:g.connu?g.nom:null,v:g.v,nom:F.nom.value,tableau:g.tableau||brut(F.lieu.value)})};
@@ -416,11 +417,11 @@ $('modtarifs').onclick=()=>{if(!histo)return;const B=histo.tarifs.find(t=>typeof
  f=>{const T=[],a=f.hcact.checked;if(f.base.value)T.push({nom:'Base',prix:f.base.value,abonnement:f.abob.value,energie_ht:f.eht.value,abonnement_ht:f.aht.value,actuel:!a,estime:!!B.estime&&f.base.value===String(B.prix)});if(f.hp.value||f.hc.value)T.push({nom:'Heures creuses',prix:{hp:f.hp.value,hc:f.hc.value,heures_creuses:f.plages.value.split(',').map(x=>x.trim()).filter(Boolean)},abonnement:f.aboh.value,actuel:a});return {genre:'tarifs',tarifs:T,fournisseur:f.fourn.value}})};
 
 let relire=false;                                  // des relevés ont changé : l'accueil sans mesures est à refaire
-const PAGES={A:_t`Accueil`,D:_t`Appareils`,H:_t`Historique`,R:_t`Réglages`};let ici='A';
+const PAGES={A:_t`Accueil`,D:_t`Appareils`,M:_t`Ma maison`,H:_t`Historique`,R:_t`Réglages`};let ici='A';
 function redessiner(){if(etat&&ici==='A')barres();if(etat&&ici==='D'&&dernier)courbe(dernier);if(histo&&ici==='H'){mois();annuel();profil()}}
-function page(v){if((!v||v==='A')&&vierge&&relire){location.hash='A';location.reload();return}ici=PAGES[v]?v:'A';for(const k in PAGES)$('page'+k).hidden=k!==ici;$('h1').textContent=PAGES[ici];$('choixperiode').hidden=vierge||!'AD'.includes(ici);bulle();
+function page(v){if((!v||v==='A')&&vierge&&relire){location.hash='A';location.reload();return}ici=PAGES[v]?v:'A';for(const k in PAGES)$('page'+k).hidden=k!==ici;$('h1').textContent=PAGES[ici];$('choixperiode').hidden=vierge||!'ADM'.includes(ici);bulle();
  tous('#nav button').forEach(b=>b.dataset.v===ici?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(location.hash.slice(1)!==ici)history.replaceState(null,'','#'+ici);scrollTo(0,0);
- if('HR'.includes(ici))chargerH();else if(!etat)charger();else redessiner()}
+ if('HR'.includes(ici))chargerH();else if(ici==='M')chargerM();else if(!etat)charger();else redessiner()}
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(PAGES[v]&&v!==ici)page(v)});
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)page(b.dataset.v)};
 let largeur=innerWidth,attente;addEventListener('resize',()=>{if(innerWidth===largeur)return;largeur=innerWidth;clearTimeout(attente);attente=setTimeout(()=>{redessiner();if(histo&&ici==='H')afficherH()},120)});

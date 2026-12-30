@@ -15,6 +15,7 @@ from pathlib import Path
 
 import conso
 import historique
+import maison
 
 H = 3600
 JOURS = 42
@@ -145,6 +146,13 @@ def passe(db, maintenant):
                                        {"nom": "Base", "prix": 0.20, "abonnement": 23.8}])
 
 
+N = lambda i, parent, genre, nom, capteur=None: {"id": i, "parent": parent, "genre": genre, "nom": nom, "capteur": capteur}
+ARBRE = [N("m", None, "tableau", "Maison"), N("pac", None, "tableau", PAC, PAC), N("pis", None, "tableau", PISCINE, PISCINE), N("g", None, "tableau", "Garage"),
+         N("cui", "m", "piece", "Cuisine"), N("ch", "m", "piece", "Chambre"), N("j", "m", "secteur", "Jardin"),
+         N("f", "cui", "appareil", "Four"), N("fr", "cui", "appareil", "Frigo"), N("cl", "ch", "appareil", "Clim"),
+         N("fo", "j", "appareil", "Forage"), N("fi", "pis", "appareil", "Filtration"), N("v", "g", "appareil", "Voiture")]
+
+
 def generer(db, maintenant, solaire=False):
     alea, evts, c = random.Random(3), evenements(maintenant), Compteurs(solaire)
     trou = (conso.minuit(maintenant, -5) + 13 * H, conso.minuit(maintenant, -5) + 16 * H)
@@ -177,6 +185,7 @@ def generer(db, maintenant, solaire=False):
     conso.nommer(db, "Four", (0, 0, 2600))
     conso.nommer(db, "Filtration", (900, 0, 0), PISCINE)
     conso.rattraper(db, conso.DEFAUT, JOURS)
+    maison.enregistrer(db, ARBRE, 0)
     return evts, c
 
 
