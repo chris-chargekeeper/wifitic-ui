@@ -47,7 +47,6 @@
 "Mois": "Month",
 "Où part l'année": "Where the year goes",
 "Comparer les années, mois par mois": "Compare years, month by month",
-"En kWh, chaque mois porte le nom de celui où tombe le relevé. Orange : au moins 20 % de plus que le même mois un an plus tôt ; vert : au moins 20 % de moins.": "In kWh, each month is named after the one the reading falls in. Orange: at least 20% more than the same month a year earlier; green: at least 20% less.",
 "Journée type": "Typical day",
 "Pics de puissance": "Power peaks",
 "Tarifs": "Tariffs",
@@ -799,7 +798,10 @@
 "arbre illisible": "unreadable tree",
 "il manque un nom": "a name is missing",
 "« {0} » existe déjà : précise, par exemple « {0} salon »": "\"{0}\" already exists: be specific, for example \"{0} living room\"",
-"cet élément ne peut pas être rangé là": "this item cannot be placed there"
+"cet élément ne peut pas être rangé là": "this item cannot be placed there",
+"Tu consommes moins": "You use less",
+"Tu consommes plus": "You use more",
+"En kWh, chaque mois porte le nom de celui où tombe le relevé. L'écart se compte par rapport à l'année d'avant ; la couleur est la plus forte à partir de 60 %.": "In kWh, each month is named after the one the reading falls in. The change is against the year before; the colour is strongest from 60%."
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

@@ -47,7 +47,6 @@
 "Mois": "महीना",
 "Où part l'année": "साल का खर्च कहाँ जाता है",
 "Comparer les années, mois par mois": "साल दर साल, महीने दर महीने तुलना",
-"En kWh, chaque mois porte le nom de celui où tombe le relevé. Orange : au moins 20 % de plus que le même mois un an plus tôt ; vert : au moins 20 % de moins.": "kWh में, हर महीने का नाम उस महीने पर है जिसमें रीडिंग पड़ती है। नारंगी: एक साल पहले के उसी महीने से कम से कम 20% ज़्यादा; हरा: कम से कम 20% कम।",
 "Journée type": "आम दिन",
 "Pics de puissance": "पावर के पीक",
 "Tarifs": "टैरिफ़",
@@ -799,7 +798,10 @@
 "arbre illisible": "पेड़ पढ़ा नहीं जा सका",
 "il manque un nom": "नाम नहीं है",
 "« {0} » existe déjà : précise, par exemple « {0} salon »": "«{0}» पहले से है: साफ़ लिखो, जैसे «{0} बैठक»",
-"cet élément ne peut pas être rangé là": "इस चीज़ को वहाँ नहीं रखा जा सकता"
+"cet élément ne peut pas être rangé là": "इस चीज़ को वहाँ नहीं रखा जा सकता",
+"Tu consommes moins": "खपत कम",
+"Tu consommes plus": "खपत ज़्यादा",
+"En kWh, chaque mois porte le nom de celui où tombe le relevé. L'écart se compte par rapport à l'année d'avant ; la couleur est la plus forte à partir de 60 %.": "kWh में, हर महीने का नाम उस महीने पर है जिसमें रीडिंग पड़ती है। अंतर पिछले साल की तुलना में है; 60% से रंग सबसे गहरा होता है।"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

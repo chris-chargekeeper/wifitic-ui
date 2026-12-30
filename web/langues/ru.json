@@ -47,7 +47,6 @@
 "Mois": "Месяц",
 "Où part l'année": "Куда уходит год",
 "Comparer les années, mois par mois": "Сравнить годы по месяцам",
-"En kWh, chaque mois porte le nom de celui où tombe le relevé. Orange : au moins 20 % de plus que le même mois un an plus tôt ; vert : au moins 20 % de moins.": "В kWh, каждый месяц назван по дате показания. Оранжевый: минимум на 20% больше, чем в том же месяце годом раньше; зелёный: минимум на 20% меньше.",
 "Journée type": "Типичный день",
 "Pics de puissance": "Пики мощности",
 "Tarifs": "Тарифы",
@@ -799,7 +798,10 @@
 "arbre illisible": "дерево не читается",
 "il manque un nom": "не хватает имени",
 "« {0} » existe déjà : précise, par exemple « {0} salon »": "«{0}» уже есть: уточни, например «{0} гостиная»",
-"cet élément ne peut pas être rangé là": "этот элемент нельзя поместить сюда"
+"cet élément ne peut pas être rangé là": "этот элемент нельзя поместить сюда",
+"Tu consommes moins": "Расход меньше",
+"Tu consommes plus": "Расход больше",
+"En kWh, chaque mois porte le nom de celui où tombe le relevé. L'écart se compte par rapport à l'année d'avant ; la couleur est la plus forte à partir de 60 %.": "В kWh, каждый месяц назван по дате показания. Разница считается к прошлому году; самый насыщенный цвет начинается с 60%."
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

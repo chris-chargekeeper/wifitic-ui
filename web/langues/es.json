@@ -47,7 +47,6 @@
 "Mois": "Mes",
 "Où part l'année": "En qué se va el año",
 "Comparer les années, mois par mois": "Comparar los años, mes a mes",
-"En kWh, chaque mois porte le nom de celui où tombe le relevé. Orange : au moins 20 % de plus que le même mois un an plus tôt ; vert : au moins 20 % de moins.": "En kWh, cada mes lleva el nombre de aquel en que cae la lectura. Naranja: al menos un 20 % más que el mismo mes un año antes; verde: al menos un 20 % menos.",
 "Journée type": "Día tipo",
 "Pics de puissance": "Picos de potencia",
 "Tarifs": "Tarifas",
@@ -799,7 +798,10 @@
 "arbre illisible": "árbol ilegible",
 "il manque un nom": "falta un nombre",
 "« {0} » existe déjà : précise, par exemple « {0} salon »": "«{0}» ya existe: precisa, por ejemplo «{0} salón»",
-"cet élément ne peut pas être rangé là": "este elemento no se puede colocar ahí"
+"cet élément ne peut pas être rangé là": "este elemento no se puede colocar ahí",
+"Tu consommes moins": "Consumes menos",
+"Tu consommes plus": "Consumes más",
+"En kWh, chaque mois porte le nom de celui où tombe le relevé. L'écart se compte par rapport à l'année d'avant ; la couleur est la plus forte à partir de 60 %.": "En kWh, cada mes lleva el nombre de aquel en que cae la lectura. La diferencia es respecto al año anterior; el color es más intenso a partir del 60 %."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

@@ -47,7 +47,6 @@
 "Mois": "الشهر",
 "Où part l'année": "أين تذهب طاقة السنة",
 "Comparer les années, mois par mois": "مقارنة السنوات شهرًا بشهر",
-"En kWh, chaque mois porte le nom de celui où tombe le relevé. Orange : au moins 20 % de plus que le même mois un an plus tôt ; vert : au moins 20 % de moins.": "بوحدة kWh، يحمل كل شهر اسم الشهر الذي تقع فيه القراءة. البرتقالي: زيادة 20% على الأقل عن الشهر نفسه قبل عام؛ الأخضر: انخفاض 20% على الأقل.",
 "Journée type": "يوم نموذجي",
 "Pics de puissance": "ذروات القدرة",
 "Tarifs": "التعرفة",
@@ -799,7 +798,10 @@
 "arbre illisible": "شجرة غير مقروءة",
 "il manque un nom": "ينقص اسم",
 "« {0} » existe déjà : précise, par exemple « {0} salon »": "«{0}» موجود مسبقًا: حدّد أكثر، مثلًا «{0} غرفة الجلوس»",
-"cet élément ne peut pas être rangé là": "لا يمكن ترتيب هذا العنصر هناك"
+"cet élément ne peut pas être rangé là": "لا يمكن ترتيب هذا العنصر هناك",
+"Tu consommes moins": "استهلاكك أقل",
+"Tu consommes plus": "استهلاكك أكثر",
+"En kWh, chaque mois porte le nom de celui où tombe le relevé. L'écart se compte par rapport à l'année d'avant ; la couleur est la plus forte à partir de 60 %.": "بوحدة kWh، يحمل كل شهر اسم الشهر الذي تقع فيه القراءة. الفرق مقارنة بالسنة السابقة؛ ويبلغ اللون أشدّه ابتداءً من 60%."
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",
