@@ -472,8 +472,6 @@
 "Garde ce guide ouvert ici et prends un téléphone, près du boîtier.": "Оставь эту инструкцию открытой здесь и возьми телефон, подойдя к модулю.",
 "Dans les réglages Wi-Fi du téléphone, choisis <b>wifiTIC_</b> suivi de lettres et de chiffres. S'il dit « pas d'accès Internet », reste connecté quand même.": "В настройках Wi-Fi телефона выбери сеть <b>wifiTIC_</b> с буквами и цифрами в конце. Если появится «нет доступа к интернету», всё равно оставайся подключённым.",
 "Dans son navigateur, tape <b>http://192.168.123.1</b>. Si rien ne s'affiche, essaie <b>http://192.168.1.1</b> (anciens boîtiers).": "В браузере телефона введи <b>http://192.168.123.1</b>. Если ничего не открылось, попробуй <b>http://192.168.1.1</b> (старые модули).",
-"Ouvre <b>Configuration &gt; Réseau</b>, choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Открой <b>Configuration &gt; Réseau</b>, выбери Wi-Fi 2,4 ГГц своего роутера, введи пароль и подтверди.",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel.": "Через несколько секунд индикатор должен <b>загореться постоянным красным</b>. После этого верни телефон в обычную сеть Wi-Fi.",
 "Ça ne marche pas": "Не получается",
 "Retrouvons-le sur ton réseau": "Найдём его в твоей сети",
 "Chez toi, le boîtier envoie ses mesures à un serveur. Connecté au même Wi-Fi que lui, ouvre sa page depuis ta box, puis <b>Configuration &gt; MQTT</b>, et vérifie que l'envoi est activé avec le bon serveur.": "Дома модуль отправляет измерения на сервер. Подключись к той же сети Wi-Fi, открой его страницу через роутер, затем <b>Configuration &gt; MQTT</b> и проверь, что отправка включена и указан правильный сервер.",
@@ -652,7 +650,10 @@
 "aucun mot de passe n'est encore créé : tape ma-conso dans la console du serveur": "пароль ещё не создан: введи ma-conso в консоли сервера",
 "mot de passe incorrect": "неверный пароль",
 "Cette interface est protégée par un mot de passe. En changer déconnecte tes autres appareils et retire les clés de Claude.": "Этот интерфейс защищён паролем. При смене пароля остальные твои устройства выйдут из системы, а ключи Claude будут удалены.",
-"cette date est impossible": "Такая дата невозможна"
+"cette date est impossible": "Такая дата невозможна",
+"<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>Отключи на телефоне 4G/5G</b> (мобильные данные) и VPN, если он включён. Иначе страница устройства не откроется.",
+"Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Открой <b>Configuration &gt; Réseau</b> (старые устройства сразу показывают список сетей Wi-Fi), выбери Wi-Fi 2,4 ГГц своего роутера, введи пароль и подтверди.",
+"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "Через несколько секунд индикатор должен <b>загореться постоянным красным</b>. После этого верни телефон в обычную сеть Wi-Fi и снова включи 4G/5G."
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

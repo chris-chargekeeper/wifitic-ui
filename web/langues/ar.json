@@ -472,8 +472,6 @@
 "Garde ce guide ouvert ici et prends un téléphone, près du boîtier.": "أبقِ هذا الدليل مفتوحًا هنا، وخذ هاتفًا قرب العلبة.",
 "Dans les réglages Wi-Fi du téléphone, choisis <b>wifiTIC_</b> suivi de lettres et de chiffres. S'il dit « pas d'accès Internet », reste connecté quand même.": "في إعدادات Wi-Fi بالهاتف، اختر <b>wifiTIC_</b> متبوعًا بحروف وأرقام. إذا ظهر «لا يوجد اتصال بالإنترنت»، فابقَ متصلًا رغم ذلك.",
 "Dans son navigateur, tape <b>http://192.168.123.1</b>. Si rien ne s'affiche, essaie <b>http://192.168.1.1</b> (anciens boîtiers).": "في متصفح الهاتف، اكتب <b>http://192.168.123.1</b>. إذا لم يظهر شيء، جرّب <b>http://192.168.1.1</b> (العلب القديمة).",
-"Ouvre <b>Configuration &gt; Réseau</b>, choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "افتح <b>Configuration &gt; Réseau</b>، واختر شبكة Wi-Fi بتردد 2,4 GHz من الراوتر، ثم أدخل كلمة مرورها وأكّد.",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel.": "يجب أن يصبح الضوء <b>أحمر ثابتًا</b> خلال ثوانٍ. ثم أعد الهاتف إلى شبكة Wi-Fi المعتادة.",
 "Ça ne marche pas": "لم ينجح الأمر",
 "Retrouvons-le sur ton réseau": "لنعثر عليه في شبكتك",
 "Chez toi, le boîtier envoie ses mesures à un serveur. Connecté au même Wi-Fi que lui, ouvre sa page depuis ta box, puis <b>Configuration &gt; MQTT</b>, et vérifie que l'envoi est activé avec le bon serveur.": "في منزلك، ترسل العلبة قياساتها إلى خادم. وأنت متصل بشبكة Wi-Fi نفسها، افتح صفحتها عبر الراوتر، ثم <b>Configuration &gt; MQTT</b>، وتأكد من تفعيل الإرسال مع الخادم الصحيح.",
@@ -652,7 +650,10 @@
 "aucun mot de passe n'est encore créé : tape ma-conso dans la console du serveur": "لم تُنشأ أي كلمة مرور بعد: اكتب ma-conso في وحدة تحكم الخادم",
 "mot de passe incorrect": "كلمة المرور غير صحيحة",
 "Cette interface est protégée par un mot de passe. En changer déconnecte tes autres appareils et retire les clés de Claude.": "هذه الواجهة محمية بكلمة مرور. تغييرها يسجّل خروج أجهزتك الأخرى ويزيل مفاتيح Claude.",
-"cette date est impossible": "هذا التاريخ غير ممكن"
+"cette date est impossible": "هذا التاريخ غير ممكن",
+"<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>أوقف 4G/5G في الهاتف</b> (بيانات الجوال)، وكذلك VPN إن كنت تستخدمه. وإلا فلن تفتح صفحة الجهاز.",
+"Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "افتح <b>Configuration &gt; Réseau</b> (الأجهزة القديمة تعرض قائمة شبكات Wi-Fi مباشرة)، واختر شبكة Wi-Fi بتردد 2,4 GHz من الراوتر، ثم أدخل كلمة مرورها وأكّد.",
+"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "يجب أن يصبح الضوء <b>أحمر ثابتًا</b> خلال ثوانٍ. ثم أعد الهاتف إلى شبكة Wi-Fi المعتادة وشغّل 4G/5G من جديد."
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",

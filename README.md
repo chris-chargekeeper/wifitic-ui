@@ -45,9 +45,9 @@ Les numéros G1, G2... peuvent changer d'une analyse à l'autre : nomme un group
 D'après la notice du fabricant (révision 1.2 du 24/03/2025). Le module ne capte que le **2,4 GHz**.
 
 1. Au premier démarrage, le voyant clignote en rouge et le module crée un Wi-Fi `wifiTIC_XXXXXX`.
-2. Connecte un téléphone ou un ordinateur à ce Wi-Fi, et reste dessus même s'il annonce « pas d'accès Internet ».
+2. Connecte un téléphone ou un ordinateur à ce Wi-Fi, et reste dessus même s'il annonce « pas d'accès Internet ». Sur un téléphone, coupe la 4G/5G : sinon la page du module ne s'affiche pas.
 3. Ouvre `http://192.168.123.1` (ou `http://192.168.1.1` si son logiciel est antérieur à la version 1.5.0).
-4. Configuration > Réseau : choisis le réseau 2,4 GHz, saisis sa clé, puis Appliquer.
+4. Configuration > Réseau (les anciens modules affichent directement la liste des Wi-Fi) : choisis le réseau 2,4 GHz, saisis sa clé, puis Appliquer.
 5. Rouge fixe : connecté au Wi-Fi. Vert fixe : le compteur est lu. Vert clignotant : pas de données du compteur.
 6. Cherche l'adresse du module dans la box ou la borne Wi-Fi, réserve-la, et mets-la dans `hote`.
 

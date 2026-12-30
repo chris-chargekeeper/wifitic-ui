@@ -472,8 +472,6 @@
 "Garde ce guide ouvert ici et prends un téléphone, près du boîtier.": "Lass diese Anleitung hier offen und nimm ein Handy, nah am Kästchen.",
 "Dans les réglages Wi-Fi du téléphone, choisis <b>wifiTIC_</b> suivi de lettres et de chiffres. S'il dit « pas d'accès Internet », reste connecté quand même.": "Wähle in den WLAN-Einstellungen des Handys <b>wifiTIC_</b>, gefolgt von Buchstaben und Zahlen. Steht dort „kein Internet“, bleib trotzdem verbunden.",
 "Dans son navigateur, tape <b>http://192.168.123.1</b>. Si rien ne s'affiche, essaie <b>http://192.168.1.1</b> (anciens boîtiers).": "Gib im Browser <b>http://192.168.123.1</b> ein. Erscheint nichts, probier <b>http://192.168.1.1</b> (ältere Kästchen).",
-"Ouvre <b>Configuration &gt; Réseau</b>, choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Öffne <b>Configuration &gt; Réseau</b>, wähle das 2,4-GHz-WLAN deines Routers, gib das Passwort ein und bestätige.",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel.": "Die LED sollte in wenigen Sekunden <b>dauerhaft rot</b> leuchten. Verbinde das Handy danach wieder mit deinem normalen WLAN.",
 "Ça ne marche pas": "Es klappt nicht",
 "Retrouvons-le sur ton réseau": "Finden wir es in deinem Netzwerk",
 "Chez toi, le boîtier envoie ses mesures à un serveur. Connecté au même Wi-Fi que lui, ouvre sa page depuis ta box, puis <b>Configuration &gt; MQTT</b>, et vérifie que l'envoi est activé avec le bon serveur.": "Bei dir zu Hause sendet das Kästchen seine Messwerte an einen Server. Öffne im selben WLAN seine Seite über deinen Router, dann <b>Configuration &gt; MQTT</b>, und prüf, ob das Senden mit dem richtigen Server aktiviert ist.",
@@ -652,7 +650,10 @@
 "aucun mot de passe n'est encore créé : tape ma-conso dans la console du serveur": "es wurde noch kein Passwort erstellt: gib ma-conso in der Serverkonsole ein",
 "mot de passe incorrect": "falsches Passwort",
 "Cette interface est protégée par un mot de passe. En changer déconnecte tes autres appareils et retire les clés de Claude.": "Diese Oberfläche ist durch ein Passwort geschützt. Wenn du es änderst, werden deine anderen Geräte abgemeldet und die Schlüssel von Claude entfernt.",
-"cette date est impossible": "Dieses Datum ist nicht möglich"
+"cette date est impossible": "Dieses Datum ist nicht möglich",
+"<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>Schalte 4G/5G am Handy aus</b> (mobile Daten), und das VPN, falls du eines nutzt. Sonst öffnet sich die Seite des Geräts nicht.",
+"Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Öffne <b>Configuration &gt; Réseau</b> (ältere Geräte zeigen direkt die Liste der WLANs), wähle das 2,4-GHz-WLAN deines Routers, gib das Passwort ein und bestätige.",
+"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "Die LED sollte in wenigen Sekunden <b>dauerhaft rot</b> leuchten. Verbinde das Handy danach wieder mit deinem normalen WLAN und schalte 4G/5G wieder ein."
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",

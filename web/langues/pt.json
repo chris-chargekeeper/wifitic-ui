@@ -472,8 +472,6 @@
 "Garde ce guide ouvert ici et prends un téléphone, près du boîtier.": "Mantém este guia aberto aqui e pega num telemóvel, perto da caixa.",
 "Dans les réglages Wi-Fi du téléphone, choisis <b>wifiTIC_</b> suivi de lettres et de chiffres. S'il dit « pas d'accès Internet », reste connecté quand même.": "Nas definições de Wi-Fi do telemóvel, escolhe <b>wifiTIC_</b> seguido de letras e números. Se disser «sem acesso à Internet», mantém a ligação mesmo assim.",
 "Dans son navigateur, tape <b>http://192.168.123.1</b>. Si rien ne s'affiche, essaie <b>http://192.168.1.1</b> (anciens boîtiers).": "No navegador do telemóvel, escreve <b>http://192.168.123.1</b>. Se não aparecer nada, experimenta <b>http://192.168.1.1</b> (caixas antigas).",
-"Ouvre <b>Configuration &gt; Réseau</b>, choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Abre <b>Configuration &gt; Réseau</b>, escolhe o Wi-Fi 2,4 GHz do teu router, escreve a palavra-passe e confirma.",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel.": "A luz deve ficar <b>vermelha fixa</b> em poucos segundos. Depois volta a ligar o telemóvel ao teu Wi-Fi habitual.",
 "Ça ne marche pas": "Não funciona",
 "Retrouvons-le sur ton réseau": "Vamos encontrá-lo na tua rede",
 "Chez toi, le boîtier envoie ses mesures à un serveur. Connecté au même Wi-Fi que lui, ouvre sa page depuis ta box, puis <b>Configuration &gt; MQTT</b>, et vérifie que l'envoi est activé avec le bon serveur.": "Em tua casa, a caixa envia as medições para um servidor. Ligado ao mesmo Wi-Fi, abre a página dela a partir do router, depois <b>Configuration &gt; MQTT</b>, e confirma que o envio está ativo com o servidor certo.",
@@ -652,7 +650,10 @@
 "aucun mot de passe n'est encore créé : tape ma-conso dans la console du serveur": "ainda não foi criada nenhuma palavra-passe: escreve ma-conso na consola do servidor",
 "mot de passe incorrect": "palavra-passe incorreta",
 "Cette interface est protégée par un mot de passe. En changer déconnecte tes autres appareils et retire les clés de Claude.": "Esta interface está protegida por uma palavra-passe. Ao mudá-la, os teus outros dispositivos terminam a sessão e as chaves do Claude são removidas.",
-"cette date est impossible": "Esta data não é possível"
+"cette date est impossible": "Esta data não é possível",
+"<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>Desliga o 4G/5G do telemóvel</b> (dados móveis), e a VPN se usares uma. Caso contrário, a página do aparelho não abre.",
+"Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Abre <b>Configuration &gt; Réseau</b> (os aparelhos antigos mostram logo a lista de redes Wi-Fi), escolhe o Wi-Fi 2,4 GHz do teu router, escreve a palavra-passe e confirma.",
+"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "A luz deve ficar <b>vermelha fixa</b> em poucos segundos. Depois volta a ligar o telemóvel ao teu Wi-Fi habitual e volta a ligar o 4G/5G."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

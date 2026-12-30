@@ -472,8 +472,6 @@
 "Garde ce guide ouvert ici et prends un téléphone, près du boîtier.": "Keep this guide open here and take a phone, near the device.",
 "Dans les réglages Wi-Fi du téléphone, choisis <b>wifiTIC_</b> suivi de lettres et de chiffres. S'il dit « pas d'accès Internet », reste connecté quand même.": "In the phone's Wi-Fi settings, choose <b>wifiTIC_</b> followed by letters and numbers. If it says ‘no internet access’, stay connected anyway.",
 "Dans son navigateur, tape <b>http://192.168.123.1</b>. Si rien ne s'affiche, essaie <b>http://192.168.1.1</b> (anciens boîtiers).": "In its browser, type <b>http://192.168.123.1</b>. If nothing appears, try <b>http://192.168.1.1</b> (older devices).",
-"Ouvre <b>Configuration &gt; Réseau</b>, choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Open <b>Configuration &gt; Réseau</b>, choose your router's 2.4 GHz Wi-Fi, enter its password and confirm.",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel.": "The LED should turn <b>solid red</b> within a few seconds. Then put the phone back on your usual Wi-Fi.",
 "Ça ne marche pas": "It's not working",
 "Retrouvons-le sur ton réseau": "Let's find it on your network",
 "Chez toi, le boîtier envoie ses mesures à un serveur. Connecté au même Wi-Fi que lui, ouvre sa page depuis ta box, puis <b>Configuration &gt; MQTT</b>, et vérifie que l'envoi est activé avec le bon serveur.": "At home, the device sends its data to a server. While on the same Wi-Fi as it, open its page from your router, then <b>Configuration &gt; MQTT</b>, and check that sending is turned on with the right server.",
@@ -652,7 +650,10 @@
 "aucun mot de passe n'est encore créé : tape ma-conso dans la console du serveur": "no password has been created yet: type ma-conso in the server console",
 "mot de passe incorrect": "wrong password",
 "Cette interface est protégée par un mot de passe. En changer déconnecte tes autres appareils et retire les clés de Claude.": "This interface is protected by a password. Changing it signs out your other devices and removes Claude's keys.",
-"cette date est impossible": "This date is not possible"
+"cette date est impossible": "This date is not possible",
+"<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>Turn off the phone's 4G/5G</b> (mobile data), and the VPN if you use one. Otherwise the device's page won't load.",
+"Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "Open <b>Configuration &gt; Réseau</b> (older devices show the list of Wi-Fi networks straight away), choose your router's 2.4 GHz Wi-Fi, enter its password and confirm.",
+"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "The LED should turn <b>solid red</b> within a few seconds. Then put the phone back on your usual Wi-Fi and turn 4G/5G back on."
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

@@ -472,8 +472,6 @@
 "Garde ce guide ouvert ici et prends un téléphone, près du boîtier.": "यह गाइड यहाँ खुली रखें और डिवाइस के पास एक फ़ोन ले जाएँ।",
 "Dans les réglages Wi-Fi du téléphone, choisis <b>wifiTIC_</b> suivi de lettres et de chiffres. S'il dit « pas d'accès Internet », reste connecté quand même.": "फ़ोन की Wi-Fi सेटिंग्स में <b>wifiTIC_</b> से शुरू होने वाला नेटवर्क चुनें, जिसके आगे अक्षर और अंक हों। अगर “इंटरनेट नहीं है” दिखे, तब भी जुड़े रहें।",
 "Dans son navigateur, tape <b>http://192.168.123.1</b>. Si rien ne s'affiche, essaie <b>http://192.168.1.1</b> (anciens boîtiers).": "फ़ोन के ब्राउज़र में <b>http://192.168.123.1</b> लिखें। कुछ न खुले तो <b>http://192.168.1.1</b> आज़माएँ (पुराने डिवाइस)।",
-"Ouvre <b>Configuration &gt; Réseau</b>, choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "<b>Configuration &gt; Réseau</b> खोलें, अपने राउटर का 2.4 GHz Wi-Fi चुनें, उसका पासवर्ड डालें और पुष्टि करें।",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel.": "कुछ ही सेकंड में बत्ती <b>लगातार लाल</b> हो जानी चाहिए। फिर फ़ोन को अपने आम Wi-Fi पर लौटा लें।",
 "Ça ne marche pas": "काम नहीं हो रहा",
 "Retrouvons-le sur ton réseau": "इसे आपके नेटवर्क पर ढूँढते हैं",
 "Chez toi, le boîtier envoie ses mesures à un serveur. Connecté au même Wi-Fi que lui, ouvre sa page depuis ta box, puis <b>Configuration &gt; MQTT</b>, et vérifie que l'envoi est activé avec le bon serveur.": "आपके घर में डिवाइस अपने माप एक सर्वर को भेजता है। उसी Wi-Fi से जुड़कर, राउटर के ज़रिए डिवाइस का पेज खोलें, फिर <b>Configuration &gt; MQTT</b>, और जाँचें कि सही सर्वर के साथ भेजना चालू है।",
@@ -652,7 +650,10 @@
 "aucun mot de passe n'est encore créé : tape ma-conso dans la console du serveur": "अभी कोई पासवर्ड नहीं बना है: सर्वर के कंसोल में ma-conso टाइप करें",
 "mot de passe incorrect": "पासवर्ड गलत है",
 "Cette interface est protégée par un mot de passe. En changer déconnecte tes autres appareils et retire les clés de Claude.": "यह इंटरफ़ेस पासवर्ड से सुरक्षित है। इसे बदलने पर आपके बाकी डिवाइस लॉग आउट हो जाएँगे और Claude की कुंजियाँ हट जाएँगी।",
-"cette date est impossible": "यह तारीख संभव नहीं है"
+"cette date est impossible": "यह तारीख संभव नहीं है",
+"<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>फ़ोन का 4G/5G बंद करें</b> (मोबाइल डेटा), और VPN इस्तेमाल करते हों तो उसे भी। नहीं तो डिवाइस का पेज नहीं खुलेगा।",
+"Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "<b>Configuration &gt; Réseau</b> खोलें (पुराने डिवाइस सीधे Wi-Fi की सूची दिखाते हैं), अपने राउटर का 2.4 GHz Wi-Fi चुनें, उसका पासवर्ड डालें और पुष्टि करें।",
+"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "कुछ ही सेकंड में बत्ती <b>लगातार लाल</b> हो जानी चाहिए। फिर फ़ोन को अपने आम Wi-Fi पर लौटा लें और 4G/5G फिर चालू करें।"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

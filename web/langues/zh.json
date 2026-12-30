@@ -472,8 +472,6 @@
 "Garde ce guide ouvert ici et prends un téléphone, près du boîtier.": "在这里保持打开本指南，拿一部手机靠近盒子。",
 "Dans les réglages Wi-Fi du téléphone, choisis <b>wifiTIC_</b> suivi de lettres et de chiffres. S'il dit « pas d'accès Internet », reste connecté quand même.": "在手机的 Wi-Fi 设置中，选择以 <b>wifiTIC_</b> 开头、后跟字母和数字的网络。即使提示“无互联网连接”，也保持连接。",
 "Dans son navigateur, tape <b>http://192.168.123.1</b>. Si rien ne s'affiche, essaie <b>http://192.168.1.1</b> (anciens boîtiers).": "在手机浏览器中输入 <b>http://192.168.123.1</b>。如果没有显示，试试 <b>http://192.168.1.1</b>（旧款盒子）。",
-"Ouvre <b>Configuration &gt; Réseau</b>, choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "打开 <b>Configuration &gt; Réseau</b>，选择路由器的 2.4 GHz Wi-Fi，输入密码并确认。",
-"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel.": "几秒后指示灯应变为 <b>红色常亮</b>。然后把手机切回你平时的 Wi-Fi。",
 "Ça ne marche pas": "还是不行",
 "Retrouvons-le sur ton réseau": "在你的网络上找回它",
 "Chez toi, le boîtier envoie ses mesures à un serveur. Connecté au même Wi-Fi que lui, ouvre sa page depuis ta box, puis <b>Configuration &gt; MQTT</b>, et vérifie que l'envoi est activé avec le bon serveur.": "在你家里，盒子把测量数据发送到一台服务器。连到与它相同的 Wi-Fi，从路由器打开它的页面，进入 <b>Configuration &gt; MQTT</b>，确认已启用发送且服务器正确。",
@@ -652,7 +650,10 @@
 "aucun mot de passe n'est encore créé : tape ma-conso dans la console du serveur": "尚未创建密码：在服务器控制台中输入 ma-conso",
 "mot de passe incorrect": "密码错误",
 "Cette interface est protégée par un mot de passe. En changer déconnecte tes autres appareils et retire les clés de Claude.": "此界面受密码保护。更改密码会让你的其他设备退出登录，并移除 Claude 的密钥。",
-"cette date est impossible": "该日期无效"
+"cette date est impossible": "该日期无效",
+"<b>Coupe la 4G/5G du téléphone</b> (données mobiles), et le VPN si tu en as un. Sinon la page du boîtier ne s'affiche pas.": "<b>关闭手机的 4G/5G</b>（移动数据），如果使用 VPN 也请关闭，否则设备页面无法打开。",
+"Ouvre <b>Configuration &gt; Réseau</b> (les anciens boîtiers affichent directement la liste des Wi-Fi), choisis le Wi-Fi 2,4 GHz de ta box, saisis son mot de passe et valide.": "打开 <b>Configuration &gt; Réseau</b>（旧设备会直接显示 Wi-Fi 列表），选择路由器的 2.4 GHz Wi-Fi，输入密码并确认。",
+"Le voyant doit devenir <b>rouge fixe</b> en quelques secondes. Remets ensuite le téléphone sur ton Wi-Fi habituel et rallume la 4G/5G.": "几秒后指示灯应变为 <b>红色常亮</b>。然后把手机切回你平时的 Wi-Fi，并重新打开 4G/5G。"
 },
 "noms": {
 "Consommation permanente": "常开耗电",
