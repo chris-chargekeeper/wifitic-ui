@@ -55,7 +55,7 @@ async function direct(){
   const age=Date.now()/1000-d.ts;$('quand').textContent=age>180?_t`Dernière mesure le `+new Date(d.ts*1000).toLocaleString(LOC,TZ):_t`Mesuré à `+new Date(d.ts*1000).toLocaleTimeString(LOC,TZ);
   if(vierge){location.reload();return}$('live').hidden=false;$('total').textContent=va(d.total);
   const L=Object.entries(d.tableaux).map(([n,v])=>[n,v,etat?couleur(n):'--s1']);
-  if(L.length)L.push(['Reste de la maison',Math.max(0,d.total-L.reduce((s,x)=>s+x[1],0)),'--g']);else d.phases.slice(0,etat?.jours.length?etat.nb:3).forEach((p,i)=>L.push(['Phase '+(i+1),p,S[i]]));
+  if(L.length)L.push(['Reste de la maison',Math.max(0,d.total-L.reduce((s,x)=>s+x[1],0)),'--g']);else d.phases.slice(0,etat?.jours.length?Math.max(etat.nb,...d.phases.map((p,i)=>p?i+1:1)):3).forEach((p,i)=>L.push(['Phase '+(i+1),p,S[i]]));
   dessiner(d);const G={production:['Solaire',_t`produit`,''],batterie:['Batterie',_t`se décharge`,_t`se charge`],reseau:['Réseau',_t`achat`,_t`injection`]},FL=(d.flux||[]).map(f=>[G[f.genre][0],Math.abs(f.w),Math.abs(f.w)<20?_t`au repos`:G[f.genre][f.w>=0?1:2]]);
   $('jauges').innerHTML=FL.map(([n,w,s])=>`<div class="puce">${picto(n,true,'petit')}<span>${X(n)}, ${s}<b>${va(w).replace('VA','W')}</b></span></div>`).join('')+L.map(([n,p])=>`<div class="puce">${/^Phase/.test(n)?'':picto(n,true,'petit')}<span>${X(n)}<b>${va(p)}</b></span></div>`).join('');
   const actif=(c,...t)=>document.querySelector(c)?.classList.toggle('marche',L.some(([n,p])=>t.includes(typePicto(n))&&p>300));actif('.s-pac','pac','clim');actif('.s-piscine','piscine','filtration');actif('.s-auto','voiture','borne')

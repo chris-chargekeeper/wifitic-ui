@@ -123,6 +123,15 @@ class Decodage(unittest.TestCase):
         m = conso.decoder(trame(amp=[2, 3, 2], total=1550))
         self.assertEqual((m["total"], m["phases"], m["exact"]), (1550, [460, 690, 460], False))
 
+    def test_historique_total_sur_la_phase_1(self):
+        """Le boîtier réel met le total du compteur sur la phase 1 et 0 sur les deux autres."""
+        d = trame(app=[1390, 0, 0], amp=[1, 1, 3])
+        d["counter"]["modulation"] = 1
+        m = conso.decoder(d)
+        self.assertEqual((m["total"], m["phases"], m["exact"], m["mode"]), (1390, [230, 230, 690], False, "historique"))
+        d["counter"]["modulation"] = 2
+        self.assertEqual(conso.decoder(d)["phases"], [1390, 0, 0])
+
     def test_ancien_format(self):
         m = conso.decoder({"phases": [{"app": 540}], "compteurs": [{"value": 13313106}], "Etat": "ok", "modulation": 1})
         self.assertEqual((m["total"], m["index"], m["mode"]), (540, 13313106, "historique"))

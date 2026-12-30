@@ -258,6 +258,9 @@ def decoder(d):
         raise ValueError("aucune phase dans la trame")
     va = [nombre(p.get("app")) for p in phases]
     amp = [nombre(p.get("iinst")) for p in phases]
+    if modulation == 1 and len(va) > 1 and None not in va and not any(va[1:]) and None not in amp:
+        # Triphasé historique : le boîtier range le total du compteur sur la phase 1, seuls les ampères sont par phase.
+        total, va = va[0] if total is None else total, [None]
     if None not in va:
         puissances, exact = va, True
         total = sum(va) if total is None else total
@@ -367,8 +370,15 @@ def actualiser_meteo(db, cfg):
 
 def ouvrir(chemin):
     db = sqlite3.connect(chemin, timeout=30)
+    for reste in range(100, -1, -1):                # SQLite n'attend pas son délai pour ce réglage-là
+        try:
+            db.execute("PRAGMA journal_mode=WAL").fetchone()
+            break
+        except sqlite3.OperationalError:
+            if not reste:
+                raise
+            time.sleep(0.05)
     db.executescript("""
-        PRAGMA journal_mode=WAL;
         CREATE TABLE IF NOT EXISTS mesures(ts INTEGER PRIMARY KEY, total REAL, p1 REAL, p2 REAL,
             p3 REAL, exact INTEGER, idx REAL, periode TEXT);
         CREATE TABLE IF NOT EXISTS appareils(nom TEXT PRIMARY KEY, p1 REAL, p2 REAL, p3 REAL);
