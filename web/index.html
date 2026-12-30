@@ -36,13 +36,14 @@
 <div id="pageD" class="grille" hidden>
 <section class="large vide" id="videD" hidden></section>
 <section class="large mes"><div class="tete"><h2>Appareils reconnus</h2><button id="ident" class="fort">Identifier un appareil</button></div><div class="cartes" id="appareils"></div>
+<div id="blocinconnus" hidden><h2 class="sousgroupe">À identifier</h2><p class="n">Quelque chose démarre et s'arrête toujours avec la même puissance, mais on ne sait pas encore quoi. Donne-lui un nom si tu le sais, ou lance l'identification.</p><div class="cartes" id="inconnus"></div></div>
 <details class="n"><summary>Comment lire ces estimations</summary><p>Deux appareils de même puissance sur la même phase sont confondus, et ceux sous 300 VA restent dans la consommation permanente ou non identifiée. Les kWh d'un tableau mesuré sont déjà dans son poste. Changer un nom ou un tableau relance le calcul sur toute la période.</p></details></section>
 <section class="large mes"><div class="tete"><h2 id="titre">Journée</h2><span class="seg" id="vue"><button data-v="tableaux">Par tableau</button><button data-v="phases">Par phase</button></span><span class="pas"><button id="avant" aria-label="Jour précédent">←</button><button id="apres" aria-label="Jour suivant">→</button></span></div><p class="n lg" id="legende"></p><div id="courbe"></div></section>
 </div>
 
 <div id="pageH" class="grille" hidden>
 <section class="large"><div id="hbilan" role="status"><p class="bilan">Lecture de l'historique…</p></div><div class="chiffres" id="hchiffres"></div></section>
-<section class="large"><div class="tete"><h2>Par année</h2><span class="n" id="uannee"></span></div><div id="hannees"></div><details class="n"><summary>Comment c'est calculé</summary><p id="noteannees"></p></details></section>
+<section class="large"><div class="tete"><h2>Par année</h2><span class="n" id="uannee"></span></div><div id="hannees"></div><p class="n" id="prixannees" hidden>« ≈ » : montant TTC calculé avec ton tarif actuel, abonnement compris. Ajoute tes factures dans Réglages pour voir ce que tu as vraiment payé.</p><details class="n"><summary>Comment c'est calculé</summary><p id="noteannees"></p></details></section>
 <section class="large"><div class="tete"><h2>Par mois</h2><span class="pas annee" id="pasmois" hidden><button id="moisavant" aria-label="Année précédente">←</button><b id="anmois" aria-live="polite"></b><button id="moisapres" aria-label="Année suivante">→</button></span><span class="seg" id="unite"><button data-v="kwh">kWh</button><button data-v="jour">kWh par jour</button><button data-v="cout">€</button></span></div><div id="hmois"></div><p class="n" id="notemeteo"></p><p class="n">Trait : même période un an plus tôt, quand elle est connue. Les montants utilisent ton tarif actuel, abonnement compris.</p><details class="n"><summary>Voir le tableau</summary><table id="tmois" class="fiches"></table></details></section>
 <section><div class="tete"><h2>Structure du prix</h2></div><label class="n">Mois <select id="moisprix"></select></label><div id="hprix"></div></section>
 <section><div class="tete"><h2>Où part l'année</h2></div><div id="hrep"></div></section>
@@ -74,6 +75,6 @@
 <section><div class="tete"><h2>Installer sur ton téléphone</h2></div><p class="n">iPhone et iPad : dans Safari, bouton Partager, puis « Sur l'écran d'accueil ». Android : dans Chrome, menu, puis « Installer l'application ».</p></section>
 </div>
 </main>
-<dialog id="etatwifi" aria-label="État du WifiTIC"></dialog><dialog id="dperiode" aria-label="Choisir une période"></dialog><dialog id="saisie" aria-label="Saisie"></dialog><datalist id="lieux"></datalist><dialog id="assist" aria-label="Identifier un appareil"></dialog><div id="bulle"></div>
+<dialog id="etatwifi" aria-label="État du WifiTIC"></dialog><dialog id="dperiode" aria-label="Choisir une période"></dialog><dialog id="saisie" aria-label="Saisie"></dialog><dialog id="assist" aria-label="Identifier un appareil"></dialog><div id="bulle"></div>
 </body>
 </html>

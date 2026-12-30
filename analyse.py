@@ -853,7 +853,7 @@ def constats(r, table, kwh, cout, sessions):
                         T("{0} ({1}) tourne depuis {2}, contre {3} d'habitude. Coût indiqué s'il ne s'arrête plus.", avec_piste(g), va(g["va"]),
                           duree(c["fin"] - c["debut"]), duree(statistics.median(finis))),
                         g["va"] / 1000 * 24 * 30 * prix if prix else None, True,
-                        T("Regarde pourquoi {0} ne s'arrête plus", g["nom"]), g["nom"] if g["connu"] else g["piste"])
+                        T("Regarde pourquoi {0} ne s'arrête plus", g["nom"] if g["connu"] else T("un appareil non identifié")), g["nom"] if g["connu"] else g["piste"])
         if est_pac(g["tableau"]) and g["va"] >= 4000 and len(js):
             k = sum(c["kwh"] for c in g["cycles"] if c["fin"] > r["debut"])
             n = min(7, len(js))
@@ -909,7 +909,7 @@ def constats(r, table, kwh, cout, sessions):
 
 
 def avec_piste(x):
-    return T("{0} ({1} ?)", x["nom"], x["piste"]) if x.get("piste") and not x.get("connu") else x["nom"]
+    return T("{0} ({1} ?)", T("Inconnu {0}", x["nom"][1:]), x["piste"]) if x.get("piste") and not x.get("connu") else x["nom"]
 
 
 def bilan(r):

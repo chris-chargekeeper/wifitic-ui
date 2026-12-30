@@ -552,6 +552,23 @@ def historique(db, cfg, maintenant, cycles=()):
                 "temp": moyenne(a, b), "temp_avant": moyenne(un_an_avant(a), un_an_avant(b)),
                 "avant": avant[0] if avant else None, "avant_approx": avant[1] if avant else False, **plus}
 
+    def payer(p):
+        """Montant d'une année : les factures connues, et le tarif actuel pour les jours qu'elles ne couvrent pas."""
+        a, b = date.fromisoformat(p["debut"]) - timedelta(1), date.fromisoformat(p["fin"])
+        montant, kwh, mensualites, jours_, vu = 0, 0, 0, 0, a
+        for (x, y), (m, _, _) in sorted(reels.items()):
+            x, y = date.fromisoformat(x) - timedelta(1), date.fromisoformat(y)
+            u, v = max(x, a), min(y, b)
+            if u >= v or u < vu or not (k := index.entre(u, v)):
+                continue
+            montant += m * (v - u).days / (y - x).days      # une facture à cheval sur deux années est partagée au jour
+            kwh, mensualites, jours_, vu = kwh + k[0], mensualites + nb_mois(u, v), jours_ + (v - u).days, v
+        p["facture"] = jours_ / p["jours"]
+        if p["facture"] >= 1:
+            p["cout"] = montant
+        elif moyen:
+            p["cout"] = montant + max(0, p["kwh"] - kwh) * moyen + (t["abonnement"] or 0) * max(0, nb_mois(a, b) - mensualites)
+
     dates = bornes(db, index, hier)
     mois = [p for a, b in zip(dates, dates[1:]) if (b - a).days <= 45 and (p := periode(a, b, en_cours=b == dates[-1] and b not in index.releves and (b - a).days < 28))]
     for m in mois:
@@ -571,6 +588,7 @@ def historique(db, cfg, maintenant, cycles=()):
             if p:
                 p["croissance"] = p["kwh"] / p["avant"] - 1 if p["avant"] else None
         if p:
+            payer(p)
             civiles.append(p)
     annees, douze = [], None
     if dates:
@@ -592,6 +610,9 @@ def historique(db, cfg, maintenant, cycles=()):
         for d in reversed(dates):
             if (douze := next((p for e in (0, 1, -1, 2, -2, 3, -3) if (p := periode(un_an_avant(d) + timedelta(e), d))), None)):
                 break
+    projection = projeter(index, dates, fins, civiles)
+    if projection:
+        projection["cout"] = projection["kwh"] * moyen + 12 * (t["abonnement"] or 0) if moyen else None
     kwh_an = douze["kwh"] if douze else (sum(m["kwh"] for m in mois) / sum(m["jours"] for m in mois) * 365 if mois else None)
 
     pics = []
@@ -604,7 +625,7 @@ def historique(db, cfg, maintenant, cycles=()):
         x = index.entre(a, b) or index.entre(a + timedelta(1), b)
         par_jour = x[0] / max(1, (b - a).days) if x else total / len(pleins)
     return {
-        "mois": mois, "annees": annees, "civiles": civiles, "projection": projeter(index, dates, fins, civiles), "douze": douze, "repartition": bilan_annuel(mois), "hausses": hausses(annees, mois), "pics": pics,
+        "mois": mois, "annees": annees, "civiles": civiles, "projection": projection, "douze": douze, "repartition": bilan_annuel(mois), "hausses": hausses(annees, mois), "pics": pics,
         "profil": [sum(quarts[4 * h:4 * h + 4]) / total * par_jour for h in range(24)] if total else None,
         "creuses": next(([h for h in range(24) if tarif(x["prix"])[4 * h] == x["prix"]["hc"]] for x in tarifs if isinstance(x["prix"], dict)), []),
         "fournisseur": fournisseur(db), "tarifs": comparer(tarifs, kwh_an, quarts), "prix_moyen": moyen, "kwh_an": kwh_an,

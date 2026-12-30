@@ -132,3 +132,7 @@ body.porte{padding:0}.porte main{min-height:100dvh;display:grid;place-items:cent
 .mtotal{display:flex;align-items:center;gap:12px;padding:4px 0 12px;border-bottom:1px solid var(--l);margin-bottom:6px}.mtotal>span:nth-child(2){flex:1;min-width:0}.mtotal .val b{font-size:22px}
 dialog select{width:100%;margin-top:4px;font-size:16px}#mvide .choix{margin-top:18px}
 [dir=rtl] .degrade i{transform:scaleX(-1)}
+#hmatrice [data-mois]{cursor:default}@media(hover:hover){#hmatrice [data-mois]:hover{outline:2px solid var(--ac);outline-offset:-2px;border-radius:8px}}
+#hmatrice .payer th{font-weight:600;white-space:nowrap}#hmatrice .payer .n{display:inline}
+#blocinconnus{margin-top:22px;padding-top:18px;border-top:1px solid var(--l)}.sousgroupe{font-size:18px;margin:0 0 6px}@media(max-width:639px){#hmatrice .payer th:first-child{white-space:normal}#hmatrice .payer th{font-size:12px}}
+#blocinconnus .cartes{margin-top:12px}

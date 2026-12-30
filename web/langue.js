@@ -5,7 +5,7 @@ const LANGUE=(()=>{let v=null;try{v=localStorage.getItem('langue')}catch(e){}
 let LOC=LANGUES.fr[1],DICO={phrases:{},noms:{}};
 const _t=(s,...v)=>{const cle=typeof s==='string'?s:s.reduce((a,x,i)=>a+`{${i-1}}`+x),nu=cle.trim();return cle.replace(nu,()=>DICO.phrases[nu]||nu).replace(/\{(\d+)\}/g,(m,i)=>i in v?v[i]:m)};
 // Noms fixes du programme (postes, pistes) : gardés en français dans les données, traduits à l'affichage.
-const nomT=n=>{const p=/^Phase (\d)$/.exec(n);return p?_t`Phase ${p[1]}`:DICO.noms[n]||n};
+const nomT=n=>{const p=/^Phase (\d)$/.exec(n);const g=/^G(\d+)$/.exec(n);return p?_t`Phase ${p[1]}`:g?_t`Inconnu ${g[1]}`:DICO.noms[n]||n};
 function traduirePage(){const net=x=>x.replace(/\s+/g,' ').trim();
  for(const e of document.body.querySelectorAll('p,li'))if([...e.children].some(c=>/^(B|A)$/.test(c.tagName)))e.innerHTML=_t(net(e.innerHTML));
  const W=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),L=[];while(W.nextNode())L.push(W.currentNode);

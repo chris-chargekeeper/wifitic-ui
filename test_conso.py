@@ -1423,6 +1423,23 @@ class Historique(unittest.TestCase):
         self.assertAlmostEqual(hc["seuil"], 0.2)
         self.assertEqual((h["pics"], h["profil"]), ([], None))
 
+    def test_montant_paye_par_annee(self):
+        db = conso.ouvrir(":memory:")
+        for a in (2023, 2024, 2025):
+            for m in range(1, 13):
+                historique.ajouter_releve(db, f"{a}-{m:02}-27", ((a - 2023) * 12 + m) * 100)
+        historique.enregistrer_tarifs(db, [{"nom": "Base", "prix": 0.2, "abonnement": 10, "actuel": True}])
+        maintenant = datetime(2025, 12, 28, 12, tzinfo=conso.PARIS).timestamp()
+        an = lambda: {c["an"]: (round(c["cout"], 2), round(c["facture"], 3)) for c in historique.historique(db, conso.DEFAUT, maintenant, [])["civiles"]}
+        self.assertEqual(an(), {2024: (360, 0), 2025: (360, 0)})
+        historique.ajouter_facture(db, "2024-12-28", "2025-12-27", 500, 1200)           # l'année entière
+        historique.ajouter_facture(db, "2023-12-28", "2024-01-27", 60, 100)             # un mois : 60 au lieu de 30
+        historique.ajouter_facture(db, "2024-01-20", "2024-01-27", 99, 20)              # doublon ignoré
+        self.assertEqual(an(), {2024: (390, round(31 / 366, 3)), 2025: (500, 1)})
+        historique.supprimer(db, "facture", "2024-12-28/2025-12-27")
+        historique.ajouter_facture(db, "2024-11-28", "2025-01-27", 122, 200)            # à cheval : 30 jours puis 31, à 2 par jour
+        self.assertEqual(an(), {2024: (420, round(61 / 366, 3)), 2025: (392, round(31 / 365, 3))})
+
     def test_fournisseur(self):
         self.assertEqual(historique.fournisseur(self.db), "")
         historique.choisir_fournisseur(self.db, "  Mon   fournisseur " + "x" * 60)
