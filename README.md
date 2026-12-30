@@ -241,6 +241,12 @@ Les données reconstituées n'ont pas de détail par phase et ne servent pas à 
 - Le guide de connexion suit la notice du WifiTIC ; il n'a été essayé qu'avec un boîtier simulé.
 - Les capteurs Shelly et l'envoi MQTT n'ont été testés qu'avec des réponses simulées.
 
+## Langues
+
+L'interface existe en français, anglais, espagnol, italien, allemand, portugais, russe, chinois, hindi et arabe. Elle suit la langue du navigateur ; le choix se change dans Réglages.
+
+Le français est la langue source : chaque phrase du code sert de clé dans `web/langues/xx.json`. Les traductions ont été faites par une IA et attendent la relecture de personnes dont c'est la langue : corriger une phrase dans le fichier suffit. `python3 langues.py` liste ce qui manque après un ajout.
+
 ## Voir aussi
 
 [AuroreVgn/wifiTIC](https://github.com/AuroreVgn/wifiTIC) relie le WifiTIC à Home Assistant. Ses trames d'exemple ont servi à vérifier notre lecture du triphasé.

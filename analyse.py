@@ -12,6 +12,8 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from langues import Chiffre, T
+
 PARIS = ZoneInfo("Europe/Paris")
 VOLT = 230
 PAS = 5             # s, grille d'analyse
@@ -42,15 +44,15 @@ def decouper(debut, fin, heure=False):
 
 
 def va(x):
-    return f"{x / 1000:.1f} kVA".replace(".", ",") if x >= 1000 else f"{x:.0f} VA"
+    return Chiffre(f"{x / 1000:.1f} kVA".replace(".", ",") if x >= 1000 else f"{x:.0f} VA")
 
 
 def fr(x, n=1):
-    return f"{x:.{n}f}".replace(".", ",")
+    return Chiffre(f"{x:.{n}f}".replace(".", ","))
 
 
 def duree(s):
-    return f"{s / 60:.0f} min" if s < 5400 else f"{s / 3600:.1f} h".replace(".", ",")
+    return Chiffre(f"{s / 60:.0f} min" if s < 5400 else f"{s / 3600:.1f} h".replace(".", ","))
 
 
 def heures_fortes(h):
@@ -337,16 +339,25 @@ def resumer(g, depuis):
             "piste": piste(g["v"], d, g["tableau"]), "phases": "+".join(str(i + 1) for i in actives(g["v"]))}
 
 
+# Un tableau garde le nom choisi par l'utilisateur, dans sa langue.
+MOTS_PAC = ("pompe à chaleur", "heat pump", "bomba de calor", "pompa di calore", "wärmepumpe", "тепловой насос", "热泵", "हीट पंप", "مضخة حرارية")
+MOTS_PISCINE = ("piscine", "pool", "piscina", "schwimmbad", "бассейн", "泳池", "पूल", "مسبح")
+
+
 def est_pac(nom):
     n = nom.lower()
-    return ("pac" in n.split() or "pompe à chaleur" in n) and "piscine" not in n
+    return ("pac" in n.split() or any(m in n for m in MOTS_PAC)) and not est_piscine(nom)
+
+
+def est_piscine(nom):
+    return any(m in nom.lower() for m in MOTS_PISCINE)
 
 
 def piste(v, duree, tableau=""):
     va, ph = sum(v), actives(v)
     if est_pac(tableau):
         return "résistance d'appoint" if va >= 4000 else "compresseur ou eau chaude"
-    if "piscine" in tableau.lower():
+    if est_piscine(tableau):
         return "filtration" if va < 1500 and duree >= 3600 else "PAC piscine" if duree >= 3600 else "plancha ou traitement"
     if len(ph) == 3:
         return "charge de voiture" if va >= 6000 and duree >= 1800 else "moteur triphasé, comme un forage"
@@ -809,67 +820,75 @@ def constats(r, table, kwh, cout, sessions):
         out.append({"titre": titre, "texte": texte, "mois": mois, "urgent": urgent, "action": action or titre, "sujet": sujet})
 
     if r["derniere"] and r["fin"] - r["derniere"] > 600:
-        ajouter("Collecte arrêtée", f"Aucune mesure depuis le {local(r['derniere']):%d/%m à %H:%M} : vérifie le WifiTIC et le collecteur.", urgent=True)
+        ajouter(T("Collecte arrêtée"), T("Aucune mesure depuis le {0} : vérifie le WifiTIC et le collecteur.", f"{local(r['derniere']):%d/%m, %H:%M}"), urgent=True)
     for g in r["groupes"]:
         if g["ailleurs"]:
-            ajouter("Tableau à corriger", f"{g['nom']} est rattaché au tableau {g['lieu']}, mais le capteur de ce tableau ne le voit pas. "
-                    "Change son tableau dans la liste des appareils.")
+            ajouter(T("Tableau à corriger"), T("{0} est rattaché au tableau {1}, mais le capteur de ce tableau ne le voit pas. "
+                    "Change son tableau dans la liste des appareils.", g["nom"], g["lieu"]))
         for c in g["cycles"]:
             if anormal(g, c):
                 finis = [x["fin"] - x["debut"] for x in g["cycles"] if x["complet"]]
-                ajouter("Appareil qui ne s'arrête pas",
-                        f"{g['nom']} ({va(g['va'])}{'' if g['connu'] else ', ' + g['piste'] + ' ?'}) tourne depuis {duree(c['fin'] - c['debut'])}, "
-                        f"contre {duree(statistics.median(finis))} d'habitude. Coût indiqué s'il ne s'arrête plus.",
+                ajouter(T("Appareil qui ne s'arrête pas"),
+                        T("{0} ({1}) tourne depuis {2}, contre {3} d'habitude. Coût indiqué s'il ne s'arrête plus.", avec_piste(g), va(g["va"]),
+                          duree(c["fin"] - c["debut"]), duree(statistics.median(finis))),
                         g["va"] / 1000 * 24 * 30 * prix if prix else None, True,
-                        f"Regarde pourquoi {g['nom']} ne s'arrête plus", g["nom"] if g["connu"] else g["piste"])
+                        T("Regarde pourquoi {0} ne s'arrête plus", g["nom"]), g["nom"] if g["connu"] else g["piste"])
         if est_pac(g["tableau"]) and g["va"] >= 4000 and len(js):
             k = sum(c["kwh"] for c in g["cycles"] if c["fin"] > r["debut"])
             n = min(7, len(js))
             recent = sum(c["kwh"] for c in g["cycles"] if c["fin"] > r["fin"] - n * 86400) / n
             appoints.add(g["tableau"])
-            ajouter("Résistance d'appoint probable",
-                    f"{g['tableau']} : un palier fixe de {va(g['va'])} s'est déclenché {g['nb']} fois, soit {fr(k, 0)} kWh. "
-                    "Vérifie les réglages de l'appoint électrique et le compteur d'heures de la pompe à chaleur.",
-                    recent * moyen * 30 if moyen else None, recent > 3, f"Limite la résistance d'appoint de {g['tableau']}", "résistance d'appoint")
+            ajouter(T("Résistance d'appoint probable"),
+                    T("{0} : un palier fixe de {1} s'est déclenché {2} fois, soit {3} kWh. "
+                      "Vérifie les réglages de l'appoint électrique et le compteur d'heures de la pompe à chaleur.",
+                      g["tableau"], va(g["va"]), g["nb"], fr(k, 0)),
+                    recent * moyen * 30 if moyen else None, recent > 3, T("Limite la résistance d'appoint de {0}", g["tableau"]), "résistance d'appoint")
     js_fond = sorted(r["fonds"])
     if len(js_fond) >= 6:
         ref, der = statistics.median(r["fonds"][j] for j in js_fond[:-1]), r["fonds"][js_fond[-1]]
         if der > ref + 100 and der > 1.3 * ref:
-            ajouter("Consommation de fond en hausse", f"La nuit dernière : {va(der)}, contre {va(ref)} d'habitude.",
-                    (der - ref) / 1000 * 720 * prix if prix else None, True, "Cherche ce qui est resté allumé cette nuit", FOND)
+            ajouter(T("Consommation de fond en hausse"), T("La nuit dernière : {0}, contre {1} d'habitude.", va(der), va(ref)),
+                    (der - ref) / 1000 * 720 * prix if prix else None, True, T("Cherche ce qui est resté allumé cette nuit"), FOND)
     for c in r["climat"]:
         ecart = c["constate"] - c["attendu"]
         if ecart > 3 and ecart > 0.2 * c["attendu"]:
-            ajouter("Plus que ce que le froid explique",
-                    f"{c['nom'] or 'La maison'} : {fr(c['constate'], 0)} kWh par jour depuis une semaine, contre {fr(c['attendu'], 0)} attendus "
-                    "à cette température." + (" Cause probable : la résistance d'appoint." if c["nom"] in appoints else ""),
+            ajouter(T("Plus que ce que le froid explique"),
+                    T("{0} : {1} kWh par jour depuis une semaine, contre {2} attendus à cette température.{3}",
+                      c["nom"] or T("La maison"), fr(c["constate"], 0), fr(c["attendu"], 0),
+                      T(" Cause probable : la résistance d'appoint.") if c["nom"] in appoints else ""),
                     ecart * 30 * moyen if moyen and c["nom"] not in appoints else None, True,
-                    f"Contrôle les réglages de {c['nom'] or 'ton chauffage'}", c["nom"] or "chauffage")
+                    T("Contrôle les réglages de {0}", c["nom"] or T("ton chauffage")), c["nom"] or "chauffage")
     t = [j["temp"] for j in r["jours"] if j["temp"] is not None]
     for p in r["postes"]:
-        if "piscine" in p["nom"].lower() and p["genre"] == "mesuré" and t and statistics.mean(t) < 10 and (p["jour"] or 0) > 4:
-            ajouter("Piscine active en plein froid", f"{p['nom']} : {fr(p['jour'])} kWh par jour alors qu'il fait {fr(statistics.mean(t), 0)} °C en moyenne. "
+        if est_piscine(p["nom"]) and p["genre"] == "mesuré" and t and statistics.mean(t) < 10 and (p["jour"] or 0) > 4:
+            ajouter(T("Piscine active en plein froid"), T("{0} : {1} kWh par jour alors qu'il fait {2} °C en moyenne. "
                     "Vérifie que la pompe à chaleur est coupée et réduis la filtration, en gardant la protection contre le gel.",
-                    p["jour"] * 30 * moyen if moyen else None, action="Mets la piscine au ralenti pour l'hiver", sujet=p["nom"])
+                    p["nom"], fr(p["jour"]), fr(statistics.mean(t), 0)),
+                    p["jour"] * 30 * moyen if moyen else None, action=T("Mets la piscine au ralenti pour l'hiver"), sujet=p["nom"])
         if p["nom"] == RESTE and p["part"] > 0.25:
-            ajouter("Une part reste inexpliquée", f"{p['part'] * 100:.0f} % de la consommation n'est pas identifiée. "
-                    "Nommer les groupes ou mesurer un tableau de plus permettrait de l'expliquer.")
+            ajouter(T("Une part reste inexpliquée"), T("{0} % de la consommation n'est pas identifiée. "
+                    "Nommer les groupes ou mesurer un tableau de plus permettrait de l'expliquer.", fr(p["part"] * 100, 0)))
     if table and max(table) > min(table) and sessions:
         kv, cv = sum(kwh[VOITURE][j] for j in js), sum(cout[VOITURE][j] for j in js)
         trop = cv - kv * min(table)
         if kv and trop > 0.15 * cv:
-            ajouter("Voiture chargée en heures pleines", "Programmer toute la charge en heures creuses réduirait son coût.", trop * 30 / len(js),
-                    action="Charge la voiture en heures creuses", sujet=VOITURE)
+            ajouter(T("Voiture chargée en heures pleines"), T("Programmer toute la charge en heures creuses réduirait son coût."), trop * 30 / len(js),
+                    action=T("Charge la voiture en heures creuses"), sujet=VOITURE)
     e = r["energie"]
     if e and e["complet"] and len(js) >= 3 and e["injecte"] > 0.2 * e["produit"] > 0:
-        ajouter("Surplus solaire peu utilisé", f"{fr(e['injecte'], 0)} kWh sur {fr(e['produit'], 0)} produits sont partis vers le réseau. "
+        ajouter(T("Surplus solaire peu utilisé"), T("{0} kWh sur {1} produits sont partis vers le réseau. "
                 "Lance l'eau chaude, la filtration, la voiture ou les machines en milieu de journée. Le montant ne déduit pas une éventuelle revente.",
-                e["injecte"] * 30 / len(js) * prix if prix else None, action="Décale des usages aux heures de soleil", sujet="panneaux solaires")
+                fr(e["injecte"], 0), fr(e["produit"], 0)),
+                e["injecte"] * 30 / len(js) * prix if prix else None, action=T("Décale des usages aux heures de soleil"), sujet="panneaux solaires")
     if r["fond"] > 300 and prix:
-        ajouter("Consommation permanente", f"{va(r['fond'])} tournent en continu dans la maison : frigo, lampe UV, box, veilles, ventilation. "
-                "Coupe les circuits un par un pour voir ce qui pèse.", r["fond"] / 1000 * 720 * prix,
-                action="Traque ce qui tourne jour et nuit", sujet=FOND)
+        ajouter(T("Consommation permanente"), T("{0} tournent en continu dans la maison : frigo, lampe UV, box, veilles, ventilation. "
+                "Coupe les circuits un par un pour voir ce qui pèse.", va(r["fond"])), r["fond"] / 1000 * 720 * prix,
+                action=T("Traque ce qui tourne jour et nuit"), sujet=FOND)
     return sorted(out, key=lambda c: (not c["urgent"], -(c["mois"] or 0)))
+
+
+def avec_piste(x):
+    return T("{0} ({1} ?)", x["nom"], x["piste"]) if x.get("piste") and not x.get("connu") else x["nom"]
 
 
 def bilan(r):
@@ -878,18 +897,19 @@ def bilan(r):
     if not vrais:
         return []
     p = vrais[0]
-    nom = lambda x: f"« {x['nom']} »" + (f" ({x['piste']} ?)" if x.get("piste") else "")
-    eur = f", soit {fr(p['cout'] / max(1, len(r['jours'])) * 30, 0)} € par mois à ce rythme" if r["prix"] else ""
-    out = [f"{nom(p)} est le premier poste : {p['part'] * 100:.0f} % {'du coût' if r['prix'] else 'de la consommation'}{eur}."]
+    part = fr(p["part"] * 100, 0)
+    out = [T("« {0} » est le premier poste : {1} % du coût, soit {2} € par mois à ce rythme.",
+             avec_piste(p), part, fr(p["cout"] / max(1, len(r["jours"])) * 30, 0)) if r["prix"]
+           else T("« {0} » est le premier poste : {1} % de la consommation.", avec_piste(p), part)]
     if r["variations"]:
         v = r["variations"]["postes"][0]
-        out.append(f"D'un jour à l'autre, c'est surtout « {v['nom']} » qui fait varier la consommation ({min(1, v['part']) * 100:.0f} % des écarts).")
+        out.append(T("D'un jour à l'autre, c'est surtout « {0} » qui fait varier la consommation ({1} % des écarts).", v["nom"], fr(min(1, v["part"]) * 100, 0)))
     hausses = [p for p in r["postes"] if p["avant"] is not None and p["jour"] is not None]
     if hausses:
         h = max(hausses, key=lambda p: p["jour"] - p["avant"])
         d = h["jour"] - h["avant"]
         if d > 1 and d > 0.1 * h["avant"]:
-            out.append(f"Plus forte hausse par rapport à la période précédente : « {h['nom']} », +{fr(d)} kWh par jour.")
+            out.append(T("Plus forte hausse par rapport à la période précédente : « {0} », +{1} kWh par jour.", h["nom"], fr(d)))
     return out
 
 

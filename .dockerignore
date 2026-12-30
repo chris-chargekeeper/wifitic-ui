@@ -3,6 +3,7 @@
 !analyse.py
 !historique.py
 !imports.py
+!langues.py
 !outils.py
 !web
-!web/*
+!web/**

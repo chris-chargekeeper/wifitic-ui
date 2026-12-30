@@ -43,7 +43,9 @@ from analyse import (FOND, MAISON, PARIS, RESTE, TROU, VOLT, analyser, anormal, 
 
 import historique
 import imports
+import langues
 import outils
+from langues import T
 
 ICI = Path(__file__).resolve().parent
 DEFAUT = {
@@ -491,41 +493,40 @@ def battre(db, t, vu=None, erreur=None, mode=None):
 
 
 PANNES = {
-    "injoignable": ("WifiTIC injoignable", "Le boîtier ne répond pas sur le réseau.",
-                    "Vérifie qu'il est alimenté et que son voyant rouge est fixe (Wi-Fi connecté). "
-                    "Le guide ci-dessous retrouve sa nouvelle adresse si elle a changé."),
-    "tic": ("Compteur non lu", "Le boîtier répond, mais il ne reçoit pas les données du Linky.",
-            "Le voyant vert du boîtier doit être fixe. S'il clignote, les deux fils venant du Linky sont à contrôler."),
-    "acces": ("Accès refusé", "Le WifiTIC refuse l'identifiant ou le mot de passe.",
-              "Saisis-les à nouveau avec le guide ci-dessous."),
-    "broker": ("Relais MQTT injoignable", "Le programme n'arrive pas à joindre le relais MQTT.",
-               "Le relais redémarre normalement tout seul. Si cela dure, redémarre le serveur."),
-    "silence": ("WifiTIC muet", "Le relais MQTT fonctionne, mais le boîtier n'envoie rien.",
-                "Vérifie son alimentation, son Wi-Fi et l'envoi MQTT dans sa configuration."),
+    "injoignable": (T("WifiTIC injoignable"), T("Le boîtier ne répond pas sur le réseau."),
+                    T("Vérifie qu'il est alimenté et que son voyant rouge est fixe (Wi-Fi connecté). Le guide ci-dessous retrouve sa nouvelle adresse si elle a changé.")),
+    "tic": (T("Compteur non lu"), T("Le boîtier répond, mais il ne reçoit pas les données du Linky."),
+            T("Le voyant vert du boîtier doit être fixe. S'il clignote, les deux fils venant du Linky sont à contrôler.")),
+    "acces": (T("Accès refusé"), T("Le WifiTIC refuse l'identifiant ou le mot de passe."),
+              T("Saisis-les à nouveau avec le guide ci-dessous.")),
+    "broker": (T("Relais MQTT injoignable"), T("Le programme n'arrive pas à joindre le relais MQTT."),
+               T("Le relais redémarre normalement tout seul. Si cela dure, redémarre le serveur.")),
+    "silence": (T("WifiTIC muet"), T("Le relais MQTT fonctionne, mais le boîtier n'envoie rien."),
+                T("Vérifie son alimentation, son Wi-Fi et l'envoi MQTT dans sa configuration.")),
 }
 
 
 def etat_liaison(l, maintenant, muets=()):
     """(niveau, titre, explication, conseil) ; `l` = (dernier essai, dernier contact, panne)."""
     if not l:
-        return ("absent", "WifiTIC non branché", "Aucune mesure n'a encore été reçue.",
-                "Suis le guide ci-dessous : il t'accompagne jusqu'à la première mesure.")
+        return ("absent", T("WifiTIC non branché"), T("Aucune mesure n'a encore été reçue."),
+                T("Suis le guide ci-dessous : il t'accompagne jusqu'à la première mesure."))
     essai, vu, erreur = l
     age = maintenant - vu if vu else None
     if erreur == "acces":
         return ("panne", *PANNES["acces"])
     if maintenant - essai > 150:
-        return ("panne", "Enregistrement arrêté", "Le programme qui lit le WifiTIC ne tourne plus.",
-                "Suis le guide ci-dessous : une fois l'adresse du boîtier vérifiée, l'enregistrement repart tout seul.")
+        return ("panne", T("Enregistrement arrêté"), T("Le programme qui lit le WifiTIC ne tourne plus."),
+                T("Suis le guide ci-dessous : une fois l'adresse du boîtier vérifiée, l'enregistrement repart tout seul."))
     if erreur or age is None or age > 60:
         titre, texte_, conseil = PANNES[erreur or "silence"]
         if age is not None and age <= 120:
-            return "attention", "Reconnexion en cours", texte_, "Une coupure de quelques secondes est normale. " + conseil
+            return "attention", T("Reconnexion en cours"), texte_, T("Une coupure de quelques secondes est normale. {0}", conseil)
         return "panne", titre, texte_, conseil
     if muets:
-        return ("attention", "Capteur muet", f"Le WifiTIC fonctionne, mais plus de mesure pour : {', '.join(muets)}.",
-                "Vérifie l'alimentation et le Wi-Fi de ce capteur. Sa consommation est comptée avec le reste de la maison.")
-    return "ok", "WifiTIC connecté", "Le compteur est lu en direct et les mesures sont enregistrées.", ""
+        return ("attention", T("Capteur muet"), T("Le WifiTIC fonctionne, mais plus de mesure pour : {0}.", ", ".join(muets)),
+                T("Vérifie l'alimentation et le Wi-Fi de ce capteur. Sa consommation est comptée avec le reste de la maison."))
+    return "ok", T("WifiTIC connecté"), T("Le compteur est lu en direct et les mesures sont enregistrées."), ""
 
 
 @contextlib.contextmanager
@@ -1136,7 +1137,7 @@ class Interface:
             try:
                 nb = actualiser_meteo(db, self.cfg)
             except (OSError, KeyError, ValueError) as e:
-                raise ValueError(f"lieu enregistré, mais la météo ne répond pas ({e}) ; nouvel essai dans quelques heures") from None
+                raise ValueError(T("lieu enregistré, mais la météo ne répond pas ({0}) ; nouvel essai dans quelques heures", str(e))) from None
         self.oublier_analyse()
         return {"ok": True, "jours": nb}
 
@@ -1175,7 +1176,7 @@ class Interface:
         try:
             ecrire_acces(self.cfg, acces)
         except (OSError, ValueError) as e:
-            raise ValueError(f"le boîtier répond, mais config.json ne peut pas être modifié ({e})") from None
+            raise ValueError(T("le boîtier répond, mais config.json ne peut pas être modifié ({0})", str(e))) from None
         return r
 
     def hors_demo(self):
@@ -1205,12 +1206,13 @@ class Interface:
 def creer_serveur(ihm, adresse, port):
     fichiers = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"), "/icone.svg": ("icone.svg", "image/svg+xml"),
                 "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
-                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "guide", "pictos", "theme", "sw")},
+                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "guide", "langue", "pictos", "theme", "sw")},
+                **{f"/langues/{l}.json": (f"langues/{l}.json", "application/json") for l in langues.LANGUES},
                 **{f"/icone-{t}.png": (f"icone-{t}.png", "image/png") for t in (180, 192, 512)}}
 
     class Page(BaseHTTPRequestHandler):
         def repondre(self, corps, code=200, genre="application/json"):
-            corps = corps if isinstance(corps, bytes) else json.dumps(corps).encode()
+            corps = corps if isinstance(corps, bytes) else json.dumps(langues.traduire(corps, self.headers.get("X-Langue"))).encode()
             self.send_response(code)
             self.send_header("Content-Type", genre + ("" if genre.startswith("image/png") else "; charset=utf-8"))
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -1220,21 +1222,24 @@ def creer_serveur(ihm, adresse, port):
             self.end_headers()
             self.wfile.write(corps)
 
+        def refus(self, e, code=400):
+            self.repondre(langues.message(e, self.headers.get("X-Langue")).encode(), code, "text/plain")
+
         def traiter(self, f):
             try:
                 self.repondre(f())
             except (ValueError, KeyError, TypeError) as e:
-                self.repondre(str(e).encode(), 400, "text/plain")
+                self.refus(e)
 
         def telecharger(self):
             if ihm.demo:
-                return self.repondre("base fictive".encode(), 400, "text/plain")
+                return self.refus("base fictive")
             with tempfile.TemporaryDirectory() as tmp:
                 f = Path(tmp) / "base.db.gz"
                 try:
                     exporter(ihm.cfg, f)
                 except (OSError, ValueError, sqlite3.Error) as e:
-                    return self.repondre(str(e).encode(), 400, "text/plain")
+                    return self.refus(e)
                 self.send_response(200)
                 self.send_header("Content-Type", "application/gzip")
                 self.send_header("Content-Length", str(f.stat().st_size))
@@ -1248,7 +1253,7 @@ def creer_serveur(ihm, adresse, port):
             # Ce type de contenu n'est pas accepté depuis un autre site, comme le JSON plus bas.
             if ihm.demo or self.headers.get_content_type() != "application/octet-stream" or not 0 < taille <= 4 << 30:
                 self.close_connection = True
-                return self.repondre("envoi refusé".encode(), 400, "text/plain")
+                return self.refus("envoi refusé")
             with tempfile.TemporaryDirectory() as tmp:
                 f, reste = Path(tmp) / "recu", taille
                 with open(f, "wb") as g:
@@ -1256,11 +1261,11 @@ def creer_serveur(ihm, adresse, port):
                         g.write(bloc)
                         reste -= len(bloc)
                 if reste:
-                    return self.repondre("envoi interrompu, rien n'a été changé".encode(), 400, "text/plain")
+                    return self.refus("envoi interrompu, rien n'a été changé")
                 try:
                     self.repondre(ihm.remplacer(f))
                 except (OSError, ValueError, sqlite3.Error) as e:
-                    self.repondre(str(e).encode(), 400, "text/plain")
+                    self.refus(e)
 
         def do_GET(self):
             u = urlsplit(self.path)
@@ -1304,7 +1309,7 @@ def creer_serveur(ihm, adresse, port):
                 return self.repondre("clé absente ou refusée".encode(), 401 if not droit else 403, "text/plain")
             if self.headers.get_content_type() != "application/json" or not 0 < taille <= 200000:
                 self.close_connection = True
-                return self.repondre("requête refusée".encode(), 400, "text/plain")
+                return self.refus("requête refusée")
             try:
                 r = outils.repondre(ihm, json.loads(self.rfile.read(taille)), droit)
             except ValueError:
@@ -1321,7 +1326,7 @@ def creer_serveur(ihm, adresse, port):
             origine = self.headers.get("Origin")
             if origine and urlsplit(origine).netloc != self.headers.get("Host"):
                 self.close_connection = True
-                return self.repondre("autre site refusé".encode(), 403, "text/plain")
+                return self.refus("autre site refusé", 403)
             if self.path == "/mcp":
                 return self.claude(taille)
             if self.path == "/api/base":
@@ -1330,7 +1335,7 @@ def creer_serveur(ihm, adresse, port):
             if u.path == "/api/importer":
                 if self.headers.get_content_type() != "application/octet-stream" or not 0 < taille <= 30 << 20:
                     self.close_connection = True
-                    return self.repondre("fichier vide ou de plus de 30 Mo".encode(), 400, "text/plain")
+                    return self.refus("fichier vide ou de plus de 30 Mo")
                 octets, choix = self.rfile.read(taille), {k: v[0] for k, v in parse_qs(u.query).items()}
                 return self.traiter(lambda: ihm.importer(octets, choix or None))
             actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/identifier": ihm.identifier,
@@ -1338,7 +1343,7 @@ def creer_serveur(ihm, adresse, port):
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
                        "/api/interrupteur": ihm.basculer}
             if self.path not in actions or self.headers.get_content_type() != "application/json" or taille > 200000:
-                return self.repondre("requête refusée".encode(), 400, "text/plain")
+                return self.refus("requête refusée")
             corps = self.rfile.read(taille)
             self.traiter(lambda: actions[self.path](json.loads(corps)))
 

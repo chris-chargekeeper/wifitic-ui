@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Ma conso"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icone.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="icone-180.png">
 <link rel="stylesheet" href="style.css">
-<script src="theme.js"></script>
+<script src="theme.js"></script><script src="langue.js"></script>
 </head>
 <body>
 <nav id="nav" aria-label="Pages">
@@ -57,11 +57,11 @@
 <section id="transfert"><div class="tete"><h2>Base de données : télécharger, remplacer</h2></div><p class="n dansdemo" hidden>Indisponible dans la démo : il n'y a que des données fictives. Le bouton est actif sur ta vraie installation.</p><p class="n">Un seul fichier contient les mesures, les appareils nommés, les relevés, les montants et les tarifs. Pour changer de serveur : télécharge-le ici, puis envoie-le depuis cette même page sur le nouveau. Les mots de passe et réglages de config.json n'y sont pas.</p><div class="actions"><button id="telbase">Télécharger la base</button><button id="envbase">Remplacer par un fichier</button></div><input type="file" id="fbase" accept=".gz,.db" hidden><p id="etatbase" role="status"></p></section>
 <section id="meteo"><div class="tete"><h2>Météo</h2></div><p class="n" id="etatmeteo"></p><form id="fmeteo" class="ligne"><input name="nom" placeholder="Ta commune" aria-label="Commune" required minlength="2"><button>Chercher</button></form><div class="choix" id="communes"></div><p class="n">Sert à savoir si une hausse vient du froid ou de la chaleur. Le nom cherché, puis une position arrondie à environ 10 km, sont envoyés à Open-Meteo. Rien d'autre.</p></section>
 <section id="claude"><div class="tete"><h2>Connecter Claude</h2></div><p class="n">Une clé permet à Claude de consulter tes données, ou aussi d'ajouter des relevés, de nommer un appareil et de lancer une sauvegarde. Il ne peut rien supprimer ni remplacer. Ce qu'il consulte est envoyé à Anthropic.</p><p class="n dansdemo" hidden>Indisponible dans la démo.</p><div id="cles"></div></section>
+<section><div class="tete"><h2>Langue</h2></div><select id="langue" aria-label="Langue"></select></section>
 <section><div class="tete"><h2>Apparence</h2></div><span class="seg" id="theme"><button data-v="clair">Clair</button><button data-v="sombre">Sombre</button><button data-v="auto">Comme l'appareil</button></span></section>
 <section><div class="tete"><h2>Installer sur ton téléphone</h2></div><p class="n">iPhone et iPad : dans Safari, bouton Partager, puis « Sur l'écran d'accueil ». Android : dans Chrome, menu, puis « Installer l'application ».</p></section>
 </div>
 </main>
 <dialog id="etatwifi" aria-label="État du WifiTIC"></dialog><dialog id="dperiode" aria-label="Choisir une période"></dialog><dialog id="saisie" aria-label="Saisie"></dialog><datalist id="lieux"></datalist><dialog id="assist" aria-label="Identifier un appareil"></dialog><div id="bulle"></div>
-<script src="pictos.js"></script><script src="guide.js"></script><script src="app.js"></script>
 </body>
 </html>

@@ -14,6 +14,7 @@ from datetime import date, datetime, timedelta
 from xml.etree import ElementTree
 
 from analyse import PARIS
+from langues import T
 
 MAXI = 200 << 20
 NATURES = ("index", "kwh", "wh", "w")
@@ -43,7 +44,7 @@ def lire_tables(octets):
                 return lire_xlsx(z)
             return [lire_csv(z.read(n)) for n in sorted(z.namelist()) if n.lower().endswith(".csv") and not n.startswith("__MACOSX")]
     except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, RuntimeError) as e:
-        raise ValueError(f"fichier abîmé ou protégé ({e})") from None
+        raise ValueError(T("fichier abîmé ou protégé ({0})", str(e))) from None
 
 
 def lire_csv(octets):

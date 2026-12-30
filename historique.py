@@ -11,6 +11,7 @@ import re
 from datetime import date, timedelta
 
 import imports
+from langues import T
 from analyse import PARIS, PAS, TROU, VOITURE, datetime, grille, jour_de, local, minuit, prix_moyen, quart, tarif
 
 HIVER, ETE = (11, 12, 1, 2, 3), (5, 6, 7, 8, 9)
@@ -43,7 +44,7 @@ def creer_tables(db):
 def nombre_positif(x, nom, maxi=1e7):
     x = float(str(x).replace(",", ".").replace(" ", ""))
     if not 0 <= x <= maxi:
-        raise ValueError(f"{nom} : valeur hors limites")
+        raise ValueError(T("{0} : valeur hors limites", T(nom)))
     return x
 
 
@@ -99,13 +100,13 @@ def importer(db, octets, choix=None):
         lignes = max(tables, key=len)
         genre, lus = imports.au_choix(lignes, int(choix["date"]), int(choix["valeur"]), choix["nature"])
         if genre == "index":
-            return f"{enregistrer_index(db, {j.isoformat(): v for j, v in lus.items()})} relevés d'index lus"
+            return T("{0} relevés d'index lus", enregistrer_index(db, {j.isoformat(): v for j, v in lus.items()}))
         return enregistrer_jours(db, lus)
     jours, reconnu = {}, False
     for t in tables:
         titres = " ".join(t[0]).lower()
         if re.search("date de la r[eé]l", titres):              # « Mes relèves » de TotalEnergies
-            return f"{importer_releves(db, octets.decode('utf-8-sig', 'replace'))} relevés d'index lus"
+            return T("{0} relevés d'index lus", importer_releves(db, octets.decode("utf-8-sig", "replace")))
         if (r := imports.reconnaitre(t)) is not None:
             reconnu = True
             jours.update(r)
@@ -120,10 +121,11 @@ def enregistrer_jours(db, jours):
     for (a, x), (b, y) in zip(releves, releves[1:]):
         k = [jours.get(a + timedelta(n)) for n in range(1, (b - a).days + 1)]
         if len(k) >= 20 and None not in k and abs(sum(k) - (y - x)) > max(20, 0.2 * (y - x)):
-            raise ValueError(f"du {a:%d/%m/%Y} au {b:%d/%m/%Y}, ce fichier compte {sum(k):.0f} kWh et tes relevés {y - x:.0f} : est-ce le bon compteur ?")
+            raise ValueError(T("du {0} au {1}, ce fichier compte {2} kWh et tes relevés {3} : est-ce le bon compteur ?",
+                               f"{a:%d/%m/%Y}", f"{b:%d/%m/%Y}", f"{sum(k):.0f}", f"{y - x:.0f}"))
     with db:
         db.executemany("INSERT OR REPLACE INTO quotidien VALUES(?,?)", [(j.isoformat(), k) for j, k in jours.items()])
-    return f"{len(jours)} jours lus, du {min(jours):%d/%m/%Y} au {max(jours):%d/%m/%Y}"
+    return T("{0} jours lus, du {1} au {2}", len(jours), f"{min(jours):%d/%m/%Y}", f"{max(jours):%d/%m/%Y}")
 
 
 def ajouter_facture(db, debut, fin, montant, kwh=None, energie=None, abonnement=None):

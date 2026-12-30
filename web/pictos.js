@@ -48,7 +48,19 @@ const REGLES=[[/non identifie/,'inconnu'],[/consommation permanente|veille/,'vei
  [/cave a vin/,'cave'],[/frigo|congel|refrig/,'frigo'],[/plancha|barbecue/,'plancha'],[/micro.onde/,'microonde'],[/plaque|induction|cuisson|cuisine/,'plaque'],[/\bfour\b/,'four'],[/cafe|bouilloire/,'cafe'],
  [/lumiere|eclairage|lampe|spot/,'eclairage'],[/\btv\b|tele/,'ecran'],[/ordi|\bbox\b|serveur|informatique|\bnas\b/,'informatique'],[/vmc|ventil|hotte/,'ventilation'],[/robot|aspirateur|tondeuse/,'robot'],
  [/velo|trottinette/,'velo'],[/portail|garage/,'garage'],[/atelier|compresseur|moteur/,'atelier'],[/pompe/,'filtration'],[/tableau/,'tableau'],[/maison/,'maison']];
-const typePicto=(nom,connu=true)=>{if(!connu)return 'inconnu';const s=String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return (REGLES.find(([e])=>e.test(s))||[0,'prise'])[1]};
+// Mêmes appareils dans les autres langues de l'interface, sans accents.
+const AUTRES=[[/solar|fotovolt|\bpaine(l|is)\b|солнечн|太阳能|光伏|सौर|شمسي/,'solaire'],[/batter|\bbateria|speicher|\bakku|аккумулятор|电池|बैटरी|بطاري/,'batterie'],
+ [/heat pump|bomba de calor|pompa di calore|warmepumpe|теплов.. насос|热泵|हीट पंप|مضخة حرارية/,'pac'],[/filter|filtra|фильтр|过滤|फ़िल्टर|फिल्टर|ترشيح|فلتر/,'filtration'],[/\bpool|piscina|schwimmbad|бассеин|泳池|पूल|مسبح/,'piscine'],
+ [/dishwash|lavavajillas|lavastoviglie|geschirrspul|spulmaschine|loica|посудомо|洗碗|बर्तन|جلاي|غسالة صحون|غسالة الصحون/,'lavevaisselle'],
+ [/dryer|secadora|asciugatrice|trockner|maquina de secar|сушил|烘干|干衣|ड्रायर|مجفف/,'sechelinge'],[/washing|laundry|lavadora|lavatrice|waschmaschine|maquina de lavar|стиральн|洗衣|वॉशिंग|वाशिंग|غسال/,'lavelinge'],
+ [/charging|charger|wallbox|cargador|ricarica|ladestation|carregador|зарядн|充电|चार्जर|شاحن/,'borne'],[/\bcar\b|vehicle|\bcoche|\bauto\b|\bcarro\b|машина|автомобил|汽车|电动车|कार|سيار/,'voiture'],
+ [/borehole|\bwell\b|irrigat|\bpozo|\bpozzo|brunnen|\bfuro\b|скважин|水井|बोरवेल|بئر/,'forage'],[/air.?con|\ba\/?c\b|aire acond|condizionat|klima|ar condic|кондиционер|空调|एसी|एयर कंडीशन|مكيف/,'clim'],
+ [/water heater|boiler|calentador|termo|scaldabagno|scaldacqua|warmwasser|esquentador|cilindro|водонагрев|бои?лер|热水器|गीज़र|गीजर|سخان/,'ballon'],[/radiator|heating|heater|calefac|riscaldam|heizung|aquecimento|отоплен|обогрев|радиатор|暖气|取暖|हीटर|हीटिंग|तापन|تدفئة|مدفأ/,'chauffage'],
+ [/fridge|freezer|nevera|frigor|kuhlschrank|gefrier|холодильник|морозил|冰箱|冰柜|फ्रिज|ثلاج|مجمد/,'frigo'],[/microwave|microondas|mikrowelle|микроволнов|微波|माइक्रोवेव|ميكروويف/,'microonde'],
+ [/\boven|horno|\bforno|backofen|\bofen|духов|烤箱|ओवन|فرن/,'four'],[/\bhob\b|cooktop|stove|vitroceramic|fornell|piano cottura|kochfeld|\bherd\b|плита|电磁炉|灶|चूल्हा|इंडक्शन|موقد/,'plaque'],
+ [/coffee|kettle|hervidor|bollitore|wasserkocher|kaffee|cafetera|чаиник|кофе|咖啡|水壶|केतली|कॉफ़ी|قهوة|غلاي/,'cafe'],[/light|lamp|\bluz|\bluce|\bluci|licht|ilumina|свет|освещ|灯|बत्ती|लाइट|اضاء|إضاءة|مصباح/,'eclairage'],
+ [/computer|server|router|ordenador|rechner|компьютер|сервер|电脑|路由|कंप्यूटर|حاسوب/,'informatique'],[/телевиз|电视|टीवी|تلفاز|تلفزيون|fernseh/,'ecran'],[/\bbike|bicicl|fahrrad|велосипед|自行车|साइकिल|دراجة/,'velo'],[/\bgate\b|garaje|cancello|\btor\b|portao|гараж|车库|गैराज|مرآب/,'garage'],[/pump|\bbomba|\bpompa|насос|水泵|पंप|مضخ/,'filtration']];
+const typePicto=(nom,connu=true)=>{if(!connu)return 'inconnu';const s=String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return ([...REGLES,...AUTRES].find(([e])=>e.test(s))||[0,'prise'])[1]};
 const picto=(nom,connu=true,plus='')=>{const [ton,d]=PICTOS[typePicto(nom,connu)];return `<span class="picto ${ton} ${plus}" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor">${d}</svg></span>`};
 
 // Illustration : une maison en vue isométrique, construite par projection pour que chaque arête soit juste.

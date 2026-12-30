@@ -25,6 +25,7 @@ import conso
 import demo
 import historique
 import imports
+import langues
 import outils
 
 J0 = int(datetime(2026, 11, 2, tzinfo=conso.PARIS).timestamp())
@@ -71,6 +72,32 @@ def remplir(db, evts, jours, historique, graine=1):
             prec, ecrit = m, t
     with db:
         db.executemany("INSERT INTO mesures VALUES(?,?,?,?,?,?,?,?)", lignes)
+
+
+class Langues(unittest.TestCase):
+    """Chaque phrase de l'interface existe dans les dix langues, avec les mêmes variables et les mêmes balises."""
+
+    def test_completes(self):
+        phrases = langues.inventaire()
+        self.assertGreater(len(phrases), 500)
+        marques = lambda s: sorted(re.findall(r"\{\d+\}|<[^>]+>", s))
+        for l in langues.LANGUES:
+            d = langues.dico(l)
+            self.assertEqual([x for x in phrases if not d["phrases"].get(x)], [], l)
+            self.assertEqual([x for x in langues.NOMS if not d["noms"].get(x)], [], l)
+            self.assertEqual([x for x in phrases if marques(x) != marques(d["phrases"][x])], [], l)
+
+    def test_serveur(self):
+        p = langues.T("{0} : {1} kWh par jour depuis une semaine, contre {2} attendus à cette température.{3}",
+                      "PAC {x}", langues.Chiffre("12,5"), langues.Chiffre("8,1"), "")
+        self.assertTrue(p.startswith("PAC {x} : 12,5 kWh"))
+        self.assertEqual(langues.traduire({"a": [p]}, None)["a"][0], p)
+        en = langues.traduire({"a": [p]}, "en")["a"][0]
+        self.assertIn("12.5 kWh", en)
+        self.assertIn("PAC {x}", en)
+        self.assertNotEqual(langues.message(ValueError("fichier trop volumineux"), "de"), "fichier trop volumineux")
+        self.assertEqual(langues.message(ValueError("inconnu {"), "de"), "inconnu {")
+        self.assertEqual(langues.traduire("x", "../en"), "x")
 
 
 class Decodage(unittest.TestCase):
