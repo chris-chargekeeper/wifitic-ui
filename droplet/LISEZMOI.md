@@ -47,7 +47,7 @@ Cette commande crée un serveur payant.
 | `ma-conso mise-a-jour` | dernière version |
 | `ma-conso etat` | services et derniers messages |
 
-**À confirmer : la prise en charge de `mqtts://` par le WifiTIC.** S'il refuse, n'ouvre pas le port 1883 à la place : le mot de passe et les mesures circuleraient en clair. Garde plutôt « Ma conso » chez toi.
+**Envoi chiffré `mqtts://` : essayé avec un vrai WifiTIC en version 1.6.0**, sur une simple adresse IP. Le boîtier accepte le certificat Let's Encrypt et envoie une mesure toutes les 5 à 10 secondes. Avec une version plus ancienne, fais d'abord sa mise à jour (Configuration > Mise à jour). N'ouvre jamais le port 1883 à la place : le mot de passe et les mesures circuleraient en clair.
 
 ## Ce qui protège le serveur
 
