@@ -13,6 +13,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import traces
 from langues import Chiffre, T
 
 PARIS = ZoneInfo("Europe/Paris")
@@ -356,8 +357,12 @@ def resumer(g, depuis):
         for t, part in decouper(max(depuis, c["debut"]), c["fin"], heure=True):
             heures[local(t).hour] += c["va"] * part / 3.6e6
     d = statistics.median(durees)
+    pistes, sur, i = traces.deviner(g["v"], g["cycles"], local)
+    if est_pac(g["tableau"]) or est_piscine(g["tableau"]):      # le tableau en dit plus que la trace
+        pistes, sur = [piste(g["v"], d, g["tableau"])], False
+    pistes = pistes or [piste(g["v"], d)]
     return {**g, "va": sum(g["v"]), "kwh": sum(heures), "nb": len(cs), "heures": heures, "duree": d,
-            "piste": piste(g["v"], d, g["tableau"]), "phases": "+".join(str(i + 1) for i in actives(g["v"]))}
+            "piste": pistes[0], "pistes": pistes, "sur": sur, "indices": traces.expliquer(i, duree), "phases": "+".join(str(i + 1) for i in actives(g["v"]))}
 
 
 # Un tableau garde le nom choisi par l'utilisateur, dans sa langue.

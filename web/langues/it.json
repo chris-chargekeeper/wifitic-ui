@@ -803,13 +803,25 @@
 "Inconnu {0}": "Sconosciuto {0}",
 "inconnu, à identifier": "sconosciuto, da identificare",
 "peut-être {0}": "forse {0}",
-"D'après sa puissance, peut-être :": "Dalla potenza, forse:",
 "Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.": "Per ora nessuno: un apparecchio è riconosciuto quando gli hai dato un nome.",
 "Oublier « {0} » ? Ses mesures sont conservées, il redeviendra un appareil à identifier.": "Dimenticare «{0}»? Le misure restano e tornerà tra gli apparecchi da identificare.",
 "À identifier": "Da identificare",
 "Quelque chose démarre et s'arrête toujours avec la même puissance, mais on ne sait pas encore quoi. Donne-lui un nom si tu le sais, ou lance l'identification.": "Qualcosa parte e si ferma sempre con la stessa potenza, ma non si sa ancora cosa. Dagli un nome se lo sai, o avvia l'identificazione.",
 "Appareils à identifier": "Apparecchi da identificare",
-"un appareil non identifié": "un apparecchio non identificato"
+"un appareil non identifié": "un apparecchio non identificato",
+"Peut-être :": "Forse:",
+"Sans doute :": "Probabilmente:",
+"Indices :": "Indizi:",
+"{0} phases": "{0} fasi",
+"une seule phase": "una sola fase",
+"se coupe et redémarre {0} fois par utilisation": "si spegne e riparte {0} volte per utilizzo",
+"utilisation de {0}": "utilizzo di {0}",
+"chauffe en plusieurs fois": "scalda in più volte",
+"toujours à la même heure": "sempre alla stessa ora",
+"surtout aux heures de repas": "soprattutto all'ora dei pasti",
+"surtout la nuit": "soprattutto di notte",
+"vu {0} fois seulement": "visto solo {0} volta/e",
+"Pour chaque appareil inconnu, on compare sa trace à celle des appareils courants : puissance, une ou trois phases, durée, relances et horaires. Un four se coupe et se relance, un lave-vaisselle chauffe en deux fois, un ballon démarre toujours à la même heure. C'est une supposition, plus fiable après une dizaine de jours : elle ne devient un nom que si tu la confirmes.": "La traccia di ogni apparecchio sconosciuto è confrontata con quella degli apparecchi comuni: potenza, una o tre fasi, durata, ripartenze e orari. Un forno si spegne e riparte, una lavastoviglie scalda due volte, uno scaldabagno parte sempre alla stessa ora. È un'ipotesi, più affidabile dopo una decina di giorni, e diventa un nome solo se la confermi."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",
@@ -836,6 +848,18 @@
 "chauffage, clim ou ballon": "riscaldamento, clima o boiler",
 "pompe ou clim": "pompa o clima",
 "four, plaque ou machine": "forno, piano cottura o elettrodomestico",
-"pompe ou petit électroménager": "pompa o piccolo elettrodomestico"
+"pompe ou petit électroménager": "pompa o piccolo elettrodomestico",
+"four": "forno",
+"plaque de cuisson": "piano cottura",
+"bouilloire": "bollitore",
+"micro-ondes": "microonde",
+"lave-linge": "lavatrice",
+"lave-vaisselle": "lavastoviglie",
+"sèche-linge": "asciugatrice",
+"ballon d'eau chaude": "scaldabagno",
+"radiateur": "radiatore",
+"climatisation": "condizionatore",
+"pompe de filtration": "pompa di filtrazione",
+"pompe de forage": "pompa del pozzo"
 }
 }

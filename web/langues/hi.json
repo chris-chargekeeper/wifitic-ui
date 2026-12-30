@@ -803,13 +803,25 @@
 "Inconnu {0}": "अज्ञात {0}",
 "inconnu, à identifier": "अज्ञात, पहचानना बाकी",
 "peut-être {0}": "शायद {0}",
-"D'après sa puissance, peut-être :": "शक्ति के हिसाब से, शायद:",
 "Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.": "अभी कोई नहीं: नाम देने के बाद ही उपकरण पहचाना माना जाता है।",
 "Oublier « {0} » ? Ses mesures sont conservées, il redeviendra un appareil à identifier.": "«{0}» को भूलें? माप सुरक्षित रहेंगे, इसे फिर से पहचानना होगा।",
 "À identifier": "पहचानना बाकी",
 "Quelque chose démarre et s'arrête toujours avec la même puissance, mais on ne sait pas encore quoi. Donne-lui un nom si tu le sais, ou lance l'identification.": "कोई चीज़ हमेशा एक ही शक्ति से चालू और बंद होती है, पर अभी पता नहीं क्या है। जानते हो तो नाम दो, या पहचान शुरू करो।",
 "Appareils à identifier": "पहचानने बाकी उपकरण",
-"un appareil non identifié": "एक अनजान उपकरण"
+"un appareil non identifié": "एक अनजान उपकरण",
+"Peut-être :": "शायद:",
+"Sans doute :": "संभवतः:",
+"Indices :": "संकेत:",
+"{0} phases": "{0} फ़ेज़",
+"une seule phase": "एक ही फ़ेज़",
+"se coupe et redémarre {0} fois par utilisation": "हर इस्तेमाल में {0} बार बंद-चालू",
+"utilisation de {0}": "{0} तक इस्तेमाल",
+"chauffe en plusieurs fois": "कई बार में गरम करता है",
+"toujours à la même heure": "हमेशा एक ही समय पर",
+"surtout aux heures de repas": "ज़्यादातर खाने के समय",
+"surtout la nuit": "ज़्यादातर रात में",
+"vu {0} fois seulement": "सिर्फ़ {0} बार दिखा",
+"Pour chaque appareil inconnu, on compare sa trace à celle des appareils courants : puissance, une ou trois phases, durée, relances et horaires. Un four se coupe et se relance, un lave-vaisselle chauffe en deux fois, un ballon démarre toujours à la même heure. C'est une supposition, plus fiable après une dizaine de jours : elle ne devient un nom que si tu la confirmes.": "हर अनजान उपकरण के निशान की तुलना आम उपकरणों से की जाती है: शक्ति, एक या तीन फ़ेज़, अवधि, दोबारा चालू होना और समय। ओवन बार-बार बंद-चालू होता है, बर्तन धोने की मशीन दो बार गरम करती है, गीज़र हमेशा एक ही समय चालू होता है। यह अनुमान है, करीब दस दिन बाद ज़्यादा भरोसेमंद, और तुम्हारी पुष्टि के बाद ही नाम बनता है।"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",
@@ -836,6 +848,18 @@
 "chauffage, clim ou ballon": "हीटिंग, AC या गीज़र",
 "pompe ou clim": "पंप या AC",
 "four, plaque ou machine": "ओवन, हॉब या मशीन",
-"pompe ou petit électroménager": "पंप या छोटा घरेलू उपकरण"
+"pompe ou petit électroménager": "पंप या छोटा घरेलू उपकरण",
+"four": "ओवन",
+"plaque de cuisson": "कुकिंग हॉब",
+"bouilloire": "केतली",
+"micro-ondes": "माइक्रोवेव",
+"lave-linge": "वॉशिंग मशीन",
+"lave-vaisselle": "बर्तन धोने की मशीन",
+"sèche-linge": "कपड़े का ड्रायर",
+"ballon d'eau chaude": "गीज़र",
+"radiateur": "हीटर",
+"climatisation": "एयर कंडीशनर",
+"pompe de filtration": "फ़िल्टर पंप",
+"pompe de forage": "बोरवेल पंप"
 }
 }

@@ -803,13 +803,25 @@
 "Inconnu {0}": "مجهول {0}",
 "inconnu, à identifier": "مجهول، بحاجة إلى تحديد",
 "peut-être {0}": "ربما {0}",
-"D'après sa puissance, peut-être :": "بحسب قدرته، ربما:",
 "Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.": "لا شيء بعد: يُعدّ الجهاز معروفًا بعد أن تعطيه اسمًا.",
 "Oublier « {0} » ? Ses mesures sont conservées, il redeviendra un appareil à identifier.": "نسيان «{0}»؟ تبقى قياساته ويعود إلى الأجهزة المطلوب تحديدها.",
 "À identifier": "بحاجة إلى تحديد",
 "Quelque chose démarre et s'arrête toujours avec la même puissance, mais on ne sait pas encore quoi. Donne-lui un nom si tu le sais, ou lance l'identification.": "شيء ما يعمل ويتوقف دائمًا بالقدرة نفسها، لكن لا نعرف ما هو بعد. سمِّه إن كنت تعرفه، أو ابدأ التحديد.",
 "Appareils à identifier": "أجهزة بحاجة إلى تحديد",
-"un appareil non identifié": "جهاز غير محدد"
+"un appareil non identifié": "جهاز غير محدد",
+"Peut-être :": "ربما:",
+"Sans doute :": "على الأرجح:",
+"Indices :": "الدلائل:",
+"{0} phases": "عدد الأطوار {0}",
+"une seule phase": "طور واحد",
+"se coupe et redémarre {0} fois par utilisation": "يتوقف ويعمل {0} مرات في كل استخدام",
+"utilisation de {0}": "مدة الاستخدام {0}",
+"chauffe en plusieurs fois": "يسخّن على مراحل",
+"toujours à la même heure": "دائمًا في الوقت نفسه",
+"surtout aux heures de repas": "غالبًا في أوقات الوجبات",
+"surtout la nuit": "غالبًا في الليل",
+"vu {0} fois seulement": "شوهد {0} مرة فقط",
+"Pour chaque appareil inconnu, on compare sa trace à celle des appareils courants : puissance, une ou trois phases, durée, relances et horaires. Un four se coupe et se relance, un lave-vaisselle chauffe en deux fois, un ballon démarre toujours à la même heure. C'est une supposition, plus fiable après une dizaine de jours : elle ne devient un nom que si tu la confirmes.": "يُقارن أثر كل جهاز مجهول بآثار الأجهزة الشائعة: القدرة، طور واحد أو ثلاثة، المدة، إعادة التشغيل والأوقات. الفرن يتوقف ويعود، وغسالة الصحون تسخّن مرتين، والسخان يعمل دائمًا في الوقت نفسه. هذا تخمين يصبح أدق بعد نحو عشرة أيام، ولا يصير اسمًا إلا إذا أكدته."
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",
@@ -836,6 +848,18 @@
 "chauffage, clim ou ballon": "تدفئة أو مكيّف أو سخان ماء",
 "pompe ou clim": "مضخة أو مكيّف",
 "four, plaque ou machine": "فرن أو موقد أو غسالة",
-"pompe ou petit électroménager": "مضخة أو جهاز منزلي صغير"
+"pompe ou petit électroménager": "مضخة أو جهاز منزلي صغير",
+"four": "فرن",
+"plaque de cuisson": "موقد كهربائي",
+"bouilloire": "غلاية",
+"micro-ondes": "ميكروويف",
+"lave-linge": "غسالة ملابس",
+"lave-vaisselle": "غسالة صحون",
+"sèche-linge": "مجفف ملابس",
+"ballon d'eau chaude": "سخان ماء",
+"radiateur": "مدفأة",
+"climatisation": "مكيف",
+"pompe de filtration": "مضخة ترشيح",
+"pompe de forage": "مضخة بئر"
 }
 }

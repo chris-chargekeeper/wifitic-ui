@@ -803,13 +803,25 @@
 "Inconnu {0}": "Desconocido {0}",
 "inconnu, à identifier": "desconocido, por identificar",
 "peut-être {0}": "quizá {0}",
-"D'après sa puissance, peut-être :": "Por su potencia, quizá:",
 "Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.": "Ninguno por ahora: un aparato se reconoce cuando le has puesto nombre.",
 "Oublier « {0} » ? Ses mesures sont conservées, il redeviendra un appareil à identifier.": "¿Olvidar «{0}»? Sus medidas se conservan y volverá a los aparatos por identificar.",
 "À identifier": "Por identificar",
 "Quelque chose démarre et s'arrête toujours avec la même puissance, mais on ne sait pas encore quoi. Donne-lui un nom si tu le sais, ou lance l'identification.": "Algo arranca y se para siempre con la misma potencia, pero aún no se sabe qué es. Ponle nombre si lo sabes o inicia la identificación.",
 "Appareils à identifier": "Aparatos por identificar",
-"un appareil non identifié": "un aparato sin identificar"
+"un appareil non identifié": "un aparato sin identificar",
+"Peut-être :": "Quizá:",
+"Sans doute :": "Probablemente:",
+"Indices :": "Indicios:",
+"{0} phases": "{0} fases",
+"une seule phase": "una sola fase",
+"se coupe et redémarre {0} fois par utilisation": "se apaga y arranca {0} veces por uso",
+"utilisation de {0}": "uso de {0}",
+"chauffe en plusieurs fois": "calienta en varias veces",
+"toujours à la même heure": "siempre a la misma hora",
+"surtout aux heures de repas": "sobre todo a la hora de comer",
+"surtout la nuit": "sobre todo de noche",
+"vu {0} fois seulement": "visto solo {0} vez/veces",
+"Pour chaque appareil inconnu, on compare sa trace à celle des appareils courants : puissance, une ou trois phases, durée, relances et horaires. Un four se coupe et se relance, un lave-vaisselle chauffe en deux fois, un ballon démarre toujours à la même heure. C'est une supposition, plus fiable après une dizaine de jours : elle ne devient un nom que si tu la confirmes.": "La traza de cada aparato desconocido se compara con la de los aparatos habituales: potencia, una o tres fases, duración, rearranques y horarios. Un horno se apaga y se enciende, un lavavajillas calienta dos veces, un termo arranca siempre a la misma hora. Es una suposición, más fiable tras unos diez días, y solo se convierte en nombre si la confirmas."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",
@@ -836,6 +848,18 @@
 "chauffage, clim ou ballon": "calefacción, aire o termo",
 "pompe ou clim": "bomba o aire acondicionado",
 "four, plaque ou machine": "horno, placa o electrodoméstico",
-"pompe ou petit électroménager": "bomba o pequeño electrodoméstico"
+"pompe ou petit électroménager": "bomba o pequeño electrodoméstico",
+"four": "horno",
+"plaque de cuisson": "placa de cocina",
+"bouilloire": "hervidor",
+"micro-ondes": "microondas",
+"lave-linge": "lavadora",
+"lave-vaisselle": "lavavajillas",
+"sèche-linge": "secadora",
+"ballon d'eau chaude": "termo eléctrico",
+"radiateur": "radiador",
+"climatisation": "aire acondicionado",
+"pompe de filtration": "bomba de filtración",
+"pompe de forage": "bomba de pozo"
 }
 }

@@ -803,13 +803,25 @@
 "Inconnu {0}": "未知 {0}",
 "inconnu, à identifier": "未知，待识别",
 "peut-être {0}": "可能是{0}",
-"D'après sa puissance, peut-être :": "根据功率推测，可能是：",
 "Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.": "暂无：为电器命名后才算已识别。",
 "Oublier « {0} » ? Ses mesures sont conservées, il redeviendra un appareil à identifier.": "忘记“{0}”？测量数据会保留，它将重新变为待识别电器。",
 "À identifier": "待识别",
 "Quelque chose démarre et s'arrête toujours avec la même puissance, mais on ne sait pas encore quoi. Donne-lui un nom si tu le sais, ou lance l'identification.": "有电器总以相同功率启停，但尚不清楚是什么。如果你知道，请为它命名，或启动识别。",
 "Appareils à identifier": "待识别的电器",
-"un appareil non identifié": "未识别的电器"
+"un appareil non identifié": "未识别的电器",
+"Peut-être :": "可能是：",
+"Sans doute :": "很可能是：",
+"Indices :": "线索：",
+"{0} phases": "{0} 相",
+"une seule phase": "单相",
+"se coupe et redémarre {0} fois par utilisation": "每次使用启停 {0} 次",
+"utilisation de {0}": "使用时长 {0}",
+"chauffe en plusieurs fois": "分多次加热",
+"toujours à la même heure": "总在同一时间",
+"surtout aux heures de repas": "多在用餐时间",
+"surtout la nuit": "多在夜间",
+"vu {0} fois seulement": "仅出现 {0} 次",
+"Pour chaque appareil inconnu, on compare sa trace à celle des appareils courants : puissance, une ou trois phases, durée, relances et horaires. Un four se coupe et se relance, un lave-vaisselle chauffe en deux fois, un ballon démarre toujours à la même heure. C'est une supposition, plus fiable après une dizaine de jours : elle ne devient un nom que si tu la confirmes.": "每个未知电器的用电轨迹都会与常见电器比较：功率、单相或三相、时长、重复启动和时段。烤箱会反复启停，洗碗机加热两次，热水器总在同一时间启动。这只是推测，约十天后更可靠，只有你确认后才会成为名称。"
 },
 "noms": {
 "Consommation permanente": "常开耗电",
@@ -836,6 +848,18 @@
 "chauffage, clim ou ballon": "取暖、空调或热水器",
 "pompe ou clim": "水泵或空调",
 "four, plaque ou machine": "烤箱、灶台或家电",
-"pompe ou petit électroménager": "水泵或小家电"
+"pompe ou petit électroménager": "水泵或小家电",
+"four": "烤箱",
+"plaque de cuisson": "电磁灶",
+"bouilloire": "电热水壶",
+"micro-ondes": "微波炉",
+"lave-linge": "洗衣机",
+"lave-vaisselle": "洗碗机",
+"sèche-linge": "干衣机",
+"ballon d'eau chaude": "热水器",
+"radiateur": "电暖气",
+"climatisation": "空调",
+"pompe de filtration": "过滤泵",
+"pompe de forage": "水井泵"
 }
 }

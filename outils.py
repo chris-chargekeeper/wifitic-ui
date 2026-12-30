@@ -74,7 +74,7 @@ def bilan(ihm, a):
     return {"jours_demandes": jours, "jours_mesures": len(e["jours"]), "resume": e["bilan"],
             "postes": [{k: p[k] for k in cles if k in p} for p in e["postes"]],
             "a_verifier": e["constats"],
-            "appareils": [{k: g[k] for k in ("nom", "connu", "lieu", "phases", "va", "nb", "duree", "kwh", "piste")} for g in e["groupes"]]}
+            "appareils": [{k: g[k] for k in ("nom", "connu", "lieu", "phases", "va", "nb", "duree", "kwh", "pistes", "sur", "indices")} for g in e["groupes"]]}
 
 
 def historique(ihm, a):

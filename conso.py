@@ -1016,7 +1016,7 @@ class Interface:
                   "lieux", "absents", "energie")
         return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "ranges": ranges, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
-                "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "v")}
+                "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "pistes", "sur", "indices", "v")}
                             for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:30]]}
 
     def jour(self, date, jours, au=None):

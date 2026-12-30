@@ -803,13 +803,25 @@
 "Inconnu {0}": "Unknown {0}",
 "inconnu, à identifier": "unknown, to identify",
 "peut-être {0}": "maybe {0}",
-"D'après sa puissance, peut-être :": "Judging by its power, maybe:",
 "Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.": "None yet: an appliance is recognised once you have given it a name.",
 "Oublier « {0} » ? Ses mesures sont conservées, il redeviendra un appareil à identifier.": "Forget \"{0}\"? Its data is kept, and it will go back to the appliances to identify.",
 "À identifier": "To identify",
 "Quelque chose démarre et s'arrête toujours avec la même puissance, mais on ne sait pas encore quoi. Donne-lui un nom si tu le sais, ou lance l'identification.": "Something keeps starting and stopping with the same power, but we do not know what yet. Name it if you know, or run the identification.",
 "Appareils à identifier": "Appliances to identify",
-"un appareil non identifié": "an unidentified appliance"
+"un appareil non identifié": "an unidentified appliance",
+"Peut-être :": "Maybe:",
+"Sans doute :": "Probably:",
+"Indices :": "Clues:",
+"{0} phases": "{0} phases",
+"une seule phase": "single phase",
+"se coupe et redémarre {0} fois par utilisation": "switches off and on {0} times per use",
+"utilisation de {0}": "runs for {0}",
+"chauffe en plusieurs fois": "heats in several stages",
+"toujours à la même heure": "always at the same time",
+"surtout aux heures de repas": "mostly at mealtimes",
+"surtout la nuit": "mostly at night",
+"vu {0} fois seulement": "only seen {0} time(s)",
+"Pour chaque appareil inconnu, on compare sa trace à celle des appareils courants : puissance, une ou trois phases, durée, relances et horaires. Un four se coupe et se relance, un lave-vaisselle chauffe en deux fois, un ballon démarre toujours à la même heure. C'est une supposition, plus fiable après une dizaine de jours : elle ne devient un nom que si tu la confirmes.": "Each unknown appliance's trace is compared with those of common appliances: power, one or three phases, duration, restarts and times of day. An oven keeps switching off and on, a dishwasher heats twice, a water heater always starts at the same time. It is a guess, more reliable after about ten days, and it only becomes a name if you confirm it."
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",
@@ -836,6 +848,18 @@
 "chauffage, clim ou ballon": "heating, air con or water heater",
 "pompe ou clim": "pump or air con",
 "four, plaque ou machine": "oven, hob or machine",
-"pompe ou petit électroménager": "pump or small appliance"
+"pompe ou petit électroménager": "pump or small appliance",
+"four": "oven",
+"plaque de cuisson": "hob",
+"bouilloire": "kettle",
+"micro-ondes": "microwave",
+"lave-linge": "washing machine",
+"lave-vaisselle": "dishwasher",
+"sèche-linge": "tumble dryer",
+"ballon d'eau chaude": "water heater",
+"radiateur": "radiator",
+"climatisation": "air conditioning",
+"pompe de filtration": "pool filter pump",
+"pompe de forage": "borehole pump"
 }
 }

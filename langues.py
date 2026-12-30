@@ -17,7 +17,9 @@ NOMS = ("Consommation permanente", "Non identifié", "Voiture", "Appareils de la
         "Solaire", "Batterie", "Réseau", "Base", "Heures creuses", "Tarif actuel", "pompe à chaleur", "résistance d'appoint",
         "compresseur ou eau chaude", "filtration", "PAC piscine", "plancha ou traitement", "charge de voiture",
         "moteur triphasé, comme un forage", "charge de voiture ou gros chauffage", "chauffage, clim ou ballon", "pompe ou clim",
-        "four, plaque ou machine", "pompe ou petit électroménager")
+        "four, plaque ou machine", "pompe ou petit électroménager", "four", "plaque de cuisson", "bouilloire", "micro-ondes",
+        "lave-linge", "lave-vaisselle", "sèche-linge", "ballon d'eau chaude", "radiateur", "climatisation", "pompe de filtration",
+        "pompe de forage")
 
 
 class Chiffre(str):

@@ -803,13 +803,25 @@
 "Inconnu {0}": "Unbekannt {0}",
 "inconnu, à identifier": "unbekannt, zu bestimmen",
 "peut-être {0}": "vielleicht {0}",
-"D'après sa puissance, peut-être :": "Nach der Leistung vielleicht:",
 "Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.": "Noch keine: Ein Gerät gilt als erkannt, sobald du ihm einen Namen gegeben hast.",
 "Oublier « {0} » ? Ses mesures sont conservées, il redeviendra un appareil à identifier.": "„{0}“ vergessen? Die Messungen bleiben, das Gerät muss dann neu bestimmt werden.",
 "À identifier": "Zu bestimmen",
 "Quelque chose démarre et s'arrête toujours avec la même puissance, mais on ne sait pas encore quoi. Donne-lui un nom si tu le sais, ou lance l'identification.": "Etwas schaltet sich immer mit derselben Leistung ein und aus, aber es ist noch unklar, was. Benenne es, wenn du es weißt, oder starte die Bestimmung.",
 "Appareils à identifier": "Zu bestimmende Geräte",
-"un appareil non identifié": "ein unbekanntes Gerät"
+"un appareil non identifié": "ein unbekanntes Gerät",
+"Peut-être :": "Vielleicht:",
+"Sans doute :": "Wahrscheinlich:",
+"Indices :": "Hinweise:",
+"{0} phases": "{0} Phasen",
+"une seule phase": "nur eine Phase",
+"se coupe et redémarre {0} fois par utilisation": "schaltet {0}-mal pro Nutzung aus und ein",
+"utilisation de {0}": "Nutzung: {0}",
+"chauffe en plusieurs fois": "heizt in mehreren Schritten",
+"toujours à la même heure": "immer zur gleichen Zeit",
+"surtout aux heures de repas": "meist zu den Essenszeiten",
+"surtout la nuit": "meist nachts",
+"vu {0} fois seulement": "erst {0}-mal gesehen",
+"Pour chaque appareil inconnu, on compare sa trace à celle des appareils courants : puissance, une ou trois phases, durée, relances et horaires. Un four se coupe et se relance, un lave-vaisselle chauffe en deux fois, un ballon démarre toujours à la même heure. C'est une supposition, plus fiable après une dizaine de jours : elle ne devient un nom que si tu la confirmes.": "Die Spur jedes unbekannten Geräts wird mit der üblicher Geräte verglichen: Leistung, eine oder drei Phasen, Dauer, Neustarts und Uhrzeiten. Ein Backofen schaltet sich aus und ein, ein Geschirrspüler heizt zweimal, ein Warmwasserspeicher startet immer zur gleichen Zeit. Das ist eine Vermutung, nach etwa zehn Tagen zuverlässiger, und sie wird erst zum Namen, wenn du sie bestätigst."
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",
@@ -836,6 +848,18 @@
 "chauffage, clim ou ballon": "Heizung, Klima oder Boiler",
 "pompe ou clim": "Pumpe oder Klima",
 "four, plaque ou machine": "Backofen, Kochfeld oder Maschine",
-"pompe ou petit électroménager": "Pumpe oder kleines Haushaltsgerät"
+"pompe ou petit électroménager": "Pumpe oder kleines Haushaltsgerät",
+"four": "Backofen",
+"plaque de cuisson": "Kochfeld",
+"bouilloire": "Wasserkocher",
+"micro-ondes": "Mikrowelle",
+"lave-linge": "Waschmaschine",
+"lave-vaisselle": "Geschirrspüler",
+"sèche-linge": "Wäschetrockner",
+"ballon d'eau chaude": "Warmwasserspeicher",
+"radiateur": "Heizkörper",
+"climatisation": "Klimaanlage",
+"pompe de filtration": "Filterpumpe",
+"pompe de forage": "Brunnenpumpe"
 }
 }

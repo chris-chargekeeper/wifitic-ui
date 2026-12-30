@@ -33,6 +33,7 @@ import historique
 import imports
 import langues
 import maison as foyer
+import traces
 import outils
 
 J0 = int(datetime(2026, 11, 2, tzinfo=conso.PARIS).timestamp())
@@ -1529,8 +1530,8 @@ class Couts(unittest.TestCase):
         r = conso.analyser(db, 9, J0 + 9 * 86400 - 1, self.PRIX)
         self.controler_somme(r)
         p = {x["piste"]: x for x in r["postes"]}
-        self.assertAlmostEqual(p["chauffage, clim ou ballon"]["cout"], 9 * 2.2 * 3 * 0.10, delta=0.3)     # 2 h à 5 h : creuses
-        self.assertAlmostEqual(p["pompe ou clim"]["cout"], 9 * 0.9 * 6 * 0.20, delta=0.5)                  # 10 h à 16 h : pleines
+        self.assertAlmostEqual(p["ballon d'eau chaude"]["cout"], 9 * 2.2 * 3 * 0.10, delta=0.3)     # 2 h à 5 h : creuses
+        self.assertAlmostEqual(p["pompe de filtration"]["cout"], 9 * 0.9 * 6 * 0.20, delta=0.5)                  # 10 h à 16 h : pleines
         self.assertEqual(r["variations"]["postes"][0]["nom"], next(x["nom"] for x in r["postes"] if "voiture" in (x["piste"] or "")))
 
     def test_four_pendant_une_charge(self):
@@ -1631,6 +1632,39 @@ class Couts(unittest.TestCase):
         self.assertAlmostEqual(p["Voiture"], vrai("voiture"), delta=0.1 * vrai("voiture"))
         forage = next(x["kwh"] for x in r["postes"] if "forage" in (x["piste"] or ""))
         self.assertAlmostEqual(forage, vrai("forage"), delta=0.1 * vrai("forage"))
+
+
+class Traces(unittest.TestCase):
+    """Deviner un appareil d'après la forme de ses marches."""
+
+    def deviner(self, va, marches, phases=1, jours=10):
+        v = [va / phases if i < phases else 0 for i in range(3)]
+        cs = [{"debut": J0 + j * 86400 + h * H, "fin": J0 + j * 86400 + h * H + d, "complet": True}
+              for j in range(jours) for h, d in marches(j)]
+        return traces.deviner(v, cs, conso.local)
+
+    def test_formes(self):
+        cas = {
+            "four": (2500, lambda j: [(19 + j % 3 / 4, 600)] + [(19 + j % 3 / 4 + .25 + k * .1, 150) for k in range(6)]),
+            "lave-vaisselle": (2000, lambda j: [(20 + j % 4 / 3, 700), (21 + j % 4 / 3, 800)]),
+            "lave-linge": (2000, lambda j: [(9 + j * 5 % 11, 1000)] if j % 2 else []),
+            "ballon d'eau chaude": (2200, lambda j: [(2, 3 * H)]),
+            "pompe de filtration": (900, lambda j: [(10, 6 * H)]),
+            "climatisation": (1100, lambda j: [(13 + j * 3 % 9, (2 + j % 3) * H)]),
+            "bouilloire": (2100, lambda j: [(7 + j % 3 / 5, 180), (16 + j % 4 / 3, 150)]),
+        }
+        for nom, (va, m) in cas.items():
+            self.assertEqual(self.deviner(va, m)[0][0], nom)
+        self.assertEqual(self.deviner(7000, lambda j: [(20 + j % 4, 4 * H)] if j % 3 == 0 else [], 3)[0], ["charge de voiture"])
+
+    def test_prudence(self):
+        """Une seule utilisation ne suffit jamais pour être affirmatif."""
+        noms, sur, i = self.deviner(1900, lambda j: [(23, 21 * 60)], jours=1)
+        self.assertIn("lave-linge", noms)
+        self.assertGreater(len(noms), 1)
+        self.assertFalse(sur)
+        self.assertIn("vu 1 fois seulement", traces.expliquer(i, analyse.duree))
+
 
 
 if __name__ == "__main__":
