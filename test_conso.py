@@ -129,6 +129,10 @@ class Decodage(unittest.TestCase):
         d["counter"]["modulation"] = 1
         m = conso.decoder(d)
         self.assertEqual((m["total"], m["phases"], m["exact"], m["mode"]), (1390, [230, 230, 690], False, "historique"))
+        neuf = trame(app=[230, 230, 460], amp=[1, 1, 2], total=1320)            # version 1.6 du boîtier
+        neuf["counter"]["modulation"] = 1
+        m = conso.decoder(neuf)
+        self.assertEqual((m["total"], m["phases"], m["exact"]), (1320, [230, 230, 460], False))
         d["counter"]["modulation"] = 2
         self.assertEqual(conso.decoder(d)["phases"], [1390, 0, 0])
 

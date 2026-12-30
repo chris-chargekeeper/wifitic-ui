@@ -670,7 +670,9 @@
 "Les deux fils TIC, dans le sens que tu veux": "Два провода TIC, в любом порядке",
 "Ne pas toucher : 230 V possible": "Не трогать: возможно 230 В",
 "Alimentation du WifiTIC, déjà en place": "Питание WifiTIC, уже подключено",
-"Retire le capot clipsé du Linky, vert le plus souvent. Les bornes sont dessous, à droite, près de l'écran.": "Сними крышку Linky на защёлках, обычно зелёную. Клеммы под ней, справа, рядом с экраном."
+"Retire le capot clipsé du Linky, vert le plus souvent. Les bornes sont dessous, à droite, près de l'écran.": "Сними крышку Linky на защёлках, обычно зелёную. Клеммы под ней, справа, рядом с экраном.",
+"Page du boîtier": "Страница устройства",
+"Ouvre la configuration du WifiTIC dans un nouvel onglet": "Открывает настройки WifiTIC в новой вкладке"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

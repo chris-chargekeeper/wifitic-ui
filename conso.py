@@ -258,9 +258,10 @@ def decoder(d):
         raise ValueError("aucune phase dans la trame")
     va = [nombre(p.get("app")) for p in phases]
     amp = [nombre(p.get("iinst")) for p in phases]
-    if modulation == 1 and len(va) > 1 and None not in va and not any(va[1:]) and None not in amp:
-        # Triphasé historique : le boîtier range le total du compteur sur la phase 1, seuls les ampères sont par phase.
-        total, va = va[0] if total is None else total, [None]
+    if modulation == 1 and len(va) > 1 and None not in va + amp:
+        # Triphasé historique : seuls le total et les ampères entiers viennent du compteur. Le boîtier range le total
+        # sur la phase 1 (avant sa version 1.6) ou calcule lui-même les phases à partir des ampères.
+        total, va = sum(va) if total is None else total, [None]
     if None not in va:
         puissances, exact = va, True
         total = sum(va) if total is None else total

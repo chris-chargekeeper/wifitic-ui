@@ -670,7 +670,9 @@
 "Les deux fils TIC, dans le sens que tu veux": "The two TIC wires, either way round",
 "Ne pas toucher : 230 V possible": "Do not touch: may carry 230 V",
 "Alimentation du WifiTIC, déjà en place": "WifiTIC power supply, already in place",
-"Retire le capot clipsé du Linky, vert le plus souvent. Les bornes sont dessous, à droite, près de l'écran.": "Remove the clip-on cover of the Linky, usually green. The terminals are underneath, on the right, near the screen."
+"Retire le capot clipsé du Linky, vert le plus souvent. Les bornes sont dessous, à droite, près de l'écran.": "Remove the clip-on cover of the Linky, usually green. The terminals are underneath, on the right, near the screen.",
+"Page du boîtier": "Device page",
+"Ouvre la configuration du WifiTIC dans un nouvel onglet": "Opens the WifiTIC settings in a new tab"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

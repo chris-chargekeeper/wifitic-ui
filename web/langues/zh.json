@@ -670,7 +670,9 @@
 "Les deux fils TIC, dans le sens que tu veux": "两根 TIC 线，方向不限",
 "Ne pas toucher : 230 V possible": "不要碰：可能有 230 V",
 "Alimentation du WifiTIC, déjà en place": "WifiTIC 电源，已接好",
-"Retire le capot clipsé du Linky, vert le plus souvent. Les bornes sont dessous, à droite, près de l'écran.": "取下 Linky 的卡扣盖（通常是绿色）。接线端在盖子下面，右侧，靠近屏幕。"
+"Retire le capot clipsé du Linky, vert le plus souvent. Les bornes sont dessous, à droite, près de l'écran.": "取下 Linky 的卡扣盖（通常是绿色）。接线端在盖子下面，右侧，靠近屏幕。",
+"Page du boîtier": "设备页面",
+"Ouvre la configuration du WifiTIC dans un nouvel onglet": "在新标签页中打开 WifiTIC 设置"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

@@ -670,7 +670,9 @@
 "Les deux fils TIC, dans le sens que tu veux": "Die zwei TIC-Drähte, Richtung egal",
 "Ne pas toucher : 230 V possible": "Nicht berühren: 230 V möglich",
 "Alimentation du WifiTIC, déjà en place": "Stromversorgung des WifiTIC, schon angeschlossen",
-"Retire le capot clipsé du Linky, vert le plus souvent. Les bornes sont dessous, à droite, près de l'écran.": "Nimm die aufgesteckte, meist grüne Abdeckung des Linky ab. Die Klemmen sind darunter, rechts, nahe am Display."
+"Retire le capot clipsé du Linky, vert le plus souvent. Les bornes sont dessous, à droite, près de l'écran.": "Nimm die aufgesteckte, meist grüne Abdeckung des Linky ab. Die Klemmen sind darunter, rechts, nahe am Display.",
+"Page du boîtier": "Seite des Geräts",
+"Ouvre la configuration du WifiTIC dans un nouvel onglet": "Öffnet die Einstellungen des WifiTIC in einem neuen Tab"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",
