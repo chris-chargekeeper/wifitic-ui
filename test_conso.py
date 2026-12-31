@@ -913,6 +913,10 @@ class MaMaison(unittest.TestCase):
         n = next(n for n in foyer.lire(self.db)["noeuds"] if n["id"] == "f")
         self.assertEqual((n["nom"], n["icone"]), ("Four du bas", "plaque"))
 
+    def test_puissance_d_un_petit_appareil(self):
+        for va, garde in ((81.4, 81), (0, None), (450, None), (float("nan"), None), ("80", None), (None, None)):
+            self.assertEqual(foyer.verifier([{**self.arbre[5], "va": va}])[0].get("va"), garde)
+
     def test_arbres_refuses(self):
         N = self.N
         for mauvais in ("x", [N("a", "b", "piece", "A"), N("b", "a", "piece", "B")], [N("a", "z", "piece", "A")], [N("a", None, "piece", " ")],

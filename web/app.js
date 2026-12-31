@@ -57,7 +57,7 @@ $('voyant').onclick=()=>{guide=null;if(liaison){detailWifi();$('etatwifi').showM
 async function direct(){
  try{const d=await api('api/direct');if(liaison?.arret){location.reload();return}voyant(d.liaison);if(!d.ts){sansMesure();return}
   const age=Date.now()/1000-d.ts;$('quand').textContent=age>180?_t`Dernière mesure le `+new Date(d.ts*1000).toLocaleString(LOC,TZ):_t`Mesuré à `+new Date(d.ts*1000).toLocaleTimeString(LOC,TZ);
-  if(vierge){location.reload();return}$('live').hidden=false;$('total').textContent=va(d.total);
+  if(vierge){location.reload();return}$('live').hidden=$('infolive').hidden=false;$('total').textContent=va(d.total);
   const L=Object.entries(d.tableaux).map(([n,v])=>[n,v,etat?couleur(n):'--s1']);
   if(L.length)L.push(['Reste de la maison',Math.max(0,d.total-L.reduce((s,x)=>s+x[1],0)),'--g']);else d.phases.slice(0,etat?.jours.length?Math.max(etat.nb,...d.phases.map((p,i)=>p?i+1:1)):3).forEach((p,i)=>L.push(['Phase '+(i+1),p,S[i]]));
   dessiner(d);const G={production:['Solaire',_t`produit`,''],batterie:['Batterie',_t`se décharge`,_t`se charge`],reseau:['Réseau',_t`achat`,_t`injection`]},FL=(d.flux||[]).map(f=>[G[f.genre][0],Math.abs(f.w),Math.abs(f.w)<20?_t`au repos`:G[f.genre][f.w>=0?1:2]]);
@@ -84,7 +84,7 @@ function afficher(){
  gourmands();agir(etat.constats)
  classement();barres();variations();tableau()}
 
-const SOURCES={'mesuré':_t`mesuré par capteur`,'sessions':_t`mesuré par la borne`,'permanent':_t`estimé la nuit`,'reste':_t`solde`,'reconnu':_t`reconnu dans le signal`,'à nommer':_t`inconnu, à identifier`};
+const SOURCES={'mesuré':_t`mesuré par capteur`,'sessions':_t`mesuré par la borne`,'permanent':_t`estimé la nuit`,'reste':_t`petits appareils, trop discrets pour être séparés`,'reconnu':_t`reconnu dans le signal`,'à nommer':_t`inconnu, à identifier`};
 // L'essentiel d'un coup d'œil : les trois premiers en grand, puis toute la facture en une bande.
 function tuiles(L,total,fin){$('attente').hidden=true;
  $('podium').innerHTML=L.slice(0,3).map((p,i)=>`<article class="tuile"><span class="rang">${i+1}</span>${picto(p.sujet||p.nom,!p.flou,'geant')}<div><h3>${X(p.nom)}</h3><p class="prixt">${p.prix}</p><p class="n">${p.sous}</p></div></article>`).join('');
@@ -279,17 +279,18 @@ async function assistant(cible=null){
   return vivant()}
  async function resultat(){
   const r=await envoyer('api/identifier',{temps,eteint:true});if(!vivant())return;
-  const pb={rien:_t`Il consomme sans doute moins de ${va(r.limite)} : ta maison varie toute seule d'autant en ce moment, on ne peut pas le distinguer. Pour des lumières, refais l'essai avec toutes celles de la pièce en même temps.`+(fin?'':'<br><br>'+_t`Tu peux aussi essayer avec trois allumages : on voit alors deux fois plus petit.`),instable:_t`La mise en marche et l'arrêt ne se ressemblent pas : un autre appareil a sans doute changé en même temps, ou celui-ci démarre doucement.`,plusieurs:_t`Deux tableaux ont bougé en même temps : impossible de trancher.`}[r.etat];
+  const pb={rien:_t`Il consomme sans doute moins de ${va(r.limite)} : ta maison varie toute seule d'autant en ce moment, on ne peut pas le distinguer. Pour des lumières, refais l'essai avec toutes celles de la pièce en même temps.`+(fin?' '+_t`Rien d'inquiétant : il reste compté dans le total.`:'<br><br>'+_t`Tu peux aussi essayer avec trois allumages : on voit alors deux fois plus petit.`),instable:_t`La mise en marche et l'arrêt ne se ressemblent pas : un autre appareil a sans doute changé en même temps, ou celui-ci démarre doucement.`,plusieurs:_t`Deux tableaux ont bougé en même temps : impossible de trancher.`}[r.etat];
   if(pb){simple(_t`Pas de résultat sûr`,`<p>${pb}</p>`,r.etat==='rien'&&!fin?`<button class="fort" id="re3">${_t`Essayer avec trois allumages`}</button><button id="re">${_t`Recommencer`}</button>`:`<button class="fort" id="re">${_t`Recommencer`}</button>`);if($('re3'))$('re3').onclick=()=>{fin=true;lent=false;debut()};return}
   const ph=!r.phases?'':', '+(r.phases.length>1?_t`phases ${r.phases.replaceAll('+',', ')}`:_t`phase ${r.phases}`),ou=r.tableau||lieu,L=[];
   if(r.tableau)L.push(r.tableau===lieu?_t`Le capteur confirme qu'il est sur le tableau ${esc(r.tableau)}.`:_t`Le capteur montre qu'il est sur le tableau <b>${esc(r.tableau)}</b>, pas sur ${esc(lieu)}. Ce sera corrigé.`);
   else if(etat.tableaux.includes(lieu)){L.push(_t`Il n'est pas sur le tableau ${esc(lieu)} : son capteur n'a rien vu. Il sera rattaché à Maison.`)}
-  if(!r.suivi)L.push((prixkwh()?_t`Allumé 5 h par jour, il coûte environ ${eur(r.va/1000*5*365*prixkwh(),0)} par an.`+' ':'')+_t`C'est trop faible pour être suivi automatiquement (il faut au moins 300 VA). Il restera dans la consommation permanente ou non identifiée.`);
+  if(!r.suivi)L.push((prixkwh()?_t`Allumé 5 h par jour, il coûte environ ${eur(r.va/1000*5*365*prixkwh(),0)} par an.`+' ':'')+_t`Sous 300 VA, le Linky ne peut pas le suivre seul au quotidien. C'est normal : sa consommation reste comptée dans le total de la maison.`);
   else if(r.deja&&r.deja.connu&&r.deja.nom!==nom)L.push(_t`Attention : ce signal ressemble à « ${esc(r.deja.nom)} ». Les deux seront confondus.`);
   else if(r.deja&&!r.deja.connu)L.push(_t`Il correspond à « ${X(r.deja.nom)} », déjà vu ${r.deja.nb} fois : son historique sera repris.`);
   cadre(dernier_()+1,`${geste(nom,null)}<h2>${_t`« ${esc(nom)} » : ${va(r.va)}`+ph}</h2>${L.map(l=>`<p>${l}</p>`).join('')}${r.suivi?`<p class="n">${_t`Cela correspond-il à l'appareil ?`}</p>`:''}`);
-  $('abas').innerHTML=`<div class="actions">${r.suivi?`<button class="fort" id="ok">${_t`Oui, enregistrer`}</button>`:''}<button id="re">${_t`Recommencer`}</button><button class="fermer">${_t`Fermer`}</button></div>`;brancher();
+  $('abas').innerHTML=`<div class="actions">${r.suivi?`<button class="fort" id="ok">${_t`Oui, enregistrer`}</button>`:cible?.id?`<button class="fort" id="noterva">${_t`Garder cette puissance`}</button>`:''}<button id="re">${_t`Recommencer`}</button><button class="fermer">${_t`Fermer`}</button></div>`;brancher();
   $('re').onclick=debut;
+  if($('noterva'))$('noterva').onclick=async()=>{$('noterva').disabled=true;try{await garder(foyer.noeuds.map(o=>o.id===cible.id?{...o,va:Math.round(r.va)}:o));D.close()}catch(err){erreur(err)}};
   if(r.suivi)$('ok').onclick=async()=>{$('ok').disabled=true;$('ok').textContent=_t`Calcul…`;const connu=[...etat.groupes.filter(g=>g.connu),...etat.absents].some(g=>g.nom===nom);
    const place=r.tableau||(etat.tableaux.includes(ou)?'Maison':ou);
    try{await envoyer('api/nommer',{nom,ancien:connu?nom:null,v:r.deja&&!r.deja.connu?r.deja.v:r.v,tableau:place});D.close();await charger()}catch(err){erreur(err)}}}
