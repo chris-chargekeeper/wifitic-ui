@@ -1015,7 +1015,6 @@
 "Pas de mesures à ce moment-là.": "В это время измерений нет.",
 "Consommation pendant cette utilisation": "Потребление за это включение",
 "Tout ce que mesure le compteur à ce moment-là.": "Всё, что счётчик измеряет в это время.",
-"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "То, что добавляется при его включении. Другой прибор, работающий в то же время на той же фазе, тоже попадает сюда.",
 "Seulement les appareils": "Только приборы",
 "Tout afficher": "Показать всё",
 "Pas encore d'idée": "Пока неясно",
@@ -1081,7 +1080,8 @@
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "То, что слишком мало или кратко, чтобы распознать отдельно: свет, телевизор, мелкие приборы. Это остаток по счётчику после вычета всего остального.",
 "Mesuré par ta borne, recharge par recharge.": "Измерено твоей зарядной станцией, зарядка за зарядкой.",
 "Voir le détail": "Подробнее",
-"Si ce n'est pas « {0} », c'est quoi ?": "Если это не «{0}», то что?"
+"Si ce n'est pas « {0} », c'est quoi ?": "Если это не «{0}», то что?",
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Только его доля: другие приборы, замеченные в то же время, вычтены. Чтобы увидеть всё, нажми «Весь дом»."
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

@@ -1178,14 +1178,23 @@ class Interface:
     def signal(self, debut, fin, tableau="", phases="1+2+3"):
         """Mesures autour d'une utilisation : [instant, VA par phase, part de l'appareil par phase], None aux interruptions.
 
-        La part de l'appareil est ce qui dépasse le niveau d'avant son démarrage, sur les phases qu'il utilise.
+        La part de l'appareil est ce qui dépasse le niveau d'avant son démarrage, sur les phases qu'il utilise,
+        sans les autres appareils repérés pendant ce temps.
         """
         voulues = {int(x) - 1 for x in phases.split("+")}
         if not 0 <= fin - debut <= 367 * 86400 or not voulues <= {0, 1, 2}:
             raise ValueError("cette utilisation a changé entre-temps, recharge la page")
         marge = max(60, min(1800, (fin - debut) // 5))
         depuis = max(debut - marge, fin - 7 * 86400)        # une très longue utilisation : ses sept derniers jours
-        nb = next((r["nb"] for r in self.recentes()), 3)
+        vues = max(self.recentes(), key=lambda r: r["jours"], default={"nb": 3, "groupes": []})
+        nb, lui, autres = vues["nb"], None, []
+        for g in vues["groupes"]:
+            for c in g["cycles"] if g["tableau"] == tableau else ():
+                if c["debut"] == debut and set(actives(c["v"])) == voulues:
+                    lui = c
+                elif debut < c["debut"] < fin and voulues & set(actives(c["v"])):
+                    autres.append((c["debut"] - 2 * PAS, c["fin"] + 3 * PAS, [x if i in actives(c["v"]) else 0 for i, x in enumerate(c["v"])]))
+        change = lui is None or lui["variable"]             # sa puissance bouge d'elle-même : on ne peut que retrancher les autres
         with self.base() as db:
             brut = list(grille(db, depuis, fin + marge, tableau or None))
             veille = list(grille(db, debut - marge, debut, tableau or None)) if depuis > debut - marge else brut
@@ -1209,7 +1218,13 @@ class Interface:
                 niveau = [statistics.median(x) for x in zip(*suite)] if suite else part
                 if sum(part) < 0.15 * sum(niveau):     # il tourne encore : c'est un autre appareil qui vient de s'arrêter
                     decal, part = [n - x for n, x in zip(niveau, brute)], niveau
-                suite = [*suite[-11:], part]
+                en_plus = [w for a, b, w in autres if a <= p[0] <= b]
+                if en_plus and change:
+                    part = [max(0, x - sum(w)) for x, *w in zip(part, *en_plus)]
+                elif en_plus and suite:             # puissance fixe : il garde la sienne pendant que d'autres s'ajoutent
+                    part = [min(x, n) if any(w[i] for w in en_plus) else x for i, (x, n) in enumerate(zip(part, niveau))]
+                else:
+                    suite = [*suite[-11:], part]
             points.append([p[0], v, part])
         n = max(1, -(-len(points) // 700))              # une longue utilisation est lissée pour rester légère
         if n > 1:
@@ -1329,6 +1344,8 @@ class Interface:
             r = max(self.recentes(), key=lambda r: r["jours"], default={"groupes": []})
             longs = [(g["tableau"], g, c) for g in r["groupes"] for c in g["cycles"] if c["en_cours"]]
             L = en_marche(db, t, habitudes=self.habitudes(), longs=longs)
+            for n, g, c in L:                       # en Wh comme sur la facture, au rapport déjà mesuré pour cet appareil
+                c["kwh"] *= next((x["r"] for h in r["groupes"] if g and h["tableau"] == n and h["nom"] == g["nom"] for x in h["cycles"] if x.get("r")), 1)
             self.marche = time.time(), [(n, g, c if g else {**c, "pistes": self.suggerer(db, r["groupes"], n, c)}) for n, g, c in L]
         return self.marche[1]
 

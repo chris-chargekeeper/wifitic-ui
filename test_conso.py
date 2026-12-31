@@ -1462,6 +1462,18 @@ class Corrections(unittest.TestCase):
             self.assertEqual([c["debut"] for c in cs if c["fin"] - c["debut"] == 50 and c["debut"] > 5000], [5400])
             en_route = analyse.cycles(iter([p for p in points if p[0] < 1800]))
             self.assertEqual([(c["debut"], c["en_cours"]) for c in en_route], [(1200, True)])
+        # Une machine qui monte doucement pendant une recharge : ses à-coups ne sont pas d'autres appareils restés allumés.
+        points = []
+        for t in range(0, 9000, 5):
+            ph = [230.0] * 3
+            if t >= 600:
+                ph = [p + 1250 for p in ph]
+            if 3000 <= t < 4600:
+                ph = [p + 700 + (450 if t >= 3000 + d else 0) for p, d in zip(ph, (180, 220, 60))]
+            points.append((t, sum(ph), tuple(ph), True, sum(ph)))
+        cs = analyse.cycles(iter(points))
+        self.assertEqual([(c["debut"], c["variable"], c["en_cours"]) for c in cs], [(600, False, True), (3000, True, False)])
+        self.assertAlmostEqual(cs[1]["fin"], 4600, delta=60)
         # Deux marches de puissance moyenne différente restent la même machine.
         a, b = ({**self.c(d, 60, w), "v": [w / 3] * 3, "variable": True} for d, w in ((0, 2100), (9000, 3000)))
         r, _ = self.ranger([a, b], {"PAC": [([700] * 3, True)]})
@@ -1490,6 +1502,18 @@ class Corrections(unittest.TestCase):
         parts = {p[0]: p[2][0] for p in ihm.signal(t0, t0 + 900, "", "1")["points"]}
         self.assertEqual({parts[t] for t in range(t0, t0 + 890, 5)}, {1260})
         self.assertEqual(parts[t0 + 950], 0)
+        # Une autre machine triphasée tourne pendant la recharge : la courbe de la borne ne la montre pas.
+        borne, autre = ({"debut": t0 + d, "fin": t0 + f, "v": [w] * 3, "variable": False} for d, f, w in ((0, 900, 1200), (300, 600, 800)))
+        with self.db:
+            self.db.execute("DELETE FROM mesures")
+            for t in range(t0 - 300, t0 + 1500, 5):
+                w = 100 + 1200 * (t0 <= t < t0 + 900) + 800 * (t0 + 300 <= t < t0 + 600)
+                self.db.execute("INSERT INTO mesures(ts,total,p1,p2,p3,exact) VALUES(?,?,?,?,?,1)", (t, 3 * w, w, w, w))
+        ihm.recentes = lambda: [{"jours": 30, "nb": 3, "groupes": [{"tableau": "", "cycles": [borne, autre]}]}]
+        for variable in (False, True):
+            borne["variable"] = variable
+            parts = {p[0]: p[2] for p in ihm.signal(t0, t0 + 900, "", "1+2+3")["points"]}
+            self.assertEqual({tuple(parts[t]) for t in range(t0, t0 + 890, 5) if not variable or not -10 <= t - t0 - 300 < 0 and not 0 <= t - t0 - 600 <= 15}, {(1200, 1200, 1200)})
         self.assertLess(len(ihm.signal(t0 - 6 * 86400, t0, "", "1+2+3")["points"]), 800)
         self.assertEqual(ihm.signal(t0 - 9000, t0 - 8000)["points"], [])
         for x in ((t0, t0 - 1), (0, t0), (t0, t0 + 1, "", "4")):

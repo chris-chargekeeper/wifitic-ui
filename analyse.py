@@ -292,10 +292,22 @@ def cycles(points):
     ouverts, faits, dernier, cour = [], [], None, None
 
     class Ouvert(tuple):                            # (début, marche) ; triphasé : aussi son niveau de départ et ce qui passe au-dessus
-        base, somme, nb, manque = None, 0, 0, None
+        base, somme, nb, manque, hauts = None, 0, 0, None, ()     # hauts : ses cinq dernières minutes
 
-    def fermer(o, t, v=None, complet=True, variable=False):
+    def fermer(o, t, v=None, complet=True, variable=False, reste=False):
         moy = [(x - y) / 2 for x, y in zip(o[1], v)] if v else o[1]
+        if o.base and any(x is o for x in ouverts):
+            ouverts[:] = [x for x in ouverts if x is not o]
+        if o.base and not reste:                    # sa montée par à-coups a pu passer pour d'autres appareils : ils s'arrêtent avec elle
+            traces = [x for x in ouverts if not x.base and x[0] > o[0]]
+            if sum(cour) - sum(o.base) > max(150, 0.3 * sum(sum(x[1]) for x in traces)):     # il en reste : phase par phase
+                traces = [x for x in traces if all(cour[i] <= o.base[i] + max(150, 0.3 * x[1][i]) for i in actives(x[1]))]
+            ouverts[:] = [x for x in ouverts if not any(x is y for y in traces)]
+            monte = o.nb and 3 * o.somme / o.nb > 0.8 * sum(o[1]) and max(o.hauts) > 1.15 * sum(o[1])
+            variable = variable or bool(monte and any(x[0] - o[0] <= SUITE for x in traces))
+            for x in traces:
+                if not (monte and x[0] - o[0] <= SUITE):
+                    fermer(x, t, complet=False)
         if variable and o.nb:
             moy = [o.somme / o.nb] * 3
         faits.append({"debut": o[0], "fin": t, "v": moy, "va": sum(moy), "complet": complet, "variable": variable,
@@ -312,7 +324,7 @@ def cycles(points):
             if o.base and prec is not None and o[0] - prec <= SUITE:
                 tete["variable"], prec = True, o[0]
                 continue
-            fermer(o, t, complet=False)
+            fermer(o, t, complet=False, reste=True)
             faits[-1]["ouvert"] = o
             if o.base:
                 tete, prec = faits[-1], o[0]
@@ -332,6 +344,7 @@ def cycles(points):
                     if o.base:                      # la phase la moins chargée ignore ce qui tourne sur une seule
                         o.somme += max(0, min(x - b for x, b in zip(cour, o.base)))
                         o.nb += 1
+                        o.hauts = (*o.hauts[-59:], sum(cour) - sum(o.base))
                 if ouverts and p[0] % 30 == 0:
                     controler(p)
             yield p
@@ -381,8 +394,8 @@ def cycles(points):
             b = next((b for b in ouverts[i + 1:]
                       if ressemble([x + y for x, y in zip(a[1], b[1])], v, 0.1) is not None), None)
             if b:
+                ouverts = [o for o in ouverts if o is not a and o is not b]
                 for o in (a, b):
-                    ouverts.remove(o)
                     fermer(o, t)
                 break
         else:

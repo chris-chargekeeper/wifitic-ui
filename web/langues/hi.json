@@ -1015,7 +1015,6 @@
 "Pas de mesures à ce moment-là.": "उस समय का कोई माप नहीं है।",
 "Consommation pendant cette utilisation": "इस उपयोग के दौरान खपत",
 "Tout ce que mesure le compteur à ce moment-là.": "उस समय मीटर जो कुछ माप रहा था।",
-"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "इसके चालू होने पर जो जुड़ता है। उसी फ़ेज़ पर उसी समय चल रहा दूसरा उपकरण इसमें मिल जाता है।",
 "Seulement les appareils": "सिर्फ़ उपकरण",
 "Tout afficher": "सब दिखाओ",
 "Pas encore d'idée": "अभी पता नहीं",
@@ -1081,7 +1080,8 @@
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "जो इतना छोटा या इतना कम समय का है कि अकेले पहचाना न जाए: बत्तियाँ, टीवी, छोटे उपकरण। बाकी सब घटाने के बाद मीटर में यही बचता है।",
 "Mesuré par ta borne, recharge par recharge.": "तुम्हारे चार्जिंग पॉइंट से मापा गया, हर चार्ज का अलग-अलग।",
 "Voir le détail": "विवरण देखें",
-"Si ce n'est pas « {0} », c'est quoi ?": "अगर यह «{0}» नहीं है, तो क्या है?"
+"Si ce n'est pas « {0} », c'est quoi ?": "अगर यह «{0}» नहीं है, तो क्या है?",
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "सिर्फ़ इसका हिस्सा: उसी समय पहचाने गए बाकी उपकरण हटा दिए गए हैं। सब कुछ देखने के लिए «पूरा घर» दबाओ।"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

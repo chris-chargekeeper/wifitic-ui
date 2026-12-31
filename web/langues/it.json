@@ -1015,7 +1015,6 @@
 "Pas de mesures à ce moment-là.": "Nessuna misura in quel momento.",
 "Consommation pendant cette utilisation": "Consumo durante questo uso",
 "Tout ce que mesure le compteur à ce moment-là.": "Tutto ciò che il contatore misura in quel momento.",
-"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "Ciò che si aggiunge quando si avvia. Un altro apparecchio acceso nello stesso momento sulla stessa fase vi si mescola.",
 "Seulement les appareils": "Solo gli apparecchi",
 "Tout afficher": "Mostra tutto",
 "Pas encore d'idée": "Ancora nessuna idea",
@@ -1081,7 +1080,8 @@
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "Ciò che è troppo piccolo o breve per essere riconosciuto da solo: luci, tv, piccoli apparecchi. È quello che resta del contatore, tolto tutto il resto.",
 "Mesuré par ta borne, recharge par recharge.": "Misurato dalla tua stazione di ricarica, ricarica per ricarica.",
 "Voir le détail": "Vedi il dettaglio",
-"Si ce n'est pas « {0} », c'est quoi ?": "Se non è «{0}», che cos'è?"
+"Si ce n'est pas « {0} », c'est quoi ?": "Se non è «{0}», che cos'è?",
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Solo la sua parte: gli altri apparecchi rilevati nello stesso momento sono esclusi. Per vedere tutto, tocca «Tutta la casa»."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

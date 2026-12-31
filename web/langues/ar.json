@@ -1015,7 +1015,6 @@
 "Pas de mesures à ce moment-là.": "لا توجد قياسات في ذلك الوقت.",
 "Consommation pendant cette utilisation": "الاستهلاك خلال هذا الاستخدام",
 "Tout ce que mesure le compteur à ce moment-là.": "كل ما يقيسه العداد في ذلك الوقت.",
-"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "ما يُضاف عند تشغيله. أي جهاز آخر يعمل في الوقت نفسه على الطور نفسه يختلط به.",
 "Seulement les appareils": "الأجهزة فقط",
 "Tout afficher": "إظهار الكل",
 "Pas encore d'idée": "لا فكرة بعد",
@@ -1081,7 +1080,8 @@
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "ما هو صغير جدًا أو قصير جدًا ليُعرف وحده: الإضاءة والتلفاز والأجهزة الصغيرة. وهو ما يتبقى من العداد بعد طرح كل شيء آخر.",
 "Mesuré par ta borne, recharge par recharge.": "تقيسه محطة الشحن لديك، شحنة بشحنة.",
 "Voir le détail": "عرض التفاصيل",
-"Si ce n'est pas « {0} », c'est quoi ?": "إن لم يكن «{0}»، فما هو؟"
+"Si ce n'est pas « {0} », c'est quoi ?": "إن لم يكن «{0}»، فما هو؟",
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "حصته وحده: الأجهزة الأخرى المرصودة في الوقت نفسه مستبعدة. لرؤية كل شيء، اضغط «المنزل كله»."
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",

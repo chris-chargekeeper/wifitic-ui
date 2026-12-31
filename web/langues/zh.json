@@ -1015,7 +1015,6 @@
 "Pas de mesures à ce moment-là.": "当时没有测量数据。",
 "Consommation pendant cette utilisation": "本次使用期间的用电",
 "Tout ce que mesure le compteur à ce moment-là.": "电表当时测得的全部用电。",
-"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "它启动时增加的用电。同一相上同时运行的其他电器会混在其中。",
 "Seulement les appareils": "仅显示电器",
 "Tout afficher": "全部显示",
 "Pas encore d'idée": "暂无头绪",
@@ -1081,7 +1080,8 @@
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "太小或太短暂、无法单独识别的用电：灯光、电视、小电器。即电表读数减去其他所有项目后的剩余部分。",
 "Mesuré par ta borne, recharge par recharge.": "由你的充电桩逐次测量。",
 "Voir le détail": "查看详情",
-"Si ce n'est pas « {0} », c'est quoi ?": "如果不是“{0}”，那是什么？"
+"Si ce n'est pas « {0} », c'est quoi ?": "如果不是“{0}”，那是什么？",
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "只显示它自己的部分：同时检测到的其他电器已被剔除。想看全部，请点“全屋”。"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

@@ -1015,7 +1015,6 @@
 "Pas de mesures à ce moment-là.": "No readings at that time.",
 "Consommation pendant cette utilisation": "Consumption during this use",
 "Tout ce que mesure le compteur à ce moment-là.": "Everything the meter measures at that time.",
-"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "What is added when it starts. Another appliance running at the same time on the same phase gets mixed in.",
 "Seulement les appareils": "Appliances only",
 "Tout afficher": "Show all",
 "Pas encore d'idée": "No idea yet",
@@ -1081,7 +1080,8 @@
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "What is too small or too brief to be recognised on its own: lights, TV, small appliances. It is what is left on the meter once everything else is taken out.",
 "Mesuré par ta borne, recharge par recharge.": "Measured by your charging point, charge by charge.",
 "Voir le détail": "See details",
-"Si ce n'est pas « {0} », c'est quoi ?": "If it is not \"{0}\", what is it?"
+"Si ce n'est pas « {0} », c'est quoi ?": "If it is not \"{0}\", what is it?",
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Its share only: other appliances spotted at the same time are taken out. To see everything, tap “Whole home”."
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",
