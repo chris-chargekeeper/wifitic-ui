@@ -98,8 +98,8 @@ def indices(v, cs, locale=datetime.fromtimestamp):
     return i
 
 
-def vraisemblances(i, non=(), oui=()):
-    """{appareil: accord avec la trace}, comparable d'une trace à l'autre. `non` : écartés, `oui` : nombre de phases confirmé."""
+def classer(i, non=(), oui=()):
+    """[(appareil, part de vraisemblance)], du plus probable au moins probable. `non` : écartés, `oui` : nombre de phases confirmé."""
     notes = {}
     for nom, p in PORTRAITS.items():
         if nom.strip() in non or i["phases"] not in p["phases"] or nom.endswith(" ") and "reprise" not in i:
@@ -110,14 +110,13 @@ def vraisemblances(i, non=(), oui=()):
                 note *= accord(i[k], bornes)
         nom = nom.strip()
         notes[nom] = max(note, notes.get(nom, 0))
-    return notes
-
-
-def classer(i, non=(), oui=()):
-    """[(appareil, part de vraisemblance)], du plus probable au moins probable."""
-    notes = vraisemblances(i, non, oui)
     total = sum(notes.values()) + FOND
     return sorted(((n, x / total) for n, x in notes.items()), key=lambda x: -x[1])
+
+
+def poids(i, marches, non=(), oui=()):
+    """{appareil: crédit de la suggestion} pour départager deux traces : sa part face aux autres appareils, plus sûre quand la trace s'est répétée."""
+    return {n: p * (1 - 0.5 ** marches) for n, p in classer(i, non, oui)}
 
 
 def deviner(v, cs, locale=datetime.fromtimestamp, non=(), oui=()):

@@ -61,7 +61,7 @@ def appris(noms, faits):
 def trancher(pistes):
     """Un appareil unique n'est pas à la fois en monophasé et en triphasé : [(type, phases)] à ne plus proposer.
 
-    `pistes` : (types suggérés, nombre de phases, vraisemblances) de chaque inconnu ; la trace la plus ressemblante l'emporte.
+    `pistes` : (types suggérés, nombre de phases, crédit de chaque type) de chaque inconnu ; la suggestion la plus crédible l'emporte.
     """
     out = set()
     for t in UNIQUES:

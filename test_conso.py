@@ -2176,6 +2176,11 @@ class Traces(unittest.TestCase):
         f = "pompe de forage"
         self.assertEqual(savoir.trancher([([f], 3, {f: .6}), ([f], 1, {f: .3}), (["four"], 1, {f: .9})]), {(f, 1)})
         self.assertEqual(savoir.trancher([([f], 3, {f: .6}), (["radiateur"], 1, {})]), set())
+        # Mesures réelles : deux marches triphasées de moins d'une minute l'emportent sur une seule marche monophasée.
+        tri2 = [{"debut": J0 + a * H, "fin": J0 + a * H + d, "complet": True, "kwh": 0} for a, d in ((2, 45), (10, 205))]
+        credits = [traces.poids(traces.indices(v, c, conso.local), len(c))[f] for v, c in
+                   (([504, 504, 687], tri2), ([690, 0, 0], [{**tri2[0], "fin": tri2[0]["debut"] + 170}]))]
+        self.assertGreater(credits[0], credits[1])
 
     def test_formes(self):
         cas = {
