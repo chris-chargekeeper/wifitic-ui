@@ -228,7 +228,7 @@ Le français est la langue source : chaque phrase du code sert de clé dans `web
 
 ## Voir aussi
 
-[AuroreVgn/wifiTIC](https://github.com/AuroreVgn/wifiTIC) relie le WifiTIC à Home Assistant. Ses trames d'exemple ont servi à vérifier notre lecture du triphasé.
+[AuroreVgn/wifiTIC](https://github.com/AuroreVgn/wifiTIC) relie le WifiTIC à Home Assistant. La marge avant coupure par phase et les watts tirés de l'index s'en inspirent. Ses trames d'exemple ont servi à vérifier notre lecture du triphasé.
 
 ## Données personnelles
 

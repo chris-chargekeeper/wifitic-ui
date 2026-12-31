@@ -982,6 +982,31 @@ class Alertes(unittest.TestCase):
         self.assertEqual((titre, corps), ("Four vient de démarrer", "+2,1 kVA d'un coup. Pic de la maison : 2,7 kVA."))
         self.assertIn("2.1 kVA", langues.traduire(corps, "en"))
 
+    def test_previent_avant_une_coupure(self):
+        def jouer(puissance, duree=900, permis=4000, exact=False):
+            self.db.execute("DELETE FROM mesures")
+            journal, guet, out = conso.Journal(self.db), alertes.Guet(J0), []
+            for t in range(J0, J0 + duree, 5):
+                ph = puissance(t - J0)
+                journal.ajouter(t, conso.decoder(trame(app=ph) if exact else trame(amp=[int(x // 230) for x in ph], total=sum(ph))))
+                conso.battre(self.db, t, t, permis=permis)
+                guet.passer(self.db, t, 6000)
+                if x := guet.deborder(self.db, t):
+                    out.append((t - J0, *x))
+            return out
+        for exact in (True, False):
+            r = jouer(lambda t: (300, 300, 4600 if t >= 300 else 700), exact=exact)
+            self.assertEqual([(x[1], x[3]) for x in r], [(3, 4000)])
+            self.assertLessEqual(r[0][0], 320)
+        self.assertEqual(jouer(lambda t: (300, 300, 3700)), [])                             # la voiture seule
+        self.assertEqual(jouer(lambda t: (300, 300, 6000 if t == 300 else 700)), [])        # un moteur qui démarre
+        self.assertEqual([x[1] for x in jouer(lambda t: (6500,), permis=6000, exact=True)], [None])
+        self.db.execute("DELETE FROM liaison")
+        self.assertEqual(jouer(lambda t: (300, 300, 9000), permis=None), [])                # abonnement inconnu
+        titre, corps = alertes.prevenir(3, 4600, 4000)
+        self.assertEqual(titre, "Trop d'appareils sur la phase 3")
+        self.assertIn("4.6 kVA", langues.traduire(corps, "en"))
+
     def test_seuil_thermostat_et_arret(self):
         self.assertEqual(self.derouler(lambda t: (1200 if t >= 300 else 0, 0, 0), 600), [])
         self.db.execute("DELETE FROM mesures")
@@ -1410,6 +1435,36 @@ class Meteo(unittest.TestCase):
         froid = {"kwh": 200, "avant": 100, "temp": 5, "temp_avant": 9}
         self.assertEqual(historique.cause_meteo(froid), "meteo")
         self.assertIsNone(historique.cause_meteo({**froid, "kwh": 101}))
+
+
+class Marge(unittest.TestCase):
+    def test_abonnement(self):
+        for c, nb, attendu in (({"isous": 20}, 3, 4000), ({"isous": 30}, 1, 6000), ({"psous": 9}, 3, 3000), ({"psous": 9}, 1, 9000), ({"psous": "x"}, 3, None),
+                               ({"isous": 0}, 3, None), ({"isous": float("nan")}, 3, None), ({"isous": 1e9}, 3, None), ({}, 1, None)):
+            self.assertEqual(conso.souscrit(c, nb), attendu, c)
+        d = trame(amp=[0, 1, 3], total=1370)
+        d["counter"]["isous"] = 20
+        self.assertEqual(conso.decoder(d)["souscrit"], 4000)
+
+    def test_watts_factures_et_pointe(self):
+        with tempfile.TemporaryDirectory() as d:
+            cfg = {**conso.DEFAUT, "base": str(Path(d) / "t.db")}
+            t, ihm = int(time.time()) - 600, conso.Interface(cfg)
+            with contextlib.closing(conso.ouvrir(cfg["base"])) as db:
+                for i in range(0, 601, 10):
+                    conso.enregistrer(db, t + i, conso.decoder(trame(amp=[0, 1, 9 if i == 300 else 3], total=2750 if i == 300 else 1370, idx=1000 + round(i * 800 / 3600))))
+                conso.battre(db, t + 600, t + 600, permis=4000)
+                self.assertEqual(conso.pointe(db, t, t + 600, 3)["ts"], t + 300)
+                conso.battre(db, t + 600, t + 600)                  # une trame sans abonnement ne l'efface pas
+            x = ihm.direct()
+            self.assertAlmostEqual(x["watts"], 800, delta=31)
+            self.assertEqual(x["marge"]["permis"], 4000)
+            self.assertAlmostEqual(sum(x["marge"]["phases"]), 1370)
+            with contextlib.closing(conso.ouvrir(cfg["base"])) as db:
+                db.execute("UPDATE mesures SET idx=NULL")
+                self.assertIsNone(conso.watts(db, t + 600))
+                db.execute("UPDATE mesures SET idx=600-ts+?", (t,))
+                self.assertIsNone(conso.watts(db, t + 600))         # compteur remplacé
 
 
 class Voyant(unittest.TestCase):

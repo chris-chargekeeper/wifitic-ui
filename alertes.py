@@ -20,10 +20,11 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from analyse import MAISON, grille, marches, residu, ressemble, va
+from analyse import MAISON, caler, grille, marches, residu, ressemble, va
 from langues import LANGUES, T, traduire
 
 SEUILS, SEUIL = (1000, 1500, 2000, 3000, 6000), 1500    # VA
+TENUE = 10                          # s au-dessus du maximum avant de prévenir : un moteur qui démarre ne compte pas
 FENETRE, REPOS = 600, 1800          # s relues à chaque passage ; s sans démarrage avant de prévenir à nouveau
 MAXIMUM = 20                        # appareils abonnés
 # Seuls ces services de notification reçoivent une requête : l'adresse vient du navigateur.
@@ -212,7 +213,7 @@ class Guet:
     """Repère les démarrages dans les dernières minutes, chacun une seule fois."""
 
     def __init__(self, depuis):
-        self.depuis, self.vus, self.memoire = depuis, [], sqlite3.connect(":memory:", check_same_thread=False)
+        self.depuis, self.vus, self.pleines, self.memoire = depuis, [], {}, sqlite3.connect(":memory:", check_same_thread=False)
         self.memoire.executescript("""
             CREATE TABLE mesures(ts INTEGER, total REAL, p1 REAL, p2 REAL, p3 REAL, exact INTEGER, idx REAL, periode TEXT);
             CREATE TABLE tableaux(tableau TEXT, ts INTEGER, w REAL, p1 REAL, p2 REAL, p3 REAL, idx REAL);
@@ -250,6 +251,32 @@ class Guet:
                     pic = max((p[1] for p in grille(m, x[0], b) if p), default=sum(x[1]))
                     out.append((n, *x, pic))
         return out
+
+
+    def deborder(self, db, t):
+        """(phase ou None, VA, VA permis) quand une phase dépasse l'abonnement ; à appeler après `passer`."""
+        permis, vu = db.execute("SELECT souscrit,vu FROM liaison").fetchone() or (None, None)
+        l = self.memoire.execute("SELECT ts,total,p1,p2,p3,exact FROM mesures ORDER BY ts").fetchall()
+        if not permis or not l or t - (vu or 0) > 30:
+            return None
+        nb = 3 if any(x[3] or x[4] for x in l) else 1
+        debut = max((x[0] for x in l if x[0] <= t - TENUE), default=None)
+        if debut is None:
+            return None
+        tenues = [x[2:5] if x[5] else caler(x[1], x[2:5], nb) for x in l if x[0] >= debut]
+        bas = [min(x[i] for x in tenues) for i in range(nb)]
+        i = max(range(nb), key=lambda k: bas[k])
+        if bas[i] < permis or t - self.pleines.get(i, 0) < REPOS:
+            return None
+        self.pleines[i] = t
+        return i + 1 if nb > 1 else None, bas[i], permis
+
+
+def prevenir(phase, v, permis):
+    """Avertissement avant une coupure."""
+    if phase:
+        return T("Trop d'appareils sur la phase {0}", phase), T("Elle porte {0}, ton abonnement en permet {1}. Arrête un gros appareil, sinon le compteur peut couper.", va(v), va(permis))
+    return T("Trop d'appareils en même temps"), T("La maison tire {0}, ton abonnement en permet {1}. Arrête un gros appareil, sinon le compteur peut couper.", va(v), va(permis))
 
 
 def reconnaitre(db, tableau, v, groupes=()):
@@ -291,7 +318,8 @@ def guetter(cfg, ouvrir, groupes, pause=5):
                 guet = guet or Guet(time.time())
                 with contextlib.closing(ouvrir(cfg["base"])) as db:
                     textes = [rediger(*reconnaitre(db, n, v, groupes()), v, pic) for n, _, v, pic in guet.passer(db, time.time(), x["seuil"])]
-                for titre, corps in textes:
+                    trop = guet.deborder(db, time.time())
+                for titre, corps in [prevenir(*trop)] * bool(trop) + textes:
                     envoyer(cfg, titre, corps)
         except Exception as e:                      # ne doit jamais arrêter l'interface
             print(f"Notifications interrompues : {e}", flush=True)

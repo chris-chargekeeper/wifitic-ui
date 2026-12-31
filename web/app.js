@@ -54,10 +54,28 @@ async function sansMesure(){if(vierge)return;vierge=true;document.body.classList
  $('bilan').innerHTML=$('hbilan').innerHTML;$('chiffres').innerHTML=$('hchiffres').innerHTML;const b=document.createElement('button');b.className='fort';b.textContent=d?_t`Voir l'historique`:_t`Ajouter mes relevés`;b.style.marginTop='16px';b.onclick=()=>page(d?'H':'R');$('chiffres').after(b)}
 $('etatwifi').addEventListener('close',()=>{guide=null});
 $('voyant').onclick=()=>{guide=null;if(liaison){detailWifi();$('etatwifi').showModal()}};
+// Ce que le compteur permet encore avant de couper, phase par phase.
+const LANCER=[[3500,_t`une plaque de cuisson`],[2600,_t`un four`],[2200,_t`un lave-linge`],[1300,_t`un micro-ondes`]];
+const kva=x=>nb(x/1000,x%1000?1:0)+' kVA';
+function marge(d){const E=$('marge'),m=d.marge,frais=d.heure-d.ts<120;E.hidden=!m||!frais;if(E.hidden)return;
+ const P=m.phases,k=m.permis,mono=P.length===1,i=P.indexOf(Math.max(...P)),t=P[i]/k,niv=x=>x>=1?'trop':x>=.8?'haut':'bon',libre=Math.max(0,k-P[i]),quoi=LANCER.find(x=>libre>=x[0]);
+ if(E.dataset.n!==String(P.length)){E.dataset.n=P.length;
+  E.innerHTML=`<div class="tete"><h2>${_t`Marge avant coupure`}</h2></div><div class="margev"><p class="verdict" id="verdict" role="status"></p><div class="cadrans">${P.map((_,j)=>`<figure class="cadran"><div><svg viewBox="0 0 120 104" aria-hidden="true"><path class="fondc" pathLength="100" d="M24.600 95.400A50 50 0 1 1 95.400 95.400"/><path class="plein" pathLength="100" d="M24.600 95.400A50 50 0 1 1 95.400 95.400"/></svg><b></b></div><figcaption><strong>${mono?_t`Toute la maison`:_t`Phase ${j+1}`}</strong><span></span></figcaption></figure>`).join('')}</div></div><details><summary>${_t`Comment ça marche ?`}</summary><p>${mono?_t`Ton abonnement permet ${kva(k)} en même temps. Au-delà, le compteur peut couper le courant.`:_t`Ton abonnement de ${kva(k*P.length)} est partagé en ${P.length} lignes de ${kva(k)}, les phases. Si une seule déborde, le compteur peut couper, même quand les autres sont presque vides.`}</p><p id="record"></p></details>`}
+ tous('.cadran',E).forEach((c,j)=>{const x=P[j]/k;c.className='cadran '+niv(x);c.querySelector('.plein').style.strokeDasharray=`${Math.min(100,100*x)} 100`;c.querySelector('b').textContent=nb(100*x,0)+' %';c.querySelector('figcaption span').textContent=(d.exact===false?'≈ ':'')+_t`${va(d.exact===false?Math.round(P[j]/10)*10:P[j])} sur ${kva(k)}`.replace(/ (?=k?VA)/g,'\u00a0')});
+ const V=$('verdict'),n=niv(t);V.className='verdict '+n;
+ V.innerHTML=(n==='trop'?`<b><i aria-hidden="true">!</i>${_t`Attention, le compteur peut couper`}</b><span>${mono?_t`Arrête un gros appareil.`:_t`La phase ${i+1} déborde. Arrête un gros appareil.`}</span>`:
+  `<b><i aria-hidden="true">${n==='bon'?'✓':'!'}</i>${n==='bon'?_t`Tout va bien`:_t`Presque plein`}</b><span>${mono?_t`Il reste ${va(libre)}.`:_t`Il reste ${va(libre)} sur la phase la plus chargée.`} ${quoi?_t`De quoi lancer ${quoi[1]}.`:_t`Attends avant de lancer un gros appareil.`}</span>`);
+ const r=etat?.pointe,R=$('record');if(r){const x=r.phases.map(p=>p/k),j=x.indexOf(Math.max(...x)),q=new Date(r.ts*1000).toLocaleString(LOC,{...TZ,day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),autres=x.filter((_,h)=>h!==j);
+  R.innerHTML=(mono?_t`Record de la période affichée : ${nb(100*x[j],0)} %, le ${q}.`:_t`Record de la période affichée : ${nb(100*x[j],0)} % sur la phase ${j+1}, le ${q}.`)+(!mono&&x[j]>=.8&&Math.max(...autres)<x[j]/2?' '+_t`Les autres phases étaient bien plus libres : un électricien peut mieux répartir tes circuits.`:'')}}
+// Le compteur surveille des kVA, la facture compte des kW.
+const kw=x=>x>=1000?nb(x/1000)+' kW':Math.round(x/10)*10+' W';
+function facture(d){const w=d.watts,ok=w!=null&&d.heure-d.ts<120,p=ok&&etat?.jours.length?prixkwh():0,H=$('heure');H.hidden=!p;if(p)H.innerHTML=`≈ <b>${eur(w/1000*p,2)}</b> ${_t`de l'heure`}`;
+ const E=$('infokva');E.hidden=!ok||d.flux?.length||w>d.total*1.02;if(E.hidden)return;$('titrekva').textContent=_t`Tu paies ${kw(w)}, pas ${va(d.total)}`;
+ $('textekva').textContent=_t`Le compteur affiche des kVA : la place que tes appareils prennent sur la ligne. Ta facture, elle, compte des kW : ce qu'ils consomment vraiment. Moteurs, veilles et électronique prennent plus de place qu'ils ne consomment, c'est normal. Mesuré sur les deux dernières minutes.`}
 async function direct(){
  try{const d=await api('api/direct');if(liaison?.arret){location.reload();return}voyant(d.liaison);if(!d.ts){sansMesure();return}
   const age=Date.now()/1000-d.ts;$('quand').textContent=age>180?_t`Dernière mesure le `+new Date(d.ts*1000).toLocaleString(LOC,TZ):_t`Mesuré à `+new Date(d.ts*1000).toLocaleTimeString(LOC,TZ);
-  if(vierge){location.reload();return}$('live').hidden=$('infolive').hidden=false;$('total').textContent=va(d.total);
+  if(vierge){location.reload();return}$('live').hidden=$('infolive').hidden=false;$('total').textContent=va(d.total);marge(d);facture(d);
   const L=Object.entries(d.tableaux).map(([n,v])=>[n,v,etat?couleur(n):'--s1']);
   if(L.length)L.push(['Reste de la maison',Math.max(0,d.total-L.reduce((s,x)=>s+x[1],0)),'--g']);else d.phases.slice(0,etat?.jours.length?Math.max(etat.nb,...d.phases.map((p,i)=>p?i+1:1)):3).forEach((p,i)=>L.push(['Phase '+(i+1),p,S[i]]));
   dessiner(d);const G={production:['Solaire',_t`produit`,''],batterie:['Batterie',_t`se décharge`,_t`se charge`],reseau:['Réseau',_t`achat`,_t`injection`]},FL=(d.flux||[]).map(f=>[G[f.genre][0],Math.abs(f.w),Math.abs(f.w)<20?_t`au repos`:G[f.genre][f.w>=0?1:2]]);

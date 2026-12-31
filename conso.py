@@ -233,6 +233,16 @@ def nombre(v):
     return x if abs(x) < 1e12 else None             # écarte aussi « NaN » et l'infini, qui fausseraient tous les calculs
 
 
+def souscrit(compteur, nb):
+    """VA permis par phase : le Linky surveille chaque phase séparément.
+
+    « Standard » : kVA de l'abonnement. « Historique » : ampères par phase, comptés sous 200 V (15 A = 9 kVA en triphasé).
+    """
+    kva, amp = nombre(compteur.get("psous")), nombre(compteur.get("isous"))
+    v = kva * 1000 / nb if kva else (amp or 0) * 200
+    return v if 900 <= v <= 40_000 else None
+
+
 def decoder(d):
     """Trame WifiTIC (ancien ou nouveau format) -> mesure normalisée.
 
@@ -243,8 +253,8 @@ def decoder(d):
     if not isinstance(d, dict):
         raise ValueError("réponse inattendue")
     conso, compteur = d.get("consumption"), d.get("counter")
+    compteur = compteur if isinstance(compteur, dict) else {}
     if isinstance(conso, dict):
-        compteur = compteur if isinstance(compteur, dict) else {}
         etat, modulation = compteur.get("state", "ok"), compteur.get("modulation")
         compteurs, total = conso.get("counters"), nombre(conso.get("papp_g"))
         periode = conso.get("runningPeriod")
@@ -280,6 +290,7 @@ def decoder(d):
         "exact": exact, "index": sum(index) if index and None not in index else None,
         "periode": None if periode is None else str(periode)[:40],
         "mode": {1: "historique", 2: "standard"}.get(modulation, "inconnu"),
+        "souscrit": souscrit(compteur, len(phases)),
     }
 
 
@@ -397,6 +408,7 @@ def ouvrir(chemin):
         CREATE TABLE IF NOT EXISTS liaison(id INTEGER PRIMARY KEY CHECK(id=1), essai INTEGER, vu INTEGER, erreur TEXT, mode TEXT);
     """)
     historique.ajouter_colonne(db, "appareils", "tableau", "TEXT DEFAULT ''")
+    historique.ajouter_colonne(db, "liaison", "souscrit", "REAL")
     historique.creer_tables(db)
     return db
 
@@ -495,7 +507,7 @@ def restaurer(cfg, fichier):
                         for t in ("mesures", "tableaux", "flux"):
                             db.execute(f"INSERT OR IGNORE INTO {t} SELECT * FROM ici.{t} WHERE ts>(SELECT coalesce(max(ts),0) FROM main.{t})")
                         db.execute("DELETE FROM liaison")   # l'état du boîtier est celui d'ici, pas celui de l'ancienne machine
-                        db.execute("INSERT INTO liaison SELECT * FROM ici.liaison")
+                        db.execute("INSERT INTO liaison(id,essai,vu,erreur,mode,souscrit) SELECT id,essai,vu,erreur,mode,souscrit FROM ici.liaison")
                 recopier(copie, base)
             if vide:
                 avant.unlink()
@@ -536,12 +548,13 @@ def etat_copies(cfg):
 
 # ---------------------------------------------------------------- état de la liaison
 
-def battre(db, t, vu=None, erreur=None, mode=None):
+def battre(db, t, vu=None, erreur=None, mode=None, permis=None):
     """Note que la collecte tourne, son dernier contact réussi et sa panne éventuelle."""
     with db:
-        db.execute("""INSERT INTO liaison VALUES(1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET essai=excluded.essai,
-            vu=coalesce(excluded.vu,vu), erreur=excluded.erreur, mode=coalesce(excluded.mode,mode)""",
-                   (int(t), vu and int(vu), erreur, mode))
+        db.execute("""INSERT INTO liaison(id,essai,vu,erreur,mode,souscrit) VALUES(1,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET essai=excluded.essai,
+            vu=coalesce(excluded.vu,vu), erreur=excluded.erreur, mode=coalesce(excluded.mode,mode),
+            souscrit=coalesce(excluded.souscrit,souscrit)""",
+                   (int(t), vu and int(vu), erreur, mode, permis))
 
 
 PANNES = {
@@ -639,7 +652,7 @@ def recevoir(cfg):
         import paho.mqtt.client as mqtt
     except ImportError:
         sys.exit("Installe d'abord paho-mqtt : pip install paho-mqtt")
-    q, etat = cfg["mqtt"], {"vu": 0.0, "erreur": 0.0, "panne": "broker", "mode": None}
+    q, etat = cfg["mqtt"], {"vu": 0.0, "erreur": 0.0, "panne": "broker", "mode": None, "souscrit": None}
     sujet = q["sujet"].strip("/") + "/teleinfo"
     db = ouvrir(cfg["base"])
     journal = Journal(db)
@@ -662,7 +675,7 @@ def recevoir(cfg):
     def signaler():
         base = ouvrir(cfg["base"])                      # une connexion SQLite par fil d'exécution
         while True:
-            battre(base, time.time(), etat["vu"] or None, etat["panne"], etat["mode"])
+            battre(base, time.time(), etat["vu"] or None, etat["panne"], etat["mode"], etat["souscrit"])
             time.sleep(10)
 
     def message(_c, _u, msg):
@@ -684,7 +697,7 @@ def recevoir(cfg):
         try:
             m = decoder(json.loads(msg.payload))
             journal.ajouter(t, m)
-            etat.update(vu=t, panne=None, mode=m["mode"])
+            etat.update(vu=t, panne=None, mode=m["mode"], souscrit=m["souscrit"])
         except Exception as e:
             etat["panne"] = "tic"
             if t - etat["erreur"] > 600:
@@ -717,7 +730,7 @@ def collecter(cfg, tours=None):
             erreurs = 0
             journal.ajouter(debut, m)
             if debut - battu >= 10:
-                battre(db, debut, debut, None, m["mode"])
+                battre(db, debut, debut, None, m["mode"], m["souscrit"])
                 battu = debut
         except (OSError, ValueError) as e:  # URLError hérite d'OSError
             refus = isinstance(e, urllib.error.HTTPError) and e.code == 401
@@ -958,6 +971,20 @@ def importer_sessions(db, fichier, debut, fin, kwh):
 
 # ---------------------------------------------------------------- interface web
 
+def watts(db, t):
+    """Watts réellement facturés, d'après l'avance de l'index sur deux minutes (à 30 W près) ; None s'il n'avance pas normalement."""
+    l = db.execute("SELECT ts,idx FROM mesures WHERE ts>? AND ts<=? AND idx IS NOT NULL ORDER BY ts DESC", (t - 300, t)).fetchall()
+    avant = next((x for x in l if l[0][0] - x[0] >= 120), None)
+    w = avant and (l[0][1] - avant[1]) * 3600 / (l[0][0] - avant[0])
+    return w if w is not None and 0 <= w <= 40_000 else None
+
+
+def pointe(db, debut, fin, nb):
+    """Moment où une phase a été la plus chargée."""
+    l = db.execute("SELECT ts,total,p1,p2,p3,exact FROM mesures WHERE ts>=? AND ts<=? ORDER BY max(p1,p2,p3) DESC,total DESC LIMIT 1", (debut, fin)).fetchone()
+    return l and {"ts": l[0], "phases": (list(l[2:5]) if l[5] else caler(l[1], l[2:5], nb))[:nb]}
+
+
 class Interface:
     """Données servies à l'interface (dossier web) ; l'analyse se refait en arrière-plan toutes les cinq minutes."""
 
@@ -993,6 +1020,7 @@ class Interface:
                 t, x = time.time(), lire_signaux(db, jours, maintenant, tarif(historique.prix_actuel(db, self.cfg)))
                 self.signaux[cle] = t, x
             r = analyser(db, jours, maintenant, prix=historique.prix_actuel(db, self.cfg), signaux=x)
+            r["pointe"] = pointe(db, r["debut"], r["fin"], r["nb"])
         self.cache[cle] = (t, r)
         return r
 
@@ -1013,7 +1041,7 @@ class Interface:
             premier = db.execute("SELECT min(ts) FROM mesures").fetchone()[0]
             places = [n for n in maison.lire(db)["noeuds"] if n["genre"] == "appareil"]
         champs = ("jours", "postes", "par_jour", "variations", "climat", "constats", "bilan", "fond", "nb", "exact", "prix", "tableaux",
-                  "lieux", "absents", "energie")
+                  "lieux", "absents", "energie", "pointe")
         return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "ranges": [n["nom"] for n in places],
                 "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
@@ -1090,16 +1118,19 @@ class Interface:
                 x = db.execute("SELECT ts,p1+p2+p3 FROM tableaux WHERE tableau=? ORDER BY ts DESC LIMIT 1", (t,)).fetchone()
                 if x and l[0] - x[0] < TROU:
                     tabs[t] = x[1]
+            permis, w = (db.execute("SELECT souscrit FROM liaison").fetchone() or (None,))[0], watts(db, l[0])
             flux = [{"nom": n, "genre": g, "w": w, "p": p} for n, g, w, *p in (
                 db.execute("SELECT nom,genre,w,p1,p2,p3 FROM flux WHERE nom=? ORDER BY ts DESC LIMIT 1", (n,)).fetchone()
                 for n, in db.execute("SELECT DISTINCT nom FROM flux WHERE ts>?", (l[0] - TROU,)).fetchall())]
         total, phases, exact = l[1], list(l[2:5]), bool(l[5])
+        nb = next((r["nb"] for r in self.recentes()), 3 if any(phases[1:]) else 1)
         if not exact:
-            phases = caler(total, phases, next((r["nb"] for r in self.recentes()), 3 if any(phases[1:]) else 1))
+            phases = caler(total, phases, nb)
+        marge = permis and {"permis": permis, "phases": phases[:nb]}    # vu par le compteur : avant d'ajouter le solaire
         if len(flux) > 1 and any(f["genre"] == "reseau" for f in flux):     # le Linky ne voit que l'énergie achetée
             phases = [max(0, sum(f["p"][i] for f in flux)) for i in range(3)]
             total = max(0, sum(f["w"] for f in flux))
-        return {"ts": l[0], "total": total, "phases": phases, "exact": exact, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "soleil": haut, "liaison": liaison}
+        return {"ts": l[0], "total": total, "watts": w, "marge": marge, "phases": phases, "exact": exact, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "soleil": haut, "liaison": liaison}
 
     def nommer(self, d):
         with self.base() as db:

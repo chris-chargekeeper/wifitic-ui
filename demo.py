@@ -201,7 +201,7 @@ def direct(evts, c):
                 conso.enregistrer_flux(db, n, t, m, GENRES[n])
             else:
                 conso.enregistrer_tableau(db, n, t, m)
-        conso.battre(db, t, t, None, "historique")
+        conso.battre(db, t, t, None, "historique", 8000)
         avant = t
         time.sleep(3)
 
