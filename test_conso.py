@@ -98,6 +98,11 @@ class Langues(unittest.TestCase):
             self.assertEqual([x for x in langues.NOMS if not d["noms"].get(x)], [], l)
             self.assertEqual([x for x in phrases if marques(x) != marques(d["phrases"][x])], [], l)
 
+    def test_une_fonction_par_nom(self):
+        """Les scripts de l'interface partagent le même espace : un nom repris écraserait l'autre sans rien dire."""
+        noms = [n for f in ("pictos", "guide", "foyer", "app") for n in re.findall(r"^(?:async )?function (\w+)", (langues.ICI / "web" / f"{f}.js").read_text(), re.M)]
+        self.assertEqual({n for n in noms if noms.count(n) > 1}, set())
+
     def test_serveur(self):
         p = langues.T("{0} : {1} par jour depuis une semaine, contre {2} attendus à cette température.{3}",
                       "PAC {x}", langues.Chiffre("12,5 kWh"), langues.Chiffre("8,1 kWh"), "")
