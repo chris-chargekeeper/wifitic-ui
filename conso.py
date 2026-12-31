@@ -49,6 +49,7 @@ import alertes
 import appareils
 import corrections
 import historique
+import horaires
 import imports
 import langues
 import maison
@@ -1067,6 +1068,14 @@ class Interface:
         self.cache[cle] = (t, r)
         return r
 
+    def habitudes(self):
+        """Horaires appris par la plus longue analyse récente : {tableau: {nom: horaires}}."""
+        out = {}
+        for g in max(self.recentes(), key=lambda r: r["jours"], default={"groupes": []})["groupes"]:
+            if g.get("habitude"):
+                out.setdefault(g["tableau"], {})[g["nom"]] = g["habitude"]
+        return out
+
     def recentes(self):
         """Analyses qui vont jusqu'à maintenant, les seules à décrire l'installation d'aujourd'hui."""
         return [r for (_, au), (_, r) in list(self.cache.items()) if au is None]
@@ -1095,7 +1104,7 @@ class Interface:
                 "places": {n["nom"]: maison.branche(n, noeuds) for n in places},
                 "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
-                "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "pistes", "sur", "indices", "v", "variable")}
+                "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "pistes", "sur", "indices", "v", "variable")} | {"habitude": horaires.decrire(g.get("habitude"))}
                             | {"usages": [usage(g["tableau"], g, c) for c in sorted(g["cycles"], key=lambda c: -c["debut"])[:30] if c["fin"] > r["debut"]]}
                             for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:30]]}
 
@@ -1277,7 +1286,7 @@ class Interface:
     def tournent(self, db, t):
         """Appareils en marche. Relire quelques heures prend un instant : le résultat sert quinze secondes."""
         if time.time() - self.marche[0] > 15:
-            self.marche = time.time(), en_marche(db, t)
+            self.marche = time.time(), en_marche(db, t, habitudes=self.habitudes())
         return self.marche[1]
 
     def utilisation(self, tableau, debut, noms):

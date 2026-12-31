@@ -47,7 +47,7 @@ const REGLES=[[/non identifie/,'inconnu'],[/consommation permanente|veille/,'vei
  [/resistance|appoint/,'resistance'],[/\bpac\b|pompe a chaleur/,'pac'],[/filtration|electrolys|traitement|surpresseur/,'filtration'],[/piscine/,'piscine'],[/spa\b|jacuzzi|baignoire/,'bain'],
  [/voiture|tesla|vehicule/,'voiture'],[/borne|zaptec|wallbox|recharge/,'borne'],[/forage|puits|arrosage/,'forage'],[/clim/,'clim'],[/ballon|cumulus|chauffe.eau|eau chaude/,'ballon'],[/\buv\b/,'uv'],
  [/vaisselle/,'lavevaisselle'],[/seche.cheveux/,'soinducorps'],[/seche.serviette|radiateur|chauffage|convecteur|plancher/,'chauffage'],[/seche/,'sechelinge'],[/lave|linge/,'lavelinge'],
- [/cave a vin/,'cave'],[/frigo|congel|refrig/,'frigo'],[/plancha|barbecue/,'plancha'],[/micro.onde/,'microonde'],[/plaque|induction|cuisson|cuisine/,'plaque'],[/\bfour\b/,'four'],[/cafe|bouilloire/,'cafe'],
+ [/cave a vin/,'cave'],[/frigo|congel|refrig/,'frigo'],[/plancha|barbecue/,'plancha'],[/micro.onde/,'microonde'],[/plaque|induction|cuisson|cuisine/,'plaque'],[/\bfour\b/,'four'],[/cafe|bouilloire|espresso|expresso|nespresso|senseo|grille.pain/,'cafe'],
  [/lumiere|eclairage|lampe|spot/,'eclairage'],[/\btv\b|tele/,'ecran'],[/ordi|\bbox\b|serveur|informatique|\bnas\b/,'informatique'],[/vmc|ventil|hotte/,'ventilation'],[/robot|aspirateur|tondeuse/,'robot'],
  [/velo|trottinette/,'velo'],[/portail|garage/,'garage'],[/atelier|compresseur|moteur/,'atelier'],[/pompe/,'filtration'],[/tableau/,'tableau'],[/maison/,'maison']];
 // Mêmes appareils dans les autres langues de l'interface, sans accents.
@@ -60,7 +60,7 @@ const AUTRES=[[/solar|fotovolt|\bpaine(l|is)\b|солнечн|太阳能|光伏|�
  [/water heater|boiler|calentador|termo|scaldabagno|scaldacqua|warmwasser|esquentador|cilindro|водонагрев|бои?лер|热水器|गीज़र|गीजर|سخان/,'ballon'],[/radiator|heating|heater|calefac|riscaldam|heizung|aquecimento|отоплен|обогрев|радиатор|暖气|取暖|हीटर|हीटिंग|तापन|تدفئة|مدفأ/,'chauffage'],
  [/fridge|freezer|nevera|frigor|kuhlschrank|gefrier|холодильник|морозил|冰箱|冰柜|फ्रिज|ثلاج|مجمد/,'frigo'],[/microwave|microondas|mikrowelle|микроволнов|微波|माइक्रोवेव|ميكروويف/,'microonde'],
  [/\boven|horno|\bforno|backofen|\bofen|духов|烤箱|ओवन|فرن/,'four'],[/\bhob\b|cooktop|stove|vitroceramic|fornell|piano cottura|kochfeld|\bherd\b|плита|电磁炉|灶|चूल्हा|इंडक्शन|موقد/,'plaque'],
- [/coffee|kettle|hervidor|bollitore|wasserkocher|kaffee|cafetera|чаиник|кофе|咖啡|水壶|केतली|कॉफ़ी|قهوة|غلاي/,'cafe'],[/light|lamp|\bluz|\bluce|\bluci|licht|ilumina|свет|освещ|灯|बत्ती|लाइट|اضاء|إضاءة|مصباح/,'eclairage'],
+ [/toast|tostador|tostapan|torradeir|тостер|烤面包|टोस्टर|محمصة|coffee|kettle|hervidor|bollitore|wasserkocher|kaffee|cafetera|чаиник|кофе|咖啡|水壶|केतली|कॉफ़ी|قهوة|غلاي/,'cafe'],[/light|lamp|\bluz|\bluce|\bluci|licht|ilumina|свет|освещ|灯|बत्ती|लाइट|اضاء|إضاءة|مصباح/,'eclairage'],
  [/computer|server|router|ordenador|rechner|компьютер|сервер|电脑|路由|कंप्यूटर|حاسوب/,'informatique'],[/телевиз|电视|टीवी|تلفاز|تلفزيون|fernseh/,'ecran'],[/\bbike|bicicl|fahrrad|велосипед|自行车|साइकिल|دراجة/,'velo'],[/\bgate\b|garaje|cancello|\btor\b|portao|гараж|车库|गैराज|مرآب/,'garage'],[/pump|\bbomba|\bpompa|насос|水泵|पंप|مضخ/,'filtration']];
 // ICONES : ce que l'utilisateur a choisi pour un appareil ; sinon l'icône suit le nom.
 let ICONES={};

@@ -1043,7 +1043,16 @@
 "Afficher": "Einblenden",
 "cette suggestion a changé entre-temps, recharge la page": "dieser Vorschlag hat sich inzwischen geändert, lade die Seite neu",
 "Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "Tippe auf einen Namen, um nur dieses Gerät zu sehen, noch einmal für alles. Das Auge blendet eine Zeile aus oder ein.",
-"Voir seulement": "Nur anzeigen"
+"Voir seulement": "Nur anzeigen",
+"{0} h à {1} h": "{0} bis {1} Uhr",
+"à toute heure": "zu jeder Zeit",
+"Le week-end": "Am Wochenende",
+"Horaires en apprentissage : {0} jours vus, il en faut {1}.": "Zeiten werden noch gelernt: an {0} Tagen gesehen, {1} sind nötig.",
+"Horaires en apprentissage : encore quelques utilisations.": "Zeiten werden noch gelernt: noch ein paar Nutzungen.",
+"Ses horaires": "Übliche Zeiten",
+"surtout le matin": "meist morgens",
+"Démarre en semaine": "Startet unter der Woche",
+"Démarre d'habitude": "Startet meist"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",
@@ -1082,6 +1091,8 @@
 "radiateur": "Heizkörper",
 "climatisation": "Klimaanlage",
 "pompe de filtration": "Filterpumpe",
+"machine à café": "Kaffeemaschine",
+"grille-pain": "Toaster",
 "pompe de forage": "Brunnenpumpe"
 }
 }

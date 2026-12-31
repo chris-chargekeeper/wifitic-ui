@@ -33,6 +33,7 @@ import historique
 import imports
 import langues
 import maison as foyer
+import horaires
 import savoir
 import traces
 import tarifs
@@ -2181,6 +2182,37 @@ class Traces(unittest.TestCase):
         credits = [traces.poids(traces.indices(v, c, conso.local), len(c))[f] for v, c in
                    (([504, 504, 687], tri2), ([690, 0, 0], [{**tri2[0], "fin": tri2[0]["debut"] + 170}]))]
         self.assertGreater(credits[0], credits[1])
+
+    def test_horaires(self):
+        """L'heure départage, sans jamais l'emporter sur la puissance ; les habitudes remplacent peu à peu les repères."""
+        noms = lambda h: self.deviner(1260, lambda j: [(h + j % 3 / 6, 40)])[0]
+        self.assertEqual((noms(7.5)[0], noms(19.3)[0]), ("machine à café", "micro-ondes"))
+        self.assertNotIn("four", self.deviner(690, lambda j: [(19, 170)])[0])
+        for nom, t in (("Cafetière", "machine à café"), ("Four à micro-ondes", "micro-ondes"), ("Mon four", "four"), ("Coffee machine", "machine à café"),
+                       ("Lave-vaisselle", "lave-vaisselle"), ("Télé", None), ("咖啡机", "machine à café")):
+            self.assertEqual(savoir.type_de(nom), t, nom)
+        jour = lambda j, h: conso.local(conso.minuit(J0, j) + h * H)
+        hab = horaires.apprendre([jour(j, 7 if jour(j, 12).weekday() < 5 else 10) for j in range(21)])
+        self.assertEqual(horaires.decrire(hab)["quand"], [("semaine", [[7, 8]]), ("weekend", [[10, 11]])])
+        self.assertEqual(horaires.decrire(horaires.apprendre([jour(j, 7) for j in range(4)]))["quand"], [])
+        self.assertEqual(horaires.plages([1] * 48), [])
+        self.assertEqual(horaires.plages([9, 9] + [0] * 44 + [9, 9]), [[23, 1]])
+        soir = horaires.apprendre([jour(j, 21) for j in range(30)])     # cette maison prend son café le soir
+        self.assertGreater(horaires.attendu(jour(31, 21), "machine à café", soir), horaires.attendu(jour(31, 8), "machine à café", soir))
+        self.assertLess(horaires.attendu(jour(31, 21), "machine à café"), horaires.attendu(jour(31, 8), "machine à café"))
+
+    def test_heure_departage(self):
+        """Deux appareils nommés de puissance voisine : l'heure tranche, mais pas contre la puissance ni contre une correction."""
+        def ranger(w, h, faites=()):
+            c = {"debut": conso.minuit(J0, 1) + int(h * H), "v": [w, 0, 0], "va": w, "complet": True, "en_cours": False, "kwh": 0.01}
+            c["fin"] = c["debut"] + 40
+            gs = analyse.regrouper([c], {"Café": [1250, 0, 0], "Micro-ondes": [1270, 0, 0]}, faites=[{**f, "debut": c["debut"], "v": c["v"], "fin": c["fin"], "tableau": ""} for f in faites])
+            return next(g["nom"] for g in gs)
+        self.assertEqual([ranger(1260, h) for h in (7.5, 19.5)], ["Café", "Micro-ondes"])
+        self.assertEqual(ranger(1260, 19.5, [{"nom": "Café", "refus": ["Micro-ondes"]}]), "Café")
+        loin = lambda h: next(g["nom"] for g in analyse.regrouper([{"debut": conso.minuit(J0, 1) + int(h * H), "fin": conso.minuit(J0, 1) + int(h * H) + 40, "v": [1250, 0, 0], "va": 1250,
+                              "complet": True, "en_cours": False, "kwh": 0.01}], {"Café": [1250, 0, 0], "Micro-ondes": [1370, 0, 0]}))
+        self.assertEqual(loin(19.5), "Café")
 
     def test_formes(self):
         cas = {

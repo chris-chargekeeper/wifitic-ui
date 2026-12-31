@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 import appareils
 import corrections
+import horaires
 import savoir
 import traces
 from langues import Chiffre, T
@@ -489,21 +490,46 @@ class Lecons:
         return notes
 
 
-def regrouper(faits, connus, tableau="", limites=None, faites=()):
+def demarrages(cs):
+    """Heures de démarrage des utilisations : les relances d'un même usage ne comptent qu'une fois."""
+    return [local(s[0]["debut"]) for s in traces.salves(sorted(cs, key=lambda c: c["debut"]))]
+
+
+def par_heure(notes, c, lecons, habitudes):
+    """Entre des appareils que le signal ne sépare pas, celui dont c'est l'heure passe devant. Une correction garde le dernier mot."""
+    duel = [x for x in notes if x[0] - notes[0][0] < 0.35]
+    if len(duel) < 2 or any((a, b) in lecons.issus for _, a in duel for _, b in duel) or any(lecons.jumeau(c, lecons.oui.get(n, ())) for _, n in duel):
+        return notes
+    h = local(c["debut"])
+    duel.sort(key=lambda x: x[0] - 0.2 * horaires.bonus(h, savoir.type_de(x[1]), habitudes.get(x[1])))
+    return duel + notes[len(duel):]
+
+
+def regrouper(faits, connus, tableau="", limites=None, faites=(), habitudes=None):
     """Range les cycles sous un appareil nommé, sinon par signature.
 
     `limites` : instant à partir duquel un appareil n'est plus cherché dans ce signal.
     `connus` : nom -> signature, ou toutes ses formes [(signature, variable)] quand des doublons sont regroupés.
+    `habitudes` : nom -> horaires déjà appris ; sinon ils le sont ici, sur les utilisations sans ambiguïté.
     `faites` : corrections de l'utilisateur ; elles l'emportent, et apprennent à ne pas refaire la même erreur.
     """
     limites = limites or {}
     connus = {n: f if isinstance(f[0], tuple) else [(f, False)] for n, f in connus.items()}
     groupes = {nom: {"nom": nom, "v": f[0][0], "cycles": [], "connu": True} for nom, f in connus.items()}
     lecons, libres = Lecons(faits, connus, [k for k in faites if k["tableau"] == tableau]), []
+    choix, nets = [], defaultdict(list)
     for c in faits:
         k = lecons.de.get(id(c))
         sur = k["nom"] if k and k["nom"] in groupes else None
         notes = [] if sur else [x for x in lecons.candidats(c) if c["debut"] < limites.get(x[1], float("inf"))]
+        choix.append((c, k, sur, notes))
+        if sur or notes and (len(notes) == 1 or notes[1][0] - notes[0][0] >= 0.35):
+            nets[sur or notes[0][1]].append(c)
+    apprises = {n: horaires.apprendre(demarrages(cs)) for n, cs in nets.items()}
+    for n, g in groupes.items():
+        g["habitude"] = apprises.get(n)
+    for c, k, sur, notes in choix:
+        notes = par_heure(notes, c, lecons, apprises if habitudes is None else habitudes)
         nom = sur or (notes[0][1] if notes else None)
         autre = notes[1][1] if len(notes) > 1 and abs(notes[1][0] - notes[0][0]) < 0.35 and (nom, notes[1][1]) not in lecons.issus else None
         (groupes[nom]["cycles"] if nom else libres).append({**c, "doute": autre, "corrige": bool(k)})
@@ -577,8 +603,8 @@ def anormal(g, c):
             and c["fin"] - c["debut"] > max(1800, 3 * statistics.median(finis), 1.2 * max(finis)))
 
 
-def en_marche(db, maintenant, heures=24):
-    """Ce qui tourne à cet instant, relu sur les dernières heures : (tableau, appareil ou None, utilisation)."""
+def en_marche(db, maintenant, heures=24, habitudes=None):
+    """Ce qui tourne à cet instant, relu sur les dernières heures : (tableau, appareil ou None, utilisation). `habitudes` : {tableau: {nom: horaires}}."""
     fin = int(maintenant) + 1
     debut = fin - heures * 3600
     noms = [n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux WHERE ts>=? AND ts<? ORDER BY tableau", (debut, fin))]
@@ -588,7 +614,7 @@ def en_marche(db, maintenant, heures=24):
         signal = grille(db, debut, fin, n) if n else residu(db, debut, fin, noms) if noms else grille(db, debut, fin)
         faits = [c for c in cycles(signal) if c["en_cours"] and maintenant - c["fin"] <= TROU]
         connus = {a: v for a, v, lieu in declares if (lieu == n if n else lieu not in noms)}
-        out += [(n, g if g["connu"] else None, c) for g in regrouper(faits, connus, n, faites=faites) for c in g["cycles"]]
+        out += [(n, g if g["connu"] else None, c) for g in regrouper(faits, connus, n, faites=faites, habitudes=(habitudes or {}).get(n, {})) for c in g["cycles"]]
     return sorted(out, key=lambda x: -x[2]["va"])
 
 

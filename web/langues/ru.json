@@ -1043,7 +1043,16 @@
 "Afficher": "Показать",
 "cette suggestion a changé entre-temps, recharge la page": "эта подсказка тем временем изменилась, обнови страницу",
 "Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "Нажми на название, чтобы увидеть только этот прибор, ещё раз, чтобы вернуть всё. Глаз скрывает или показывает строку.",
-"Voir seulement": "Показать только"
+"Voir seulement": "Показать только",
+"{0} h à {1} h": "с {0} до {1} ч",
+"à toute heure": "в любое время",
+"Le week-end": "В выходные",
+"Horaires en apprentissage : {0} jours vus, il en faut {1}.": "Изучаю его часы: дней с использованием {0}, нужно {1}.",
+"Horaires en apprentissage : encore quelques utilisations.": "Изучаю его часы: нужно ещё несколько включений.",
+"Ses horaires": "Обычное время",
+"surtout le matin": "в основном утром",
+"Démarre en semaine": "Включается в будни",
+"Démarre d'habitude": "Обычно включается"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",
@@ -1082,6 +1091,8 @@
 "radiateur": "радиатор",
 "climatisation": "кондиционер",
 "pompe de filtration": "насос фильтрации",
+"machine à café": "кофемашина",
+"grille-pain": "тостер",
 "pompe de forage": "скважинный насос"
 }
 }

@@ -1043,7 +1043,16 @@
 "Afficher": "दिखाओ",
 "cette suggestion a changé entre-temps, recharge la page": "यह सुझाव इस बीच बदल गया है, पेज फिर से लोड करो",
 "Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "सिर्फ़ वही उपकरण देखने के लिए नाम पर टैप करो, सब देखने के लिए फिर से। आँख किसी पंक्ति को छिपाती या दिखाती है।",
-"Voir seulement": "सिर्फ़ यह देखो"
+"Voir seulement": "सिर्फ़ यह देखो",
+"{0} h à {1} h": "{0} बजे से {1} बजे",
+"à toute heure": "किसी भी समय",
+"Le week-end": "सप्ताहांत में",
+"Horaires en apprentissage : {0} jours vus, il en faut {1}.": "समय सीखा जा रहा है: {0} दिन देखा गया, {1} चाहिए।",
+"Horaires en apprentissage : encore quelques utilisations.": "समय सीखा जा रहा है: कुछ और इस्तेमाल चाहिए।",
+"Ses horaires": "इसका समय",
+"surtout le matin": "ज़्यादातर सुबह",
+"Démarre en semaine": "हफ़्ते के दिनों में चालू",
+"Démarre d'habitude": "आम तौर पर चालू"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",
@@ -1082,6 +1091,8 @@
 "radiateur": "हीटर",
 "climatisation": "एयर कंडीशनर",
 "pompe de filtration": "फ़िल्टर पंप",
+"machine à café": "कॉफ़ी मशीन",
+"grille-pain": "टोस्टर",
 "pompe de forage": "बोरवेल पंप"
 }
 }

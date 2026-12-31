@@ -2,7 +2,9 @@
 
 Ces réponses écartent les suggestions impossibles, pour tous les appareils inconnus et pour les suivants.
 """
+import functools
 import json
+import re
 import time
 
 import traces
@@ -43,8 +45,23 @@ def retirer(db, id_):
     db.execute("DELETE FROM savoir WHERE id=?", (id_,))
 
 
+# Autres façons courantes de nommer un appareil, pour lui prêter ses horaires typiques.
+AUTRES = {"machine à café": ("café", "cafetière", "expresso", "espresso", "nespresso", "senseo", "coffee"), "grille-pain": ("toaster",),
+          "micro-ondes": ("micro-onde", "micro onde"), "lave-linge": ("machine à laver",), "sèche-linge": ("sèche linge",),
+          "lave-vaisselle": ("lave vaisselle",), "plaque de cuisson": ("plaque", "induction")}
+
+
 def mots(type_):
-    return {type_, *UNIQUES[type_], *(dico(l)["noms"].get(type_, type_) for l in LANGUES)}
+    return {type_, *UNIQUES.get(type_, ()), *AUTRES.get(type_, ()), *(dico(l)["noms"].get(type_, type_) for l in LANGUES)}
+
+
+@functools.lru_cache(512)
+def type_de(nom):
+    """Type d'appareil derrière un nom choisi par l'utilisateur, ou None. Le mot le plus long l'emporte : un « four à micro-ondes » n'est pas un four."""
+    bas = nom.casefold()
+    vus = [(len(m), t) for t in traces.PORTRAITS if not t.endswith(" ") for m in mots(t)
+           if re.search(rf"(?<!\w){re.escape(m.casefold())}", bas) or not m.isascii() and ord(m[0]) > 0x250 and m.casefold() in bas]
+    return max(vus)[1] if vus else None
 
 
 def appris(noms, faits):

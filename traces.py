@@ -8,6 +8,7 @@ import math
 import statistics
 from datetime import datetime
 
+import horaires
 from langues import T
 
 COURT, LONG = 12 * 60, 80 * 60     # s : relance d'un thermostat, reprise d'un programme
@@ -21,13 +22,17 @@ M, H = 60, 3600
 # Quatre bornes : possible dès a, habituel de b à c, possible jusqu'à d.
 PORTRAITS = {
     "four": dict(phases=(1,), va=(1300, 1900, 3300, 3800), t=(30, 60, 12 * M, 30 * M), n=(1, 3, 25, 60),
-                 l=(8 * M, 20 * M, 90 * M, 4 * H), jour=(0, 1, 2, 4), repas=(0.2, 0.5, 1, 1)),
+                 l=(8 * M, 20 * M, 90 * M, 4 * H), jour=(0, 1, 2, 4)),
     "plaque de cuisson": dict(phases=(1, 2, 3), va=(700, 1200, 7400, 9000), t=(5, 10, 4 * M, 20 * M), n=(1, 4, 80, 300),
-                              l=(2 * M, 5 * M, 50 * M, 2 * H), jour=(0, 1, 3, 7), repas=(0.3, 0.6, 1, 1)),
+                              l=(2 * M, 5 * M, 50 * M, 2 * H), jour=(0, 1, 3, 7)),
     "bouilloire": dict(phases=(1,), va=(1300, 1700, 2600, 3100), t=(30, 60, 5 * M, 8 * M), n=(1, 1, 1.2, 3),
                        l=(30, 60, 5 * M, 12 * M), jour=(0, 1, 5, 9), reprise=(0, 0, 0.2, 0.6)),
     "micro-ondes": dict(phases=(1,), va=(700, 900, 1600, 1900), t=(10, 20, 4 * M, 12 * M), n=(1, 1, 2, 5),
                         l=(10, 20, 6 * M, 20 * M), jour=(0, 1, 6, 12)),
+    "machine à café": dict(phases=(1,), va=(800, 1100, 1600, 2100), t=(6, 15, 90, 4 * M), n=(1, 1, 6, 20),
+                           l=(6, 15, 8 * M, 40 * M), jour=(0, 1, 5, 12)),
+    "grille-pain": dict(phases=(1,), va=(550, 750, 1300, 1900), t=(40, 90, 4 * M, 6 * M), n=(1, 1, 2, 5),
+                        l=(40, 90, 8 * M, 20 * M), jour=(0, 1, 2, 5)),
     "lave-linge": dict(phases=(1,), va=(1500, 1750, 2300, 2700), t=(5 * M, 9 * M, 28 * M, 45 * M), n=(1, 1, 1.5, 4),
                        l=(5 * M, 9 * M, 35 * M, 70 * M), jour=(0, 1, 2, 4), reprise=(0, 0, 0.25, 0.6), nuit=(0, 0, 0.4, 1)),
     "lave-vaisselle": dict(phases=(1,), va=(1500, 1750, 2300, 2700), t=(4 * M, 7 * M, 22 * M, 35 * M), n=(1, 1, 1.5, 4),
@@ -86,12 +91,13 @@ def indices(v, cs, locale=datetime.fromtimestamp):
     i = {"va": abs(sum(v)), "phases": sum(abs(x) >= 0.25 * fort for x in v), "nb": len(S),
          "t": statistics.median(c["fin"] - c["debut"] for c in cs), "n": statistics.median(len(s) for s in S),
          "l": statistics.median(s[-1]["fin"] - s[0]["debut"] for s in S)}
+    i["heures"] = d = [locale(s[0]["debut"]) for s in S]
     if len(S) >= 3:
-        d = [locale(s[0]["debut"]) for s in S]
         h = [x.hour + x.minute / 60 for x in d]
         angles = [2 * math.pi * x / 24 for x in h]
         i["fixe"] = math.hypot(sum(map(math.cos, angles)), sum(map(math.sin, angles))) / len(S)
         i["repas"] = sum(11 <= x < 14 or 18 <= x < 21.5 for x in h) / len(S)
+        i["matin"] = sum(6 <= x < 10 for x in h) / len(S)
         i["nuit"] = sum(x >= 21.5 or x < 7 for x in h) / len(S)
         i["jour"] = len(S) / len({x.date() for x in d})
         i["reprise"] = sum(b[0]["debut"] - a[-1]["fin"] <= LONG for a, b in zip(S, S[1:])) / len(S)
@@ -109,6 +115,7 @@ def classer(i, non=(), oui=()):
             if k != "phases" and k in i:
                 note *= accord(i[k], bornes)
         nom = nom.strip()
+        note *= horaires.credit(nom, i.get("heures"))
         notes[nom] = max(note, notes.get(nom, 0))
     total = sum(notes.values()) + FOND
     return sorted(((n, x / total) for n, x in notes.items()), key=lambda x: -x[1])
@@ -138,6 +145,8 @@ def expliquer(i, duree):
         out.append(T("chauffe en plusieurs fois"))
     if i.get("fixe", 0) >= 0.985:
         out.append(T("toujours à la même heure"))
+    elif i.get("matin", 0) >= 0.7:
+        out.append(T("surtout le matin"))
     elif i.get("repas", 0) >= 0.7:
         out.append(T("surtout aux heures de repas"))
     elif i.get("nuit", 0) >= 0.7:

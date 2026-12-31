@@ -19,7 +19,7 @@ NOMS = ("Consommation permanente", "Non identifié", "Voiture", "Appareils de la
         "moteur triphasé, comme un forage", "charge de voiture ou gros chauffage", "chauffage, clim ou ballon", "pompe ou clim",
         "four, plaque ou machine", "pompe ou petit électroménager", "four", "plaque de cuisson", "bouilloire", "micro-ondes",
         "lave-linge", "lave-vaisselle", "sèche-linge", "ballon d'eau chaude", "radiateur", "climatisation", "pompe de filtration",
-        "pompe de forage")
+        "pompe de forage", "machine à café", "grille-pain")
 
 
 class Chiffre(str):
