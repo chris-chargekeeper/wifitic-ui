@@ -1020,7 +1020,6 @@
 "Consommation pendant cette utilisation": "Verbrauch während dieser Nutzung",
 "Tout ce que mesure le compteur à ce moment-là.": "Alles, was der Zähler in diesem Moment misst.",
 "Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "Was beim Einschalten hinzukommt. Ein anderes Gerät, das gleichzeitig auf derselben Phase läuft, vermischt sich damit.",
-"Touche un nom pour le cacher ou l'afficher dans la courbe.": "Tippe auf einen Namen, um ihn in der Kurve aus- oder einzublenden.",
 "Seulement les appareils": "Nur die Geräte",
 "Tout afficher": "Alles anzeigen",
 "Pas encore d'idée": "Noch keine Idee",
@@ -1042,7 +1041,9 @@
 "Appris grâce à « {0} ».": "Gelernt durch „{0}“.",
 "Cacher": "Ausblenden",
 "Afficher": "Einblenden",
-"cette suggestion a changé entre-temps, recharge la page": "dieser Vorschlag hat sich inzwischen geändert, lade die Seite neu"
+"cette suggestion a changé entre-temps, recharge la page": "dieser Vorschlag hat sich inzwischen geändert, lade die Seite neu",
+"Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "Tippe auf einen Namen, um nur dieses Gerät zu sehen, noch einmal für alles. Das Auge blendet eine Zeile aus oder ein.",
+"Voir seulement": "Nur anzeigen"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",

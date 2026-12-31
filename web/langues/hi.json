@@ -1020,7 +1020,6 @@
 "Consommation pendant cette utilisation": "इस उपयोग के दौरान खपत",
 "Tout ce que mesure le compteur à ce moment-là.": "उस समय मीटर जो कुछ माप रहा था।",
 "Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "इसके चालू होने पर जो जुड़ता है। उसी फ़ेज़ पर उसी समय चल रहा दूसरा उपकरण इसमें मिल जाता है।",
-"Touche un nom pour le cacher ou l'afficher dans la courbe.": "ग्राफ़ में छिपाने या दिखाने के लिए नाम पर टैप करो।",
 "Seulement les appareils": "सिर्फ़ उपकरण",
 "Tout afficher": "सब दिखाओ",
 "Pas encore d'idée": "अभी पता नहीं",
@@ -1042,7 +1041,9 @@
 "Appris grâce à « {0} ».": "“{0}” से सीखा।",
 "Cacher": "छिपाओ",
 "Afficher": "दिखाओ",
-"cette suggestion a changé entre-temps, recharge la page": "यह सुझाव इस बीच बदल गया है, पेज फिर से लोड करो"
+"cette suggestion a changé entre-temps, recharge la page": "यह सुझाव इस बीच बदल गया है, पेज फिर से लोड करो",
+"Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "सिर्फ़ वही उपकरण देखने के लिए नाम पर टैप करो, सब देखने के लिए फिर से। आँख किसी पंक्ति को छिपाती या दिखाती है।",
+"Voir seulement": "सिर्फ़ यह देखो"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

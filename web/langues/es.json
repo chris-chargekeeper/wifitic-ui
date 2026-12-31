@@ -1020,7 +1020,6 @@
 "Consommation pendant cette utilisation": "Consumo durante este uso",
 "Tout ce que mesure le compteur à ce moment-là.": "Todo lo que mide el contador en ese momento.",
 "Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "Lo que se añade cuando arranca. Otro aparato encendido a la vez en la misma fase se mezcla.",
-"Touche un nom pour le cacher ou l'afficher dans la courbe.": "Toca un nombre para ocultarlo o mostrarlo en la curva.",
 "Seulement les appareils": "Solo los aparatos",
 "Tout afficher": "Mostrar todo",
 "Pas encore d'idée": "Aún sin pistas",
@@ -1042,7 +1041,9 @@
 "Appris grâce à « {0} ».": "Aprendido gracias a «{0}».",
 "Cacher": "Ocultar",
 "Afficher": "Mostrar",
-"cette suggestion a changé entre-temps, recharge la page": "esta sugerencia ha cambiado entretanto, recarga la página"
+"cette suggestion a changé entre-temps, recharge la page": "esta sugerencia ha cambiado entretanto, recarga la página",
+"Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "Toca un nombre para ver solo ese aparato y otra vez para verlo todo. El ojo oculta o muestra una línea.",
+"Voir seulement": "Ver solo"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

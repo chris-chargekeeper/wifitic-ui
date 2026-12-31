@@ -1020,7 +1020,6 @@
 "Consommation pendant cette utilisation": "本次使用期间的用电",
 "Tout ce que mesure le compteur à ce moment-là.": "电表当时测得的全部用电。",
 "Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "它启动时增加的用电。同一相上同时运行的其他电器会混在其中。",
-"Touche un nom pour le cacher ou l'afficher dans la courbe.": "点击名称即可在曲线中隐藏或显示。",
 "Seulement les appareils": "仅显示电器",
 "Tout afficher": "全部显示",
 "Pas encore d'idée": "暂无头绪",
@@ -1042,7 +1041,9 @@
 "Appris grâce à « {0} ».": "从“{0}”得知。",
 "Cacher": "隐藏",
 "Afficher": "显示",
-"cette suggestion a changé entre-temps, recharge la page": "该建议已发生变化，请刷新页面"
+"cette suggestion a changé entre-temps, recharge la page": "该建议已发生变化，请刷新页面",
+"Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "点击名称只看该电器，再点一次恢复全部。眼睛图标可隐藏或显示一行。",
+"Voir seulement": "只看"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

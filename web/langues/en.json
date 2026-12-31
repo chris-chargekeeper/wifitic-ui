@@ -1020,7 +1020,6 @@
 "Consommation pendant cette utilisation": "Consumption during this use",
 "Tout ce que mesure le compteur à ce moment-là.": "Everything the meter measures at that time.",
 "Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "What is added when it starts. Another appliance running at the same time on the same phase gets mixed in.",
-"Touche un nom pour le cacher ou l'afficher dans la courbe.": "Tap a name to hide it from the chart or show it.",
 "Seulement les appareils": "Appliances only",
 "Tout afficher": "Show all",
 "Pas encore d'idée": "No idea yet",
@@ -1042,7 +1041,9 @@
 "Appris grâce à « {0} ».": "Learned from “{0}”.",
 "Cacher": "Hide",
 "Afficher": "Show",
-"cette suggestion a changé entre-temps, recharge la page": "this suggestion has changed in the meantime, reload the page"
+"cette suggestion a changé entre-temps, recharge la page": "this suggestion has changed in the meantime, reload the page",
+"Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "Tap a name to see that appliance alone, tap again to see everything. The eye hides or shows a line.",
+"Voir seulement": "Show only"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

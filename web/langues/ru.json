@@ -1020,7 +1020,6 @@
 "Consommation pendant cette utilisation": "Потребление за это включение",
 "Tout ce que mesure le compteur à ce moment-là.": "Всё, что счётчик измеряет в это время.",
 "Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "То, что добавляется при его включении. Другой прибор, работающий в то же время на той же фазе, тоже попадает сюда.",
-"Touche un nom pour le cacher ou l'afficher dans la courbe.": "Нажми на название, чтобы скрыть или показать его на графике.",
 "Seulement les appareils": "Только приборы",
 "Tout afficher": "Показать всё",
 "Pas encore d'idée": "Пока неясно",
@@ -1042,7 +1041,9 @@
 "Appris grâce à « {0} ».": "Узнано благодаря «{0}».",
 "Cacher": "Скрыть",
 "Afficher": "Показать",
-"cette suggestion a changé entre-temps, recharge la page": "эта подсказка тем временем изменилась, обнови страницу"
+"cette suggestion a changé entre-temps, recharge la page": "эта подсказка тем временем изменилась, обнови страницу",
+"Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "Нажми на название, чтобы увидеть только этот прибор, ещё раз, чтобы вернуть всё. Глаз скрывает или показывает строку.",
+"Voir seulement": "Показать только"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

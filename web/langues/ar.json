@@ -1020,7 +1020,6 @@
 "Consommation pendant cette utilisation": "الاستهلاك خلال هذا الاستخدام",
 "Tout ce que mesure le compteur à ce moment-là.": "كل ما يقيسه العداد في ذلك الوقت.",
 "Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "ما يُضاف عند تشغيله. أي جهاز آخر يعمل في الوقت نفسه على الطور نفسه يختلط به.",
-"Touche un nom pour le cacher ou l'afficher dans la courbe.": "المس اسمًا لإخفائه أو إظهاره في المنحنى.",
 "Seulement les appareils": "الأجهزة فقط",
 "Tout afficher": "إظهار الكل",
 "Pas encore d'idée": "لا فكرة بعد",
@@ -1042,7 +1041,9 @@
 "Appris grâce à « {0} ».": "تعلّمه بفضل «{0}».",
 "Cacher": "إخفاء",
 "Afficher": "إظهار",
-"cette suggestion a changé entre-temps, recharge la page": "تغيّر هذا الاقتراح في هذه الأثناء، أعد تحميل الصفحة"
+"cette suggestion a changé entre-temps, recharge la page": "تغيّر هذا الاقتراح في هذه الأثناء، أعد تحميل الصفحة",
+"Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.": "المس اسمًا لرؤية هذا الجهاز وحده، ومرة أخرى لرؤية الكل. العين تخفي سطرًا أو تظهره.",
+"Voir seulement": "عرض فقط"
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",
