@@ -1065,7 +1065,12 @@
 "<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> प्रति माह, <b>{1}</b> प्रति वर्ष",
 "depuis le {0}": "{0} से",
 "« {0} » est le premier poste : {1} % du coût.": "“{0}” सबसे बड़ा मद है: खर्च का {1} %।",
-"en marche depuis {0}": "{0} से चालू"
+"en marche depuis {0}": "{0} से चालू",
+"Peut-être : {0}": "शायद: {0}",
+"Oui, c'est ça": "हाँ, यही है",
+"Autre chose": "कुछ और",
+"Le plus probable": "सबसे संभावित",
+"Sinon, choisis :": "नहीं तो चुनो:"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

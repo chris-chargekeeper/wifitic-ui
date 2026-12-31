@@ -25,7 +25,7 @@
 <div id="pageA" class="grille" hidden>
 <section class="hero large"><div class="heros"><p class="sur" id="surtitre">À ce rythme, un mois te coûte</p><p class="grand" id="coutmois">…</p><p class="quand" id="souscout"></p><p class="live" id="live" hidden><i></i><b id="total"></b> en ce moment</p><p class="live heure" id="heure" hidden></p><p class="tarifvif" id="tarifvif" hidden></p><p class="quand" id="quand"></p></div><div id="scene"></div><div class="puces" id="jauges"></div><details class="infolive" id="infokva" hidden><summary><i class="info" aria-hidden="true">i</i><span id="titrekva"></span></summary><p id="textekva"></p></details><details class="infolive" id="infolive" hidden><summary><i class="info" aria-hidden="true">i</i>Et mes petits appareils ?</summary><p>Lumières, télé, box, frigo : ils sont bien comptés dans la puissance affichée. Mais sous 300 VA environ, le Linky ne permet pas de les montrer un par un. C'est normal, et seuls les plus gros finiront par avoir leur propre ligne. Pour en suivre un petit de près, il faut un module de mesure sur son circuit.</p></details></section>
 <section class="large" id="marge" hidden></section>
-<section class="large" id="enmarche" hidden><div class="tete"><h2>En marche maintenant</h2></div><div class="usages" id="marche"></div></section>
+<section class="large enmarche" hidden><div class="tete"><h2>En marche maintenant</h2></div><div class="usages encours"></div></section>
 <section class="large" id="gourmands"><div class="tete"><h2 id="titregourmands">Les plus gourmands</h2></div><p class="n" id="attente" role="status">Analyse en cours, jusqu'à une trentaine de secondes…</p><div class="podium" id="podium"></div><div class="bande" id="bande"></div></section>
 <section class="large" id="forfait" hidden></section>
 <section class="large" id="energie" hidden></section>
@@ -38,6 +38,7 @@
 
 <div id="pageD" class="grille" hidden>
 <section class="large vide" id="videD" hidden></section>
+<section class="large enmarche" hidden><div class="tete"><h2>En marche maintenant</h2></div><div class="usages encours"></div></section>
 <section class="large mes"><div class="tete"><h2>Appareils reconnus</h2><button id="ident" class="fort">Identifier un appareil</button></div><div class="cartes" id="appareils"></div>
 <div id="blocinconnus" hidden><h2 class="sousgroupe">À identifier</h2><p class="n">Quelque chose démarre et s'arrête toujours avec la même puissance, mais on ne sait pas encore quoi. Donne-lui un nom si tu le sais, ou lance l'identification.</p><div class="cartes" id="inconnus"></div></div>
 <details class="n" id="bloccor" hidden><summary id="titrecor"></summary><div class="usages" id="corrections"></div></details>

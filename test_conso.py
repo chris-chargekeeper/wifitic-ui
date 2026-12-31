@@ -892,6 +892,21 @@ class Solidite(unittest.TestCase):
         self.ihm.marche = 0, []
         self.assertEqual(self.ihm.direct()["marche"], [])
 
+    def test_suggestion_en_direct(self):
+        """Un inconnu en marche porte ses suggestions, avec ou sans analyse, et un nom donné les retire."""
+        t = int(time.time()) // 5 * 5
+        with self.db:
+            self.db.executemany("INSERT OR REPLACE INTO mesures(ts,total,p1,p2,p3,exact) VALUES(?,?,?,?,?,1)",
+                                [(x, 300 + 3650 * on, 100 + 1250 * on, 100 + 1200 * on, 100 + 1200 * on) for x in range(t - 2 * H, t + 1, 5) for on in (x >= t - 1200,)])
+        for _ in range(2):
+            self.ihm.marche = 0, []
+            m, = self.ihm.direct()["marche"]
+            self.assertEqual((m["connu"], m["phases"], m["pistes"][0]), (False, "1+2+3", "borne de recharge"))
+            self.ihm.etat(30)
+        self.ihm.corriger({"tableau": "", "debut": m["debut"], "appareil": "", "nom": "Borne de recharge"})
+        m, = self.ihm.direct()["marche"]
+        self.assertEqual((m["nom"], m["connu"], m["pistes"]), ("Borne de recharge", True, []))
+
     def test_changer_la_casse_ou_reprendre_un_nom(self):
         N = lambda i, p, g, n: {"id": i, "parent": p, "genre": g, "nom": n, "capteur": None}
         conso.nommer(self.db, "four", (0, 0, 2600))

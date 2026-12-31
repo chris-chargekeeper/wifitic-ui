@@ -1065,7 +1065,12 @@
 "<b>{0}</b> par mois, <b>{1}</b> par an": "每月 <b>{0}</b>，每年 <b>{1}</b>",
 "depuis le {0}": "自 {0} 起",
 "« {0} » est le premier poste : {1} % du coût.": "“{0}”是第一大项：占费用的 {1}%。",
-"en marche depuis {0}": "已运行 {0}"
+"en marche depuis {0}": "已运行 {0}",
+"Peut-être : {0}": "可能是：{0}",
+"Oui, c'est ça": "对，就是它",
+"Autre chose": "不是，是别的",
+"Le plus probable": "最有可能",
+"Sinon, choisis :": "如果不是，请选择："
 },
 "noms": {
 "Consommation permanente": "常开耗电",

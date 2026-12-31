@@ -1065,7 +1065,12 @@
 "<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> al mese, <b>{1}</b> all'anno",
 "depuis le {0}": "dal {0}",
 "« {0} » est le premier poste : {1} % du coût.": "«{0}» è la prima voce: {1} % del costo.",
-"en marche depuis {0}": "in funzione da {0}"
+"en marche depuis {0}": "in funzione da {0}",
+"Peut-être : {0}": "Forse: {0}",
+"Oui, c'est ça": "Sì, è questo",
+"Autre chose": "Altro",
+"Le plus probable": "Il più probabile",
+"Sinon, choisis :": "Altrimenti, scegli:"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

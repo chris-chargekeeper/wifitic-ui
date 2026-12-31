@@ -1065,7 +1065,12 @@
 "<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> в месяц, <b>{1}</b> в год",
 "depuis le {0}": "с {0}",
 "« {0} » est le premier poste : {1} % du coût.": "«{0}» на первом месте: {1} % расходов.",
-"en marche depuis {0}": "работает уже {0}"
+"en marche depuis {0}": "работает уже {0}",
+"Peut-être : {0}": "Возможно: {0}",
+"Oui, c'est ça": "Да, это он",
+"Autre chose": "Другое",
+"Le plus probable": "Вероятнее всего",
+"Sinon, choisis :": "Если нет, выбери:"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

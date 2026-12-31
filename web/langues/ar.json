@@ -1065,7 +1065,12 @@
 "<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> في الشهر، <b>{1}</b> في السنة",
 "depuis le {0}": "منذ {0}",
 "« {0} » est le premier poste : {1} % du coût.": "«{0}» هو البند الأول: {1} % من التكلفة.",
-"en marche depuis {0}": "يعمل منذ {0}"
+"en marche depuis {0}": "يعمل منذ {0}",
+"Peut-être : {0}": "ربما: {0}",
+"Oui, c'est ça": "نعم، هذا هو",
+"Autre chose": "شيء آخر",
+"Le plus probable": "الأكثر احتمالًا",
+"Sinon, choisis :": "وإلا اختر:"
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",

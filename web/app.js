@@ -77,23 +77,36 @@ const quandU=t=>new Date(t*1000).toLocaleString(LOC,{...TZ,weekday:'short',day:'
 const heureU=t=>new Date(t*1000).toLocaleTimeString(LOC,{...TZ,hour:'2-digit',minute:'2-digit'});
 const nomU=u=>u.connu?u.doute?_t`${X(u.nom)} ou ${X(u.doute)} ?`:X(u.nom):_t`Appareil inconnu`;
 const boutonU=(u,cle)=>`<button type="button" data-u="${cle}" aria-label="${esc((u.connu&&!u.doute?_t`Ce n'est pas lui`:_t`C'est quoi ?`)+' '+nomT(u.nom))}">${u.connu&&!u.doute?_t`Ce n'est pas lui`:_t`C'est quoi ?`}</button>`;
+// Ce que l'application propose pour un inconnu : l'appareil déjà déclaré de ce type s'il existe, sinon le nom du type.
+const typeU=n=>{const t=typePicto(n);return t==='voiture'?'borne':t},phasesV=v=>{const m=Math.max(...v);return v.map((p,i)=>p>=.25*m?i+1:0).filter(Boolean).join('+')};
+function choixU(u){const ici_=l=>u.tableau?l===u.tableau:!etat.tableaux.includes(l),K=[...etat.groupes.filter(g=>g.connu),...etat.absents],noms=new Set(K.map(g=>g.nom)),n=u.phases.split('+').length;
+ const bons=K.filter(g=>ici_(g.lieu)),libres=etat.ranges.filter(n=>!noms.has(n)&&(!etat.places[n]||ici_(etat.places[n]))),tous_=[...new Set([...bons.map(g=>g.nom),...libres])].filter(n=>n!==u.nom);
+ // Un appareil d'une seule phase ne peut pas être ce triphasé : il reste dans la liste, sans être mis en avant.
+ const types={};for(const [t,p] of Object.entries(etat.types))(types[typeU(t)]??=new Set()),p.forEach(x=>types[typeU(t)].add(x));
+ const possible=x=>{const g=bons.find(g=>g.nom===x);return g?phasesV(g.v)===u.phases:types[typeU(x)]?types[typeU(x)].has(n):n===1};
+ const pistes=u.connu?[]:(u.pistes?.length?u.pistes:etat.groupes.find(g=>g.nom===u.nom&&!g.connu)?.pistes||[]).filter(p=>etat.types[p]);
+ const recos=[...new Set(pistes.map(p=>tous_.find(x=>typeU(x)===typeU(p)&&possible(x))||(s=>s[0].toUpperCase()+s.slice(1))(nomT(p))))];
+ return {K,recos,autres:tous_.filter(x=>!recos.includes(x)&&possible(x)),loin:tous_.filter(x=>!recos.includes(x)&&!possible(x))}}
+const poserU=(u,nom)=>envoyer('api/corriger',{tableau:u.tableau,debut:u.debut,appareil:u.connu?u.nom:'',nom});
 let marcheU=[];
-function enMarche(d){const E=$('enmarche'),L=d.marche||[];E.hidden=!d.marche||d.heure-d.ts>120;if(E.hidden)return;marcheU=L;
- const h=L.map((u,i)=>`<div class="usage ${u.connu?'':'inconnu'}">${picto(u.nom,u.connu)}<span><b>${nomU(u)}</b><span class="n">${_t`Depuis ${heureU(u.debut)}, ${duree(Math.max(60,d.ts-u.debut)).replace(' ','\u00a0')}`}<br>${va(u.va)}${u.tableau?', '+X(u.tableau):''}</span>${badgeP(u.phases)}</span>${boutonU(u,i)}</div>`).join('')||`<p class="n">${_t`Aucun gros appareil repéré en ce moment. Les petits restent comptés dans le total.`}</p>`;
- if(E.dataset.h!==h){E.dataset.h=h;$('marche').innerHTML=h}}
-$('marche').onclick=e=>{const b=e.target.closest('[data-u]');if(b)quoiU(marcheU[b.dataset.u])};
+// La même carte sur l'accueil et dans Appareils.
+let vuM='';
+function enMarche(d){const L=d.marche||[],vide=!d.marche||d.heure-d.ts>120;tous('.enmarche').forEach(E=>E.hidden=vide);if(vide)return;marcheU=L;
+ const h=L.map((u,i)=>{const p=etat&&!u.connu?choixU(u).recos[0]:null;return `<div class="usage ${u.connu?'':'inconnu'}">${picto(p||u.nom,u.connu||!!p)}<span><b>${p?_t`Peut-être : ${X(p)}`:nomU(u)}</b><span class="n">${_t`Depuis ${heureU(u.debut)}, ${duree(Math.max(60,d.ts-u.debut)).replace(' ','\u00a0')}`}<br>${va(u.va)}${u.tableau?', '+X(u.tableau):''}</span>${badgeP(u.phases)}</span>${p?`<span class="ouinon"><button type="button" class="fort" data-oui="${i}" data-n="${esc(p)}">${_t`Oui, c'est ça`}</button><button type="button" data-u="${i}">${_t`Autre chose`}</button></span>`:boutonU(u,i)}</div>`}).join('')||`<p class="n">${_t`Aucun gros appareil repéré en ce moment. Les petits restent comptés dans le total.`}</p>`;
+ if(vuM!==h){vuM=h;tous('.encours').forEach(E=>E.innerHTML=h)}}
+tous('.encours').forEach(E=>E.onclick=async e=>{const b=e.target.closest('[data-u]'),o=e.target.closest('[data-oui]');if(b)return quoiU(marcheU[b.dataset.u]);if(!o)return;
+ const u=marcheU[o.dataset.oui];tous('.encours button').forEach(x=>x.disabled=true);o.textContent=_t`Calcul…`;
+ try{await poserU(u,o.dataset.n);await charger()}catch(x){alert(_t`Non enregistré : `+x.message)}vuM=''});
 // « C'était quoi ? » : un choix en un geste, sinon une liste, sinon on ne sait pas.
 async function quoiU(u){if(!u)return;const D=$('saisie');if(!etat)try{etat=await api('api/etat?'+qp())}catch(e){return}
- const ici_=l=>u.tableau?l===u.tableau:!etat.tableaux.includes(l),K=[...etat.groupes.filter(g=>g.connu),...etat.absents],noms=[...new Set(K.map(g=>g.nom))],bas=s=>s.toLowerCase();
- const bons=K.filter(g=>ici_(g.lieu)).map(g=>g.nom),pistes=(etat.groupes.find(g=>g.nom===u.nom&&!g.connu)?.pistes||[]).map(p=>nomT(p)),libres=etat.ranges.filter(n=>!noms.includes(n)&&(!etat.places[n]||ici_(etat.places[n])));
- const rang=n=>pistes.some(p=>bas(p)===bas(nomT(n)))?0:bons.includes(n)?1:2;
- const T=[...new Set([...bons,...libres])].filter(n=>n!==u.nom).sort((a,b)=>rang(a)-rang(b)),duo=u.doute?[u.nom,u.doute]:[],vite=u.doute?duo:T.slice(0,6),reste=T.filter(n=>!vite.includes(n));
+ const {K,recos,autres,loin}=choixU(u),reco=u.doute?null:recos[0],vite=u.doute?[u.nom,u.doute]:[...recos.slice(1),...autres].slice(0,6),reste=[...recos,...autres,...loin].filter(n=>n!==reco&&!vite.includes(n));
  D.innerHTML=`<div class="tetea">${picto(u.nom,u.connu,'geant')}<div><h2>${u.en_cours?_t`C'est quoi ?`:_t`C'était quoi ?`}</h2><p class="n">${quandU(u.debut)}, ${u.en_cours?_t`toujours en marche`:duree(u.fin-u.debut)}<br>${va(u.va)}</p>${badgeP(u.phases)}</div></div>
- ${vite.length?`<div class="choixu">${vite.map(n=>`<button type="button" data-n="${esc(n)}">${picto(n,true)}<span>${X(n)}</span></button>`).join('')}</div>`:''}
- <form style="display:block">${menu('nom',vite.length?_t`Un autre appareil`:_t`Quel appareil ?`,reste)}<p class="n" role="alert"></p><div class="actions"><button class="fort">${_t`Enregistrer`}</button>${u.connu&&!u.doute?`<button type="button" id="saispas">${_t`Je ne sais pas`}</button>`:''}<button type="button" class="fermer">${_t`Annuler`}</button></div></form>
+ ${reco?`<button type="button" class="reco" data-n="${esc(reco)}">${picto(reco,true)}<span><span class="n">${_t`Le plus probable`}</span><b>${X(reco)}</b></span><span class="ok">${_t`Oui, c'est ça`}</span></button>`:''}
+ ${vite.length?`${reco?`<p class="n sinon">${_t`Sinon, choisis :`}</p>`:''}<div class="choixu">${vite.map(n=>`<button type="button" data-n="${esc(n)}">${picto(n,true)}<span>${X(n)}</span></button>`).join('')}</div>`:''}
+ <form style="display:block">${menu('nom',reco||vite.length?_t`Un autre appareil`:_t`Quel appareil ?`,reste)}<p class="n" role="alert"></p><div class="actions"><button class="fort">${_t`Enregistrer`}</button>${u.connu&&!u.doute?`<button type="button" id="saispas">${_t`Je ne sais pas`}</button>`:''}<button type="button" class="fermer">${_t`Annuler`}</button></div></form>
  ${u.connu&&!u.doute?`<p class="n">${_t`Cette utilisation ne sera plus comptée pour ${X(u.nom)}, et l'application en tiendra compte pour les suivantes. Tu pourras annuler dans Appareils.`}</p><button type="button" class="lien" id="retest">${_t`Refaire le test de ${X(u.nom)}`}</button>`:''}`;
  const F=D.querySelector('form'),dire=t=>D.querySelector('[role=alert]').textContent=t,bs=()=>tous('button',D);
- const poser=async nom=>{bs().forEach(b=>b.disabled=true);dire(_t`Calcul…`);try{await envoyer('api/corriger',{tableau:u.tableau,debut:u.debut,appareil:u.connu?u.nom:'',nom});D.close();await charger();return true}catch(e){bs().forEach(b=>b.disabled=false);dire(_t`Non enregistré : `+e.message)}};
+ const poser=async nom=>{bs().forEach(b=>b.disabled=true);dire(_t`Calcul…`);try{await poserU(u,nom);D.close();await charger();return true}catch(e){bs().forEach(b=>b.disabled=false);dire(_t`Non enregistré : `+e.message)}};
  tous('[data-n]',D).forEach(b=>b.onclick=()=>poser(b.dataset.n));D.querySelector('.fermer').onclick=()=>D.close();
  F.onsubmit=e=>{e.preventDefault();const n=brut(F.nom.value.trim());n?poser(n):dire(_t`Choisis un appareil dans la liste.`)};
  if($('saispas'))$('saispas').onclick=()=>poser('');

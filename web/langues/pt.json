@@ -1065,7 +1065,12 @@
 "<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> por mês, <b>{1}</b> por ano",
 "depuis le {0}": "desde {0}",
 "« {0} » est le premier poste : {1} % du coût.": "«{0}» é a primeira parcela: {1} % do custo.",
-"en marche depuis {0}": "ligado há {0}"
+"en marche depuis {0}": "ligado há {0}",
+"Peut-être : {0}": "Talvez: {0}",
+"Oui, c'est ça": "Sim, é isso",
+"Autre chose": "Outra coisa",
+"Le plus probable": "O mais provável",
+"Sinon, choisis :": "Senão, escolhe:"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

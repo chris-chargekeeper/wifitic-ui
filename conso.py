@@ -42,7 +42,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 
 from analyse import (FOND, MAISON, PARIS, PAS, RESTE, TROU, VOLT, actives, analyser, anormal, caler, correction, decouper,
                      en_marche, grille, identifier, lire_signaux, local, minuit,
-                     ressemble, soleil, texte, va)
+                     ressemble, resumer, soleil, texte, va)
 from tarifs import tarif
 
 import acces
@@ -1040,7 +1040,7 @@ def pointe(db, debut, fin, nb):
 def usage(tableau, g, c):
     """Une utilisation d'appareil, telle que la page l'affiche."""
     return {"nom": g["nom"] if g else "", "connu": bool(g and g["connu"]), "tableau": tableau, "debut": c["debut"], "fin": c["fin"], "va": c["va"], "kwh": c["kwh"], "v": [round(x) for x in c["v"]],
-            "phases": "+".join(str(i + 1) for i in actives(c["v"])), "en_cours": c["en_cours"], "doute": c["doute"], "corrige": c["corrige"]}
+            "phases": "+".join(str(i + 1) for i in actives(c["v"])), "en_cours": c["en_cours"], "doute": c["doute"], "corrige": c["corrige"], "pistes": c.get("pistes", [])}
 
 
 JOURS_GARDES = 500                  # jours d'analyses gardés en mémoire, toutes périodes comprises
@@ -1328,8 +1328,19 @@ class Interface:
         if time.time() - self.marche[0] > 15:
             r = max(self.recentes(), key=lambda r: r["jours"], default={"groupes": []})
             longs = [(g["tableau"], g, c) for g in r["groupes"] for c in g["cycles"] if c["en_cours"]]
-            self.marche = time.time(), en_marche(db, t, habitudes=self.habitudes(), longs=longs)
+            L = en_marche(db, t, habitudes=self.habitudes(), longs=longs)
+            self.marche = time.time(), [(n, g, c if g else {**c, "pistes": self.suggerer(db, r["groupes"], n, c)}) for n, g, c in L]
         return self.marche[1]
+
+    @staticmethod
+    def suggerer(db, groupes, tableau, c):
+        """Ce que pourrait être un inconnu en marche : l'avis de la dernière analyse s'il s'est déjà montré, sinon le portrait de cette seule utilisation."""
+        notes = [(e, i) for i, g in enumerate(groupes) if not g["connu"] and g["tableau"] == tableau and (e := ressemble(g["v"], c["v"], 0.15)) is not None]
+        if notes and groupes[min(notes)[1]]["nb"] > 1:
+            return groupes[min(notes)[1]]["pistes"]
+        su = savoir.lire(db)
+        deduits = savoir.appris({n: len(actives(x["v"])) for n, x in appareils.lire(db).items()}, su)
+        return resumer({"nom": "", "connu": False, "tableau": tableau, "v": c["v"], "cycles": [c], "variable": bool(c.get("variable"))}, c["debut"] - 1, su, deduits)["pistes"]
 
     def utilisation(self, tableau, debut, noms):
         """L'utilisation que la page a montrée : (nom de l'appareil ou None, utilisation)."""

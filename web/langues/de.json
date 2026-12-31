@@ -1065,7 +1065,12 @@
 "<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> pro Monat, <b>{1}</b> pro Jahr",
 "depuis le {0}": "seit {0}",
 "« {0} » est le premier poste : {1} % du coût.": "„{0}“ ist der größte Posten: {1} % der Kosten.",
-"en marche depuis {0}": "läuft seit {0}"
+"en marche depuis {0}": "läuft seit {0}",
+"Peut-être : {0}": "Vielleicht: {0}",
+"Oui, c'est ça": "Ja, genau",
+"Autre chose": "Etwas anderes",
+"Le plus probable": "Am wahrscheinlichsten",
+"Sinon, choisis :": "Sonst wähle:"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",
