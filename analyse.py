@@ -161,6 +161,17 @@ class Suiveur:
         return self.vu[2] if self.cour[0] == float("inf") and t - self.vu[0] <= TROU else None
 
 
+def caler(total, phases, nb=3):
+    """Phases d'un Linky en ampères entiers, remises d'accord avec le total.
+
+    Le compteur tronque : chaque phase cache entre 0 et 1 A. Faute de mieux, le manque est partagé à parts égales.
+    """
+    s = sum(phases)
+    if 0 <= total - s <= nb * VOLT:
+        return [p + (total - s) / nb if i < nb else p for i, p in enumerate(phases)]
+    return [p * total / s for p in phases] if s else [total / nb if i < nb else 0 for i in range(3)]
+
+
 def en_watts(points):
     for p in points:
         k = p[4] / p[1] if p and p[1] else 1
@@ -423,10 +434,11 @@ def saut(bas, haut, exact):
     return v if exact else [x * total / sum(v) for x in v]
 
 
-def identifier(db, temps, tableaux):
+def identifier(db, temps, tableaux, eteint=False):
     """Cherche ce qui s'est arrêté puis remis en marche.
 
     `temps` : instants où l'appareil tournait, était éteint, puis tournait de nouveau.
+    `eteint` : l'inverse, il était éteint, tournait, puis était éteint de nouveau.
     """
     marche, arret, reprise = temps
     if not marche < arret < reprise <= marche + 3600:
@@ -442,7 +454,7 @@ def identifier(db, temps, tableaux):
                 continue
             raise
         exact = e1 and e2 and e3
-        x, y = saut(bas, haut, exact), saut(bas, haut2, exact)
+        x, y = (saut(haut, bas, exact), saut(haut2, bas, exact)) if eteint else (saut(bas, haut, exact), saut(bas, haut2, exact))
         if x and y and actives(x) == actives(y) and abs(sum(x) - sum(y)) <= max(40, 0.3 * max(sum(x), sum(y))):
             trouves.append({"tableau": n or "", "v": [(i + j) / 2 for i, j in zip(x, y)]})
         elif (x and sum(x) >= SEUIL) or (y and sum(y) >= SEUIL):

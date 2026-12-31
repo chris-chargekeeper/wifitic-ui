@@ -86,6 +86,9 @@ PY
 correctifs() {      # versions corrigées de Caddy, Mosquitto et Python ; lancé aussi chaque semaine
     docker compose pull -q https broker
     docker compose build -q --pull
+    # La nouvelle version doit au moins démarrer, sinon l'ancienne reste en service.
+    docker compose run --rm -T --no-deps --entrypoint python interface -c 'import sys; sys.path.insert(0, "/app"); import conso' </dev/null || {
+        echo "Mise à jour abandonnée : la nouvelle version ne démarre pas. L'ancienne continue de tourner." >&2; exit 1; }
     docker compose up -d --remove-orphans
     docker image prune -f >/dev/null
 }

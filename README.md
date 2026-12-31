@@ -175,7 +175,7 @@ python3 conso.py importer-releves ~/Downloads/Releve-*.csv
 
 ## Identifier un appareil et choisir son tableau
 
-- **Identifier un appareil** (dans l'interface) : le programme te demande de l'éteindre puis de le rallumer, trouve le saut de puissance et l'associe à son nom. Coche « Démarre doucement » pour une clim ou une pompe à chaleur. Sous 300 VA, il donne la puissance mais ne peut pas suivre l'appareil.
+- **Identifier un appareil** (dans l'interface) : le programme te demande de l'éteindre, de l'allumer puis de l'éteindre encore, montre la courbe en direct, trouve le saut de puissance et l'associe à son nom. L'assistant se lance aussi depuis la fiche d'un appareil dans « Maison ». Coche « Met du temps à démarrer » pour une clim, une pompe à chaleur ou un lave-linge. Sous 300 VA, il donne la puissance mais ne peut pas suivre l'appareil.
 - **Changer de tableau** : modifie le tableau dans la liste des appareils. Les coûts sont recalculés sur toute la période. Si le tableau a un capteur, c'est lui qui fait foi, et le programme signale un appareil rattaché au mauvais endroit.
 
 ## Comment les coûts sont répartis

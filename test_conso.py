@@ -496,6 +496,25 @@ class Assistant(unittest.TestCase):
         self.assertEqual(self.essai((650, 0, 0), perturbe=True)["etat"], "instable")
         self.assertEqual(self.essai((0, 0, 0))["etat"], "rien")
 
+    def test_phases_calees_sur_le_total(self):
+        """Un Linky en ampères entiers tronque chaque phase : le total, lui, est juste."""
+        for total, ph, nb in ((1270, (0, 230, 460), 3), (690, (0, 230, 460), 3), (400, (230, 0, 0), 1), (150, (0, 0, 0), 3), (3000, (230, 230, 230), 3)):
+            x = analyse.caler(total, ph, nb)
+            self.assertAlmostEqual(sum(x), total)
+            if nb == 1:
+                self.assertEqual(x[1:], [0, 0])
+        self.assertEqual([round(x) for x in analyse.caler(1270, (0, 230, 460))], [193, 423, 653])
+
+    def test_depart_eteint(self):
+        """L'assistant part d'un appareil éteint : allumé, puis éteint de nouveau."""
+        db = conso.ouvrir(":memory:")
+        for t in range(J0, J0 + 200, 2):
+            conso.enregistrer(db, t, conso.decoder(trame(app=[150, 150 + (1200 if 75 <= t - J0 < 120 else 0), 150])))
+        r = analyse.identifier(db, [J0 + 60, J0 + 110, J0 + 160], [], True)
+        self.assertEqual((r["etat"], r["phases"]), ("trouve", "2"))
+        self.assertAlmostEqual(r["va"], 1200, delta=30)
+        self.assertEqual(analyse.identifier(db, [J0 + 60, J0 + 110, J0 + 160], [])["etat"], "rien")
+
     def test_mesures_interrompues(self):
         with self.assertRaises(ValueError):
             analyse.identifier(conso.ouvrir(":memory:"), [J0, J0 + 60, J0 + 120], [])
@@ -792,13 +811,22 @@ class Acces(unittest.TestCase):
         self.assertEqual(self.entrer(**{"X-Forwarded-For": "8.8.8.8"})[0], 200)
 
     def test_image_du_serveur_complete(self):
-        garde = Path(conso.ICI, ".dockerignore").read_text().split()
-        for m in ("conso", "acces", "alertes", "analyse", "historique", "imports", "langues", "outils"):
-            self.assertIn(f"!{m}.py", garde)
-        importes = set(re.findall(r"^(?:import|from) (\w+)", Path(conso.__file__).read_text(encoding="utf-8"), re.M))
-        for m in importes:
-            if Path(conso.ICI, f"{m}.py").exists():
-                self.assertIn(f"!{m}.py", garde)
+        """Tout module atteint depuis conso.py, même indirectement, est embarqué dans le conteneur."""
+        garde, embarque = Path(conso.ICI, ".dockerignore").read_text().split(), {}
+        for f in Path(conso.ICI).glob("*.py"):
+            for regle in garde:                                     # la dernière règle qui correspond l'emporte
+                if f.match(regle.lstrip("!")):
+                    embarque[f.stem] = regle.startswith("!")
+        vus, reste = set(), ["conso"]
+        while reste:
+            m = reste.pop()
+            if m in vus or m not in embarque or m == "demo":        # la démonstration ne tourne pas sur le serveur
+                continue
+            vus.add(m)
+            self.assertTrue(embarque[m], m)
+            reste += re.findall(r"^ *(?:import|from) (\w+)", Path(conso.ICI, f"{m}.py").read_text(encoding="utf-8"), re.M)
+        self.assertLessEqual({"traces", "maison", "alertes"}, vus)
+        self.assertFalse(embarque["test_conso"] or embarque["demo"])
 
     def test_session_expiree_et_commande(self):
         mot = acces.generer(self.cfg)
@@ -843,6 +871,13 @@ class MaMaison(unittest.TestCase):
         self.assertEqual({y["nom"] for y in x["ranger"]}, {"Piscine", "Filtration", "Clim", "Forage"})
         x, _ = verifier([])
         self.assertEqual(foyer.repartir(self.arbre, None)["kwh"], 0)
+
+    def test_icone(self):
+        foyer.enregistrer(self.db, [{**self.arbre[0], "icone": None}, {**self.arbre[3], "parent": "m", "icone": "plaque"}, {**self.arbre[6], "icone": "<b>"}], 0)
+        self.assertEqual([n.get("icone") for n in foyer.lire(self.db)["noeuds"]], [None, "plaque", None])
+        foyer.suivre(self.db, "Four", "Four du bas", "")
+        n = next(n for n in foyer.lire(self.db)["noeuds"] if n["id"] == "f")
+        self.assertEqual((n["nom"], n["icone"]), ("Four du bas", "plaque"))
 
     def test_arbres_refuses(self):
         N = self.N

@@ -1,6 +1,6 @@
 """Ma maison : tableaux, secteurs, pièces et appareils, rangés librement en arbre.
 
-L'arbre est une liste de nœuds {id, parent, genre, nom, capteur}, gardée dans les réglages de la base.
+L'arbre est une liste de nœuds {id, parent, genre, nom, capteur, icone}, gardée dans les réglages de la base.
 Chaque kWh est rangé à un seul endroit : la somme de l'arbre et du non réparti est le total du compteur.
 """
 import json
@@ -35,6 +35,8 @@ def verifier(noeuds, capteurs=()):
             raise ValueError("il manque un nom")
         c = n.get("capteur") or (nom if nom in capteurs and n["genre"] != "appareil" else None)
         out[i] = {"id": i, "parent": n.get("parent") or None, "genre": n["genre"], "nom": nom, "capteur": c and str(c)[:40]}
+        if re.fullmatch(r"[a-z]{1,16}", str(n.get("icone") or "")):     # nom d'un dessin de pictos.js ; absent : il suit le nom
+            out[i]["icone"] = n["icone"]
     for n in out.values():
         p, vus = n["parent"], 0
         while p:

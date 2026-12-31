@@ -38,7 +38,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
-from analyse import (FOND, MAISON, PARIS, RESTE, TROU, VOLT, analyser, anormal, decouper, grille, identifier, lire_signaux, local, minuit,
+from analyse import (FOND, MAISON, PARIS, RESTE, TROU, VOLT, analyser, anormal, caler, decouper, grille, identifier, lire_signaux, local, minuit,
                      ressemble, soleil, tarif, texte, va)
 
 import acces
@@ -1011,10 +1011,11 @@ class Interface:
         r = self.analyse(jours, au)
         with self.base() as db:
             premier = db.execute("SELECT min(ts) FROM mesures").fetchone()[0]
-            ranges = [n["nom"] for n in maison.lire(db)["noeuds"] if n["genre"] == "appareil"]
+            places = [n for n in maison.lire(db)["noeuds"] if n["genre"] == "appareil"]
         champs = ("jours", "postes", "par_jour", "variations", "climat", "constats", "bilan", "fond", "nb", "exact", "prix", "tableaux",
                   "lieux", "absents", "energie")
-        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "ranges": ranges, "interrupteurs": self.interrupteurs(),
+        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "ranges": [n["nom"] for n in places],
+                "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
                 "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "pistes", "sur", "indices", "v")}
                             for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:30]]}
@@ -1037,8 +1038,9 @@ class Interface:
                             coupe = None
                         dernier = p[0]
                     x = sommes.setdefault((p[0] - debut) // pas, [[0, 0, 0, 0] for _ in range(1 + len(noms))])[k]
+                    ph = caler(p[1], p[2], r["nb"]) if source is None and not p[3] else p[2]
                     for i in range(3):
-                        x[i] += p[2][i]
+                        x[i] += ph[i]
                     x[3] += 1
         cycles = [{"nom": g["nom"], "tableau": g["tableau"], "debut": c["debut"], "fin": c["fin"], "alerte": anormal(g, c)}
                   for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:30]
@@ -1069,11 +1071,18 @@ class Interface:
                 "relais": bool(self.cfg["mqtt"]["utilisateur"]), "sujet": self.cfg["mqtt"]["sujet"], "hote": self.cfg["hote"], "utilisateur": self.cfg["utilisateur"],
                 "recu": self.recu[1], "copies": self.copies, "aujourdhui": local(t).date().isoformat(), "capteurs": capteurs}
 
-    def direct(self):
+    def direct(self, trace=False):
+        d = self.instant()
+        if trace and "ts" in d:                 # de quoi dessiner la courbe de l'assistant dès l'ouverture
+            with self.base() as db:
+                d["trace"] = db.execute("SELECT ts,total FROM mesures WHERE ts>? ORDER BY ts", (d["ts"] - 180,)).fetchall()
+        return d
+
+    def instant(self):
         with self.base() as db:
             liaison, m = self.liaison(db), historique.position(db, self.cfg)
             haut = round(soleil(time.time(), *((m["latitude"], m["longitude"]) if m else ())), 1)
-            l = db.execute("SELECT ts,total,p1,p2,p3 FROM mesures ORDER BY ts DESC LIMIT 1").fetchone()
+            l = db.execute("SELECT ts,total,p1,p2,p3,exact FROM mesures ORDER BY ts DESC LIMIT 1").fetchone()
             if not l:
                 return {"liaison": liaison, "soleil": haut}
             tabs = {}
@@ -1084,11 +1093,13 @@ class Interface:
             flux = [{"nom": n, "genre": g, "w": w, "p": p} for n, g, w, *p in (
                 db.execute("SELECT nom,genre,w,p1,p2,p3 FROM flux WHERE nom=? ORDER BY ts DESC LIMIT 1", (n,)).fetchone()
                 for n, in db.execute("SELECT DISTINCT nom FROM flux WHERE ts>?", (l[0] - TROU,)).fetchall())]
-        total, phases = l[1], l[2:]
+        total, phases, exact = l[1], list(l[2:5]), bool(l[5])
+        if not exact:
+            phases = caler(total, phases, next((r["nb"] for r in self.recentes()), 3 if any(phases[1:]) else 1))
         if len(flux) > 1 and any(f["genre"] == "reseau" for f in flux):     # le Linky ne voit que l'énergie achetée
             phases = [max(0, sum(f["p"][i] for f in flux)) for i in range(3)]
             total = max(0, sum(f["w"] for f in flux))
-        return {"ts": l[0], "total": total, "phases": phases, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "soleil": haut, "liaison": liaison}
+        return {"ts": l[0], "total": total, "phases": phases, "exact": exact, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "soleil": haut, "liaison": liaison}
 
     def nommer(self, d):
         with self.base() as db:
@@ -1143,7 +1154,7 @@ class Interface:
             raise ValueError("trois instants attendus")
         with self.base() as db:
             noms = [n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux WHERE ts>? AND ts<=?", (temps[0] - TROU, temps[2]))]
-            r = identifier(db, temps, sorted(noms))
+            r = identifier(db, temps, sorted(noms), bool(d.get("eteint")))
         r["deja"] = None
         if r["etat"] == "trouve":
             groupes = next((a["groupes"] for a in self.recentes()), [])
@@ -1477,7 +1488,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
             elif u.path == "/api/base":
                 self.telecharger()
             elif u.path == "/api/direct":
-                self.traiter(ihm.direct)
+                self.traiter(lambda: ihm.direct("trace=1" in u.query))
             else:
                 self.repondre(b"introuvable", 404, "text/plain")
 

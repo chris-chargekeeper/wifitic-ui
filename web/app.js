@@ -61,7 +61,7 @@ async function direct(){
   const L=Object.entries(d.tableaux).map(([n,v])=>[n,v,etat?couleur(n):'--s1']);
   if(L.length)L.push(['Reste de la maison',Math.max(0,d.total-L.reduce((s,x)=>s+x[1],0)),'--g']);else d.phases.slice(0,etat?.jours.length?Math.max(etat.nb,...d.phases.map((p,i)=>p?i+1:1)):3).forEach((p,i)=>L.push(['Phase '+(i+1),p,S[i]]));
   dessiner(d);const G={production:['Solaire',_t`produit`,''],batterie:['Batterie',_t`se décharge`,_t`se charge`],reseau:['Réseau',_t`achat`,_t`injection`]},FL=(d.flux||[]).map(f=>[G[f.genre][0],Math.abs(f.w),Math.abs(f.w)<20?_t`au repos`:G[f.genre][f.w>=0?1:2]]);
-  $('jauges').innerHTML=FL.map(([n,w,s])=>`<div class="puce">${picto(n,true,'petit')}<span>${X(n)}, ${s}<b>${va(w).replace('VA','W')}</b></span></div>`).join('')+L.map(([n,p])=>`<div class="puce">${/^Phase/.test(n)?'':picto(n,true,'petit')}<span>${X(n)}<b>${va(p)}</b></span></div>`).join('');
+  $('jauges').innerHTML=FL.map(([n,w,s])=>`<div class="puce">${picto(n,true,'petit')}<span>${X(n)}, ${s}<b>${va(w).replace('VA','W')}</b></span></div>`).join('')+L.map(([n,p])=>`<div class="puce">${/^Phase/.test(n)?'':picto(n,true,'petit')}<span>${X(n)}<b>${/^Phase/.test(n)&&d.exact===false?'≈ '+va(Math.round(p/10)*10):va(p)}</b></span></div>`).join('');
   const actif=(c,...t)=>document.querySelector(c)?.classList.toggle('marche',L.some(([n,p])=>t.includes(typePicto(n))&&p>300));actif('.s-pac','pac','clim');actif('.s-piscine','piscine','filtration');actif('.s-auto','voiture','borne')
  }catch(e){$('quand').textContent=_t`Programme injoignable`;voyant({niveau:'panne',titre:_t`Ma conso est arrêtée`,detail:_t`L'application ne répond plus sur l'ordinateur qui la fait tourner. Le WifiTIC n'est pas en cause, et tes données sont conservées.`,arret:true,capteurs:[]})}}
 
@@ -69,7 +69,7 @@ async function charger(){
  if(ici==='M'){etat=null;return chargerM()}
  if(vierge)return;
  const n=++demandeEtat;document.querySelector('main').classList.add('charge');
- try{const e=await api('api/etat?'+qp());if(n!==demandeEtat)return;etat=e;afficher();direct();
+ try{const e=await api('api/etat?'+qp());if(n!==demandeEtat)return;etat=e;ICONES=e.icones;afficher();direct();
   const js=etat.jours.map(j=>j.jour);if(!js.includes(jour))jour=js.at(-1);if(jour)await chargerJour()
  }catch(e){$('attente').hidden=false;$('attente').textContent=_t`Analyse impossible : `+e.message}
  finally{if(n===demandeEtat)document.querySelector('main').classList.remove('charge')}}
@@ -221,40 +221,74 @@ function modifier(g){const D=$('saisie');
  const o=D.querySelector('.oubli');if(o)o.onclick=()=>confirm(_t`Oublier « ${g.nom} » ? Ses mesures sont conservées, il redeviendra un appareil à identifier.`)&&agir('api/oublier',{nom:g.nom});
  D.showModal()}
 
-// Assistant : on éteint puis on rallume l'appareil, et le programme cherche ce qui a bougé.
+// Assistant : on éteint l'appareil, on l'allume, on l'éteint de nouveau, et le programme cherche ce qui a bougé.
+// La trace défile en direct pour que l'on voie soi-même la marche apparaître.
 let essai=0;
-function assistant(){
- const D=$('assist'),n=++essai,vivant=()=>n===essai&&D.open;let nom='',lieu='Maison',lent=false,temps=[];
+const TRACE=100;    // s visibles
+function dessinTrace(E,P,bas,t){const W=480,H=150,B=H-8,vus=P.filter(p=>p[0]>t-TRACE-70);if(!vus.length){E.innerHTML='';return}
+ const m=Math.max(500,...vus.map(p=>p[1]))*1.15,x=s=>W-14-(t-s)/TRACE*(W-14),y=v=>B-v/m*(B-26);let d='',av=null;
+ for(const p of vus){d+=av===null?`M${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`:`H${x(p[0]).toFixed(1)}V${y(p[1]).toFixed(1)}`;av=p[1]}
+ const X=x(t),Y=y(av),saut=bas===null?0:av-bas;d+=`H${X.toFixed(1)}`;
+ E.innerHTML=`<defs><linearGradient id="gtrace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--s1)" stop-opacity=".38"/><stop offset="1" stop-color="var(--s1)" stop-opacity="0"/></linearGradient></defs><path d="${d}V${B}H${x(vus[0][0]).toFixed(1)}Z" fill="url(#gtrace)"/><path d="${d}" fill="none" stroke="var(--s1)" stroke-width="3" stroke-linejoin="round"/>`+
+  (bas===null?'':`<line x1="0" x2="${W}" y1="${y(bas)}" y2="${y(bas)}" stroke="var(--t2)" stroke-dasharray="4 5"/>`)+
+  (saut>=SAUTMIN?`<line x1="${X}" x2="${X}" y1="${y(bas)}" y2="${Y}" stroke="var(--s6)" stroke-width="4" stroke-linecap="round"/><text x="${X-12}" y="${Math.max(18,Y-10)}" text-anchor="end" class="sautv">+${va(saut)}</text>`:'')+
+  `<circle class="onde" cx="${X}" cy="${Y}" r="6" fill="var(--s1)"/><circle cx="${X}" cy="${Y}" r="6" fill="var(--s1)" stroke="var(--carte)" stroke-width="2.500"/>`}
+const SAUTMIN=230;
+// L'interrupteur montre le geste à faire ; le câble s'anime quand l'appareil doit consommer.
+const geste=(nom,marche)=>`<div class="geste ${marche===null?'fini':marche?'marche':'arret'}" aria-hidden="true">${picto(nom,true,'geant')}<svg viewBox="0 0 120 20"><path class="cable" d="M2 10H118"/><path class="courant" d="M2 10H118"/></svg><span class="inter"><i></i></span></div>`;
+async function assistant(cible=null){
+ const D=$('assist'),n=++essai,vivant=()=>n===essai&&D.open;let nom=cible?.nom||'',lieu=cible?.lieu||'Maison',lent=false,temps=[],points=[],bas=null,decal=0,compte=0;
+ const cadre=(etape,corps)=>{const trace=etape>0;
+  if(!D.querySelector('.tracevue')||!trace)D.innerHTML=`<div id="acorps"></div>${trace?`<figure class="tracevue"><figcaption><span>${_t`Puissance de la maison, en direct`}</span><b id="tval"></b></figcaption><svg viewBox="0 0 480 150" role="img" aria-label="${_t`Puissance de la maison, en direct`}"></svg></figure>`:''}<div id="abas"></div>`;
+  $('acorps').innerHTML=(trace?`<ol class="etapes">${[_t`Éteindre`,_t`Allumer`,_t`Éteindre`,_t`Résultat`].map((t,i)=>`<li class="${i+1<etape?'faite':i+1===etape?'ici':''}" ${i+1===etape?'aria-current="step"':''}>${t}</li>`).join('')}</ol>`:'')+corps};
+ const bas_=h=>{$('abas').innerHTML=inter()+`<div class="actions">${h}<button type="button" class="fermer">${_t`Annuler`}</button></div>`;brancher()};
  const inter=()=>etat.interrupteurs.length?`<p class="n">${_t`Maison fictive, actionne ici :`}</p><div class="actions" style="margin-top:4px">${etat.interrupteurs.map(x=>`<button type="button" data-int="${esc(x.nom)}">${esc(x.nom)}${DP}${x.marche?_t`allumé`:_t`éteint`}</button>`).join('')}</div>`:'';
- const montrer=h=>{D.innerHTML=h;const f=D.querySelector('.fermer');if(f)f.onclick=()=>D.close();
+ const brancher=()=>{const f=D.querySelector('.fermer');if(f)f.onclick=()=>D.close();
   D.querySelectorAll('[data-int]').forEach(b=>b.onclick=async()=>{const x=etat.interrupteurs.find(x=>x.nom===b.dataset.int);etat.interrupteurs=(await envoyer('api/interrupteur',{nom:x.nom,marche:!x.marche})).interrupteurs;
    D.querySelectorAll('[data-int]').forEach(b=>{b.textContent=b.dataset.int+DP+(etat.interrupteurs.find(x=>x.nom===b.dataset.int).marche?_t`allumé`:_t`éteint`)})})};
- const erreur=e=>vivant()&&(montrer(`<h2>${_t`Identification interrompue`}</h2><p>${esc(e.message)}</p><div class="actions"><button class="fort" id="re">${_t`Recommencer`}</button><button class="fermer">${_t`Fermer`}</button></div>`),$('re').onclick=debut);
- const noter=async()=>{const d=await api('api/direct');if(!d.ts||d.heure-d.ts>90)throw new Error(_t`Le compteur ne transmet plus de mesures.`);temps.push(d.heure)};
- const attendre=async(s,t)=>{for(;s>0;s--){if(!vivant())return false;montrer(`<h2>${t}</h2><p class="compte" role="timer">${s} s</p><p class="n">${_t`N'allume et n'éteins rien d'autre.`}</p><div class="actions"><button class="fermer">${_t`Annuler`}</button></div>`);await new Promise(r=>setTimeout(r,1000))}return vivant()};
- function debut(){temps=[];
-  montrer(`<h2>${_t`Identifier un appareil`}</h2><p>${_t`Allume l'appareil et laisse-le tourner normalement, une minute au moins. Évite de lancer autre chose pendant l'essai.`}</p><form id="f1" style="display:block"><label>${_t`Nom`}<input name="nom" maxlength="40" required value="${esc(nom)}" placeholder="${_t`Clim chambre`}"></label>${menu('lieu',_t`Tableau, si tu le connais`,lieuxConnus(),nomT(lieu))}<label><input type="checkbox" name="lent" ${lent?'checked':''} >${_t` Démarre doucement (clim, pompe à chaleur)`}</label>${inter()}<div class="actions"><button class="fort">${_t`Il tourne, commencer`}</button><button type="button" class="fermer">${_t`Annuler`}</button></div></form>`);
-  $('f1').onsubmit=async e=>{e.preventDefault();const f=e.target;nom=f.nom.value.trim();lieu=brut(f.lieu.value.trim())||'Maison';lent=f.lent.checked;if(!nom)return;
-   try{await noter();etape(_t`Éteins`,_t`C'est éteint`,20,()=>etape(_t`Rallume`,_t`C'est rallumé`,lent?240:20,resultat))}catch(err){erreur(err)}}}
- function etape(verbe,bouton,s,suite){
-  montrer(`<h2>${_t`${verbe} « ${esc(nom)} » maintenant`}</h2><p>${_t`Puis confirme aussitôt.`}</p>${inter()}<div class="actions"><button class="fort" id="fait">${bouton}</button><button class="fermer">${_t`Annuler`}</button></div>`);
-  $('fait').onclick=async()=>{try{if(await attendre(s,_t`Mesure en cours`)){await noter();await suite()}}catch(err){erreur(err)}}}
+ const simple=(titre,corps,h)=>{D.innerHTML=`<h2>${titre}</h2>${corps}<div class="actions">${h}<button type="button" class="fermer">${_t`Fermer`}</button></div>`;brancher();if($('re'))$('re').onclick=debut};
+ const erreur=e=>vivant()&&simple(_t`Identification interrompue`,`<p>${esc(e.message)}</p>`,`<button class="fort" id="re">${_t`Recommencer`}</button>`);
+ const lire=async()=>{const d=await api('api/direct?trace=1');if(!d.ts||d.heure-d.ts>90)throw new Error(_t`Le compteur ne transmet plus de mesures.`);decal=d.heure-Date.now()/1000;
+  const vus=new Map(points.map(p=>[p[0],p]));d.trace.forEach(p=>vus.set(p[0],p));points=[...vus.values()].sort((a,b)=>a[0]-b[0]).slice(-400);return d};
+ const ensuite=ms=>new Promise(r=>setTimeout(r,ms));
+ // La lecture et le dessin tournent tant que la fenêtre est ouverte ; le tracé glisse entre deux mesures.
+ const suivre=async()=>{while(vivant()){try{await lire()}catch(e){}await ensuite(1500)}};
+ const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;let image=0;
+ const animer=t=>{if(!vivant())return;if(t-image>(calme?1500:60)){image=t;const E=D.querySelector('.tracevue svg');if(E&&points.length){dessinTrace(E,points,bas,Date.now()/1000+decal);$('tval').textContent=va(points.at(-1)[1])}}requestAnimationFrame(animer)};
+ function debut(){temps=[];bas=null;D.innerHTML='';
+  cadre(0,`${cible?`<div class="tetea">${picto(nom,true,'geant')}<div><h2>${_t`Identifier « ${esc(nom)} »`}</h2><p class="n">${_t`On l'éteint, on l'allume, puis on l'éteint encore. Sa trace apparaît en direct.`}</p></div></div>`:`<h2>${_t`Identifier un appareil`}</h2><p>${_t`On l'éteint, on l'allume, puis on l'éteint encore. Sa trace apparaît en direct.`}</p>`}<form id="f1" style="display:block">${cible?'':`<label>${_t`Nom`}<input name="nom" maxlength="40" required value="${esc(nom)}" placeholder="${_t`Clim chambre`}"></label>${menu('lieu',_t`Tableau, si tu le connais`,lieuxConnus(),nomT(lieu))}`}<label><input type="checkbox" name="lent" ${lent?'checked':''}>${_t` Met du temps à démarrer (clim, pompe à chaleur, lave-linge)`}</label><p class="n">${_t`N'allume et n'éteins rien d'autre pendant l'essai.`} ${_t`Compte environ deux minutes.`}</p></form>`);
+  $('abas').innerHTML=`<div class="actions"><button class="fort" form="f1">${_t`Commencer`}</button><button type="button" class="fermer">${_t`Annuler`}</button></div>`;brancher();
+  $('f1').onsubmit=async e=>{e.preventDefault();const f=e.target;if(!cible){nom=f.nom.value.trim();lieu=brut(f.lieu.value.trim())||'Maison'}lent=f.lent.checked;if(!nom)return;
+   try{await lire();demander(1)}catch(err){erreur(err)}}}
+ const ETAPES={1:{marche:false,titre:()=>_t`Éteins complètement « ${esc(nom)} »`,aide:()=>_t`Coupe-le pour de bon, pas seulement en veille.`,bouton:()=>_t`C'est éteint`,s:()=>lent?60:20},
+  2:{marche:true,titre:()=>_t`Maintenant, allume-le`,aide:()=>_t`À pleine puissance si tu peux : la courbe doit monter.`,bouton:()=>_t`C'est allumé`,s:()=>lent?240:20},
+  3:{marche:false,titre:()=>_t`Éteins-le une dernière fois`,aide:()=>_t`On vérifie que la courbe redescend d'autant.`,bouton:()=>_t`C'est éteint`,s:()=>lent?60:20}};
+ function demander(k){const E=ETAPES[k];
+  cadre(k,`${geste(nom,E.marche)}<h2>${E.titre()}</h2><p class="n">${E.aide()}</p>`);bas_(`<button class="fort" id="fait">${E.bouton()}</button>`);
+  $('fait').onclick=async()=>{try{if(await mesurer(k,E)){temps.push((await lire()).heure);if(k===1)bas=milieu(12);k<3?demander(k+1):await resultat()}}catch(err){erreur(err)}}}
+ const milieu=s=>{const t=Date.now()/1000+decal,L=points.filter(p=>p[0]>=t-s).map(p=>p[1]).sort((a,b)=>a-b);return L.length?L[L.length>>1]:points.at(-1)[1]};
+ async function mesurer(k,E){const total=E.s();cadre(k,`${geste(nom,E.marche)}<h2>${_t`Mesure en cours`}</h2><p class="n" id="vu">${_t`N'allume et n'éteins rien d'autre.`}</p><div class="jauge" role="progressbar" aria-label="${_t`Mesure en cours`}"><i style="animation-duration:${total}s"></i></div><p class="n" id="reste"></p>`);bas_('');
+  for(let s=total;s>0;s--){if(!vivant())return false;$('reste').textContent=_t`Encore ${s} s`;const d=bas===null?0:points.at(-1)[1]-bas;
+   if(k===2&&d>=SAUTMIN){$('vu').innerHTML=`<b class="bien">✓ ${_t`On le voit : +${va(d)}`}</b>`}else if(k===3&&d<SAUTMIN)$('vu').innerHTML=`<b class="bien">✓ ${_t`La courbe est redescendue`}</b>`;await ensuite(1000)}
+  return vivant()}
  async function resultat(){
-  const r=await envoyer('api/identifier',{temps});if(!vivant())return;
-  const pb={rien:_t`Aucun changement net n'a été vu. L'appareil consomme peut-être trop peu, ou il ne s'était pas vraiment arrêté.`,instable:_t`L'arrêt et le redémarrage ne se ressemblent pas : un autre appareil a sans doute changé en même temps, ou celui-ci démarre doucement.`,plusieurs:_t`Deux tableaux ont bougé en même temps : impossible de trancher.`}[r.etat];
-  if(pb){montrer(`<h2>${_t`Pas de résultat sûr`}</h2><p>${pb}</p><div class="actions"><button class="fort" id="re">${_t`Recommencer`}</button><button class="fermer">${_t`Fermer`}</button></div>`);$('re').onclick=debut;return}
+  const r=await envoyer('api/identifier',{temps,eteint:true});if(!vivant())return;
+  const pb={rien:_t`Aucun changement net n'a été vu. L'appareil consomme peut-être trop peu, ou il ne s'était pas vraiment arrêté.`,instable:_t`La mise en marche et l'arrêt ne se ressemblent pas : un autre appareil a sans doute changé en même temps, ou celui-ci démarre doucement.`,plusieurs:_t`Deux tableaux ont bougé en même temps : impossible de trancher.`}[r.etat];
+  if(pb){simple(_t`Pas de résultat sûr`,`<p>${pb}</p>`,`<button class="fort" id="re">${_t`Recommencer`}</button>`);return}
   const ph=r.phases.length>1?_t`phases ${r.phases.replaceAll('+',', ')}`:_t`phase ${r.phases}`,ou=r.tableau||lieu,L=[];
   if(r.tableau)L.push(r.tableau===lieu?_t`Le capteur confirme qu'il est sur le tableau ${esc(r.tableau)}.`:_t`Le capteur montre qu'il est sur le tableau <b>${esc(r.tableau)}</b>, pas sur ${esc(lieu)}. Ce sera corrigé.`);
   else if(etat.tableaux.includes(lieu)){L.push(_t`Il n'est pas sur le tableau ${esc(lieu)} : son capteur n'a rien vu. Il sera rattaché à Maison.`)}
   if(!r.suivi)L.push(_t`C'est trop faible pour être suivi automatiquement (il faut au moins 300 VA). Il restera dans la consommation permanente ou non identifiée.`);
   else if(r.deja&&r.deja.connu&&r.deja.nom!==nom)L.push(_t`Attention : ce signal ressemble à « ${esc(r.deja.nom)} ». Les deux seront confondus.`);
-  else if(r.deja&&!r.deja.connu)L.push(_t`Il correspond au groupe ${esc(r.deja.nom)}, déjà vu ${r.deja.nb} fois : son historique sera repris.`);
-  montrer(`<h2>${_t`« ${esc(nom)} » : ${va(r.va)}, ${ph}`}</h2>${L.map(l=>`<p>${l}</p>`).join('')}<p class="n">${_t`Cela correspond-il à l'appareil ?`}</p><div class="actions">${r.suivi?`<button class="fort" id="ok">${_t`Oui, enregistrer`}</button>`:''}<button id="re">${_t`Recommencer`}</button><button class="fermer">${_t`Fermer`}</button></div>`);
+  else if(r.deja&&!r.deja.connu)L.push(_t`Il correspond à « ${X(r.deja.nom)} », déjà vu ${r.deja.nb} fois : son historique sera repris.`);
+  cadre(4,`${geste(nom,null)}<h2>${_t`« ${esc(nom)} » : ${va(r.va)}, ${ph}`}</h2>${L.map(l=>`<p>${l}</p>`).join('')}<p class="n">${_t`Cela correspond-il à l'appareil ?`}</p>`);
+  $('abas').innerHTML=`<div class="actions">${r.suivi?`<button class="fort" id="ok">${_t`Oui, enregistrer`}</button>`:''}<button id="re">${_t`Recommencer`}</button><button class="fermer">${_t`Fermer`}</button></div>`;brancher();
   $('re').onclick=debut;
   if(r.suivi)$('ok').onclick=async()=>{$('ok').disabled=true;$('ok').textContent=_t`Calcul…`;const connu=[...etat.groupes.filter(g=>g.connu),...etat.absents].some(g=>g.nom===nom);
    const place=r.tableau||(etat.tableaux.includes(ou)?'Maison':ou);
    try{await envoyer('api/nommer',{nom,ancien:connu?nom:null,v:r.deja&&!r.deja.connu?r.deja.v:r.v,tableau:place});D.close();await charger()}catch(err){erreur(err)}}}
- D.showModal();debut()}
+ D.innerHTML=`<p class="n">${_t`Calcul…`}</p>`;D.showModal();
+ try{if(!etat)etat=await api('api/etat?'+qp());if(!vivant())return;debut();suivre();requestAnimationFrame(animer)}catch(e){erreur(e)}}
 $('ident').onclick=()=>etat&&assistant();
 
 function choisir(v){vue=v;presse('vue',v);if(dernier)courbe(dernier)}

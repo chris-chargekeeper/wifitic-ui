@@ -62,7 +62,10 @@ const AUTRES=[[/solar|fotovolt|\bpaine(l|is)\b|солнечн|太阳能|光伏|�
  [/\boven|horno|\bforno|backofen|\bofen|духов|烤箱|ओवन|فرن/,'four'],[/\bhob\b|cooktop|stove|vitroceramic|fornell|piano cottura|kochfeld|\bherd\b|плита|电磁炉|灶|चूल्हा|इंडक्शन|موقد/,'plaque'],
  [/coffee|kettle|hervidor|bollitore|wasserkocher|kaffee|cafetera|чаиник|кофе|咖啡|水壶|केतली|कॉफ़ी|قهوة|غلاي/,'cafe'],[/light|lamp|\bluz|\bluce|\bluci|licht|ilumina|свет|освещ|灯|बत्ती|लाइट|اضاء|إضاءة|مصباح/,'eclairage'],
  [/computer|server|router|ordenador|rechner|компьютер|сервер|电脑|路由|कंप्यूटर|حاسوب/,'informatique'],[/телевиз|电视|टीवी|تلفاز|تلفزيون|fernseh/,'ecran'],[/\bbike|bicicl|fahrrad|велосипед|自行车|साइकिल|دراجة/,'velo'],[/\bgate\b|garaje|cancello|\btor\b|portao|гараж|车库|गैराज|مرآب/,'garage'],[/pump|\bbomba|\bpompa|насос|水泵|पंप|مضخ/,'filtration']];
-const typePicto=(nom,connu=true)=>{if(!connu)return 'inconnu';const s=String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return ([...REGLES,...AUTRES].find(([e])=>e.test(s))||[0,'prise'])[1]};
+// ICONES : ce que l'utilisateur a choisi pour un appareil ; sinon l'icône suit le nom.
+let ICONES={};
+const typePicto=(nom,connu=true)=>!connu?'inconnu':PICTOS[ICONES[nom]]?ICONES[nom]:typeNom(nom);
+const typeNom=nom=>{const s=String(nom).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();return ([...REGLES,...AUTRES].find(([e])=>e.test(s))||[0,'prise'])[1]};
 const picto=(nom,connu=true,plus='')=>pictoType(typePicto(nom,connu),plus);
 const pictoType=(type,plus='')=>{const [ton,d]=PICTOS[type];return `<span class="picto ${ton} ${plus}" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor">${d}</svg></span>`};
 

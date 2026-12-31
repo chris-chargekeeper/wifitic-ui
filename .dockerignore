@@ -1,6 +1,12 @@
 *
-!*.py
-test_conso.py
-demo.py
+!acces.py
+!alertes.py
+!conso.py
+!analyse.py
+!historique.py
+!imports.py
+!langues.py
+!maison.py
+!outils.py
 !web
 !web/**
