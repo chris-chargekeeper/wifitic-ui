@@ -98,26 +98,32 @@ def indices(v, cs, locale=datetime.fromtimestamp):
     return i
 
 
-def classer(i):
-    """[(appareil, part de vraisemblance)], du plus probable au moins probable."""
+def vraisemblances(i, non=(), oui=()):
+    """{appareil: accord avec la trace}, comparable d'une trace à l'autre. `non` : écartés, `oui` : nombre de phases confirmé."""
     notes = {}
     for nom, p in PORTRAITS.items():
-        if i["phases"] not in p["phases"] or nom.endswith(" ") and "reprise" not in i:
+        if nom.strip() in non or i["phases"] not in p["phases"] or nom.endswith(" ") and "reprise" not in i:
             continue
-        note = RARES.get((nom, i["phases"]), 1.0)
+        note = 1.0 if nom in oui else RARES.get((nom, i["phases"]), 1.0)
         for k, bornes in p.items():
             if k != "phases" and k in i:
                 note *= accord(i[k], bornes)
         nom = nom.strip()
         notes[nom] = max(note, notes.get(nom, 0))
+    return notes
+
+
+def classer(i, non=(), oui=()):
+    """[(appareil, part de vraisemblance)], du plus probable au moins probable."""
+    notes = vraisemblances(i, non, oui)
     total = sum(notes.values()) + FOND
     return sorted(((n, x / total) for n, x in notes.items()), key=lambda x: -x[1])
 
 
-def deviner(v, cs, locale=datetime.fromtimestamp):
+def deviner(v, cs, locale=datetime.fromtimestamp, non=(), oui=()):
     """(noms possibles, assez sûr ou non, indices)."""
     i = indices(v, cs, locale)
-    L = classer(i)
+    L = classer(i, non, oui)
     noms = [n for n, p in L if p >= max(0.12, 0.25 * L[0][1])][:3]
     sur = bool(noms) and i["nb"] >= 5 and L[0][1] >= 0.7
     return noms[:1] if sur else noms, sur, i

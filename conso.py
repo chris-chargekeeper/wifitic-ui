@@ -53,6 +53,8 @@ import imports
 import langues
 import maison
 import outils
+import savoir
+import traces
 from langues import T
 
 ICI = Path(__file__).resolve().parent
@@ -424,6 +426,7 @@ def ouvrir(chemin):
     historique.ajouter_colonne(db, "liaison", "souscrit", "REAL")
     historique.creer_tables(db)
     corrections.creer_tables(db)
+    savoir.creer_table(db)
     return db
 
 
@@ -1021,7 +1024,7 @@ def pointe(db, debut, fin, nb):
 
 def usage(tableau, g, c):
     """Une utilisation d'appareil, telle que la page l'affiche."""
-    return {"nom": g["nom"] if g else "", "connu": bool(g and g["connu"]), "tableau": tableau, "debut": c["debut"], "fin": c["fin"], "va": c["va"], "kwh": c["kwh"],
+    return {"nom": g["nom"] if g else "", "connu": bool(g and g["connu"]), "tableau": tableau, "debut": c["debut"], "fin": c["fin"], "va": c["va"], "kwh": c["kwh"], "v": [round(x) for x in c["v"]],
             "phases": "+".join(str(i + 1) for i in actives(c["v"])), "en_cours": c["en_cours"], "doute": c["doute"], "corrige": c["corrige"]}
 
 
@@ -1082,11 +1085,13 @@ class Interface:
             vente = historique.revente(db)
             noeuds = {n["id"]: n for n in maison.lire(db)["noeuds"]}
             places = [n for n in noeuds.values() if n["genre"] == "appareil"]
-            faites, doubles = appareils.corrigees(db)[:30], appareils.doublons(db)
+            faites, doubles, su = appareils.corrigees(db)[:30], appareils.doublons(db), savoir.lire(db)
+            deduits = savoir.appris({n: len(actives(x["v"])) for n, x in appareils.lire(db).items()}, su)
         champs = ("jours", "postes", "par_jour", "variations", "climat", "constats", "bilan", "fond", "nb", "exact", "prix", "tableaux",
                   "lieux", "absents", "energie", "pointe", "periodes")
         r = {**r, "energie": r["energie"] and {**r["energie"], "vendu": r["energie"]["injecte"] * vente if vente else None}}
-        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "corrections": faites, "doublons": doubles, "ranges": [n["nom"] for n in places],
+        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "corrections": faites, "doublons": doubles, "savoir": su, "deduits": [{"type": t, "genre": str(n), "nom": nom} for t, (n, nom) in deduits.items()],
+                "types": {t: list(p["phases"]) for t, p in traces.PORTRAITS.items() if not t.endswith(" ")}, "ranges": [n["nom"] for n in places],
                 "places": {n["nom"]: maison.branche(n, noeuds) for n in places},
                 "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
@@ -1346,6 +1351,15 @@ class Interface:
                 self.meme_signal(db, avec, lieu, str(d.get("tableau") or ""))
                 with db:
                     appareils.absorber_inconnu(db, avec, v, bool(d.get("variable")))
+        return self.oublier_analyse()
+
+    def apprendre(self, d):
+        """« Ce n'est pas ça » : ce que l'utilisateur sait de sa maison ; `oublier` retire une réponse."""
+        with self.base() as db, db:
+            if d.get("oublier"):
+                savoir.retirer(db, int(d["oublier"]))
+            else:
+                savoir.poser(db, str(d["type"]), str(d["genre"]), d.get("v"), str(d.get("tableau") or ""))
         return self.oublier_analyse()
 
     @staticmethod
@@ -1751,7 +1765,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
                     return self.refus("fichier vide ou de plus de 30 Mo")
                 octets, choix = self.rfile.read(taille), {k: v[0] for k, v in parse_qs(u.query).items()}
                 return self.traiter(lambda: ihm.importer(octets, choix or None))
-            actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/corriger": ihm.corriger, "/api/fusionner": ihm.fusionner, "/api/identifier": ihm.identifier,
+            actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/corriger": ihm.corriger, "/api/fusionner": ihm.fusionner, "/api/savoir": ihm.apprendre, "/api/identifier": ihm.identifier,
                        "/api/saisir": ihm.saisir, "/api/cle": ihm.changer_cle,
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
                        "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes, "/api/maison": ihm.ranger}

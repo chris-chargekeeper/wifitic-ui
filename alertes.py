@@ -305,7 +305,7 @@ def reconnaitre(db, tableau, v, groupes=()):
             notes.append((min(proches), nom))
     if notes:
         return [n for _, n in sorted(notes)[:2]], None
-    pistes = [(e, g["piste"]) for g in groupes if not g["connu"] and g["tableau"] == tableau and g["nb"] >= 2
+    pistes = [(e, g["piste"]) for g in groupes if not g["connu"] and g["piste"] and g["tableau"] == tableau and g["nb"] >= 2
               and (e := ressemble(g["v"], v, 0.15)) is not None]
     return [], min(pistes)[1] if pistes else None
 

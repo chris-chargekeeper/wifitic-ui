@@ -98,6 +98,22 @@ async function quoiU(u){if(!u)return;const D=$('saisie');if(!etat)try{etat=await
  if($('saispas'))$('saispas').onclick=()=>poser('');
  if($('retest'))$('retest').onclick=async()=>{const lieu=K.find(g=>g.nom===u.nom)?.lieu;if(await poser(''))assistant({nom:u.nom,lieu})};
  D.showModal()}
+// Ce que l'utilisateur sait de sa maison : une réponse écarte la suggestion partout où elle est impossible.
+const enseignables=g=>g.connu?[]:g.pistes.filter(p=>etat.types[p]);
+const memoire=async(d,D)=>{try{await envoyer('api/savoir',d);D?.close();await charger()}catch(e){D?D.querySelector('[role=alert]').textContent=e.message:alert(e.message)}};
+function ecarter(g,p){const D=$('saisie'),P=enseignables(g);p=p||P[0];const n=g.phases.split('+').length,autre=n===1?3:n===3?1:0,ph=multi()&&etat.types[p].includes(autre);
+ D.innerHTML=`<h2>${_t`Pourquoi ce n'est pas ça ?`}</h2>${P.length>1?`<div class="puces">${P.map(x=>`<button type="button" data-p="${esc(x)}" aria-pressed="${x===p}">${X(x)}</button>`).join('')}</div>`:`<p class="n" style="margin-bottom:14px"><b>${X(p)}</b></p>`}
+ <div class="listeu">${ph?`<button type="button" data-r="${autre}"><span><b>${autre===3?_t`Chez moi, c'est du triphasé`:_t`Chez moi, c'est du monophasé`}</b><span class="n">${autre===3?_t`Ne plus le proposer pour un appareil monophasé.`:_t`Ne plus le proposer pour un appareil triphasé.`}</span></span></button>`:''}
+ <button type="button" data-r="absent"><span><b>${_t`Je n'en ai pas`}</b><span class="n">${_t`Ne plus jamais le proposer.`}</span></span></button>
+ <button type="button" data-r="pas"><span><b>${_t`J'en ai, mais ce n'est pas celui-ci`}</b><span class="n">${_t`Ne plus le proposer pour ce signal.`}</span></span></button></div>
+ <p class="n" role="alert"></p><div class="actions"><button type="button" class="fermer">${_t`Annuler`}</button></div>`;
+ D.querySelector('.fermer').onclick=()=>D.close();tous('[data-p]',D).forEach(b=>b.onclick=()=>ecarter(g,b.dataset.p));
+ tous('[data-r]',D).forEach(b=>b.onclick=()=>{tous('button',D).forEach(x=>x.disabled=true);memoire({type:p,genre:b.dataset.r,v:g.v,tableau:g.tableau},D).finally(()=>tous('button',D).forEach(x=>x.disabled=false))});
+ if(!D.open)D.showModal()}
+function appris(){const L=etat.savoir,A=etat.deduits,dit=k=>k.genre==='3'?_t`En triphasé chez toi`:k.genre==='1'?_t`En monophasé chez toi`:k.genre==='absent'?_t`Tu n'en as pas`:_t`Pas l'appareil de ${va(k.v.reduce((a,b)=>a+b,0))}`+(multi()?', '+phasesU(k.v.map((x,i)=>x>=.25*Math.max(...k.v)?i+1:0).filter(Boolean).join('+')):'');
+ $('blocsu').hidden=!L.length&&!A.length;$('titresu').textContent=_t`Ce que l'application a appris de ta maison (${L.length+A.length})`;
+ $('savoir').innerHTML=L.map(k=>`<div class="usage">${picto(k.type,true)}<span><b>${X(k.type)}</b><span class="n">${dit(k)}</span></span><button type="button" data-s="${k.id}">${_t`Oublier`}</button></div>`).join('')+A.map(k=>`<div class="usage">${picto(k.type,true)}<span><b>${X(k.type)}</b><span class="n">${dit(k)}. ${_t`Appris grâce à « ${X(k.nom)} ».`}</span></span></div>`).join('');
+ tous('[data-s]',$('savoir')).forEach(b=>b.onclick=()=>{b.disabled=true;memoire({oublier:+b.dataset.s}).finally(()=>b.disabled=false)})}
 function corrigees(){const L=etat.corrections;$('bloccor').hidden=!L.length;$('titrecor').textContent=_t`Tes corrections (${L.length})`;
  $('corrections').innerHTML=L.map((k,i)=>`<div class="usage">${picto(k.nom||'inconnu',!!k.nom)}<span><b>${k.nom?X(k.nom):_t`Pas ${k.refus.map(X).join(', ')}`}</b><span class="n">${quandU(k.debut)}${k.nom&&k.refus.length?'<br>'+_t`Pas ${k.refus.map(X).join(', ')}`:''}</span></span><button type="button" data-k="${i}">${_t`Annuler`}</button></div>`).join('');
  tous('[data-k]',$('corrections')).forEach(b=>b.onclick=async()=>{b.disabled=true;const k=L[b.dataset.k];try{await envoyer('api/corriger',{annuler:true,tableau:k.tableau,debut:k.debut});await charger()}catch(e){b.disabled=false;alert(e.message)}})}
@@ -226,13 +242,22 @@ async function chargerJour(){
  $('titre').textContent=_t`Journée du `+new Date(jour+'T12:00').toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'});
  const d=await api(`api/jour?date=${jour}&${qp()}`);if(n===demandeJour){dernier=d;courbe(d)}}
 
+const oeil=(x,y,ouvert)=>`<g fill="none" stroke="var(${ouvert?'--s1':'--t2'})" stroke-width="1.6" stroke-linecap="round" ${ouvert?'':'opacity=".7"'}><path d="M${x-8} ${y}q8-9.500 16 0q-8 9.500-16 0z"/>${ouvert?`<circle cx="${x}" cy="${y}" r="2.300" fill="var(--s1)"/>`:`<path d="M${x-6} ${y+6}L${x+6} ${y-6}"/>`}</g>`;
+// Appareils cachés de la courbe ; « * » est tout ce qui n'est pas un appareil repéré.
+const caches=new Set();
+// Puissance des appareils retenus pendant le pas de temps p, par colonne du graphique.
+function partJour(d,t,garde,col,N){const s=Array(N).fill(0);for(const c of d.cycles)if(garde(c.nom)){const k=Math.max(0,Math.min(c.fin,t+d.pas)-Math.max(c.debut,t))/d.pas;if(k)col(c,k,s)}return s}
 function courbe(d){
- const W=$('courbe').clientWidth;if(!W)return;const etroit=W<640,PH=etroit?200:250,LH=etroit?36:28;
+ const W=$('courbe').clientWidth;if(!W)return;const etroit=W<640,PH=etroit?200:250,LH=etroit?44:28;
  const T=vue==='tableaux'&&etat.tableaux.length>0,noms_=T?[...etat.tableaux,'Reste de la maison']:S.slice(0,etat.nb).map((_,i)=>'Phase '+(i+1)),N=noms_.length,
   coul=i=>T?(i<N-1?couleur(noms_[i]):'--g'):S[i],
-  P=d.points.map(p=>T?[p[0],...p[2],Math.max(0,p[1].reduce((a,b)=>a+b,0)-p[2].reduce((a,b)=>a+b,0))]:[p[0],...p[1]]),points=multi()&&d.cycles.some(c=>c.phases),X0=etroit?34:points?200:158,X1=W-8,x=t=>X0+(X1-X0)*(t-d.debut)/(d.fin-d.debut),tot=p=>p.slice(1,N+1).reduce((a,b)=>a+b,0);
- const m=Math.max(1000,...P.map(tot)),y=v=>PH-(PH-25)*v/m;
- const noms=[...new Set(d.cycles.map(c=>c.nom))],H=PH+34+noms.length*LH;
+  P0=d.points.map(p=>T?[p[0],...p[2],Math.max(0,p[1].reduce((a,b)=>a+b,0)-p[2].reduce((a,b)=>a+b,0))]:[p[0],...p[1]]),points=multi()&&d.cycles.some(c=>c.phases),X0=etroit?34:points?224:182,X1=W-8,x=t=>X0+(X1-X0)*(t-d.debut)/(d.fin-d.debut),tot=p=>p.slice(1,N+1).reduce((a,b)=>a+b,0);
+ const noms=[...new Set(d.cycles.map(c=>c.nom))],R='*',lignes=noms.length?[...noms,R]:[],vu=n=>!caches.has(n),filtre=lignes.some(n=>!vu(n));
+ const col=T?(c,k,s)=>{const i=noms_.indexOf(c.tableau);s[i<0?N-1:i]+=c.va*k}:(c,k,s)=>c.v.forEach((x,i)=>{if(i<N)s[i]+=x*k});
+ // Le reste affiché : on retire les cachés du total. Le reste caché : on n'empile que les appareils gardés.
+ const P=!filtre?P0:P0.map(p=>{const s=partJour(d,p[0],vu(R)?n=>!vu(n):vu,col,N);return [p[0],...s.map((x,i)=>vu(R)?Math.max(0,p[i+1]-x):Math.min(p[i+1],x))]});
+ const m=Math.max(filtre?300:1000,...P.map(tot)),y=v=>PH-(PH-25)*v/m;
+ const H=PH+34+lignes.length*LH;
  $('legende').innerHTML=noms_.map((n,i)=>`<span><i style="background:var(${coul(i)})"></i>${X(n)}</span>`).join('');
  let s=d.trous.map(([a,b])=>`<rect x="${x(a)}" y="25" width="${x(b)-x(a)}" height="${PH-25}" fill="var(--trou)"/><text x="${(x(a)+x(b))/2}" y="40" text-anchor="middle">${x(b)-x(a)>70?_t`Interruption`:''}</text>`).join('');
  s+=echelle(m).map(v=>`<line x1="${X0}" x2="${X1}" y1="${y(v)}" y2="${y(v)}" stroke="var(--l)"/><text x="${X0-8}" y="${y(v)+4}" text-anchor="end">${m<1000?nb(v,0):nb(v/1000)}</text>`).join('')+`<text x="${X0-8}" y="14" text-anchor="end">${m<1000?'VA':'kVA'}</text>`;
@@ -240,11 +265,15 @@ function courbe(d){
  for(const b of blocs){let bas=b.map(()=>0);for(let i=0;i<N;i++){const haut=b.map((p,k)=>bas[k]+p[i+1]);
   s+=`<path d="M${b.map((p,k)=>x(p[0]).toFixed(1)+' '+y(haut[k]).toFixed(1)).join('L')}L${b.map((p,k)=>x(p[0]).toFixed(1)+' '+y(bas[k]).toFixed(1)).reverse().join('L')}Z" fill="var(${coul(i)})" fill-opacity=".85"/>`;bas=haut}}
  for(let h=0;h<=24;h+=etroit?6:3)s+=`<text x="${X0+(X1-X0)*h/24}" y="${PH+17}" text-anchor="${h===24?'end':'middle'}">${h} h</text>`;
- noms.forEach((nom,i)=>{const n=nomT(nom),Y=PH+28+i*LH,by=etroit?Y+17:Y+5;s+=`<line x1="${etroit?0:X0}" x2="${X1}" y1="${Y+LH-2}" y2="${Y+LH-2}" stroke="var(--l)"/><text class="fortt" x="${etroit?(points?42:0):X0-(points?50:8)}" y="${Y+(etroit?12:16)}" text-anchor="${etroit?'start':'end'}">${esc(n.length>20?n.slice(0,19)+'…':n)}</text>`;
-  const F=points&&d.cycles.find(c=>c.nom===nom).phases.split('+');if(F)s+=[1,2,3].map(k=>`<circle cx="${(etroit?6:X0-38)+(k-1)*12}" cy="${Y+(etroit?8:11)}" r="4" ${F.includes(''+k)?`fill="var(${S[k-1]})"`:'fill="none" stroke="var(--t2)" stroke-opacity=".45"'}/>`).join('');
-  d.cycles.filter(c=>c.nom===nom).forEach(c=>{const a=x(Math.max(c.debut,d.debut)),z=x(Math.min(c.fin,d.fin));s+=`<rect x="${a}" y="${by}" width="${Math.max(4,z-a)}" height="13" rx="5" fill="${c.alerte?'var(--al)':'var(--s1)'}"/><rect class="barreu" data-c="${d.cycles.indexOf(c)}" x="${(a+Math.max(4,z-a)/2-Math.max(24,z-a)/2)}" y="${by-7}" width="${Math.max(24,z-a)}" height="27" fill="transparent"/>`})});
+ lignes.forEach((nom,i)=>{const n=nom===R?_t`Tout le reste`:nomT(nom),Y=PH+28+i*LH,by=etroit?Y+24:Y+5;s+=`<line x1="${etroit?0:X0}" x2="${X1}" y1="${Y+LH-2}" y2="${Y+LH-2}" stroke="var(--l)"/><text class="fortt${vu(nom)?'':' cache'}" x="${etroit?(points?68:26):X0-(points?50:8)}" y="${Y+(etroit?12:16)}" text-anchor="${etroit?'start':'end'}">${esc(n.length>18?n.slice(0,17)+'…':n)}</text>`+oeil(etroit?10:12,Y+(etroit?8:11),vu(nom));
+  const F=points&&d.cycles.find(c=>c.nom===nom)?.phases.split('+');if(F)s+=[1,2,3].map(k=>`<circle cx="${(etroit?32:X0-38)+(k-1)*12}" cy="${Y+(etroit?8:11)}" r="4" ${F.includes(''+k)?`fill="var(${S[k-1]})"`:'fill="none" stroke="var(--t2)" stroke-opacity=".45"'}/>`).join('');
+  d.cycles.filter(c=>c.nom===nom).forEach(c=>{const a=x(Math.max(c.debut,d.debut)),z=x(Math.min(c.fin,d.fin));s+=`<rect x="${a}" y="${by}" width="${Math.max(4,z-a)}" height="13" rx="5" fill="${c.alerte?'var(--al)':'var(--s1)'}" ${vu(nom)?'':'opacity=".25"'}/><rect class="barreu" data-c="${d.cycles.indexOf(c)}" x="${(a+Math.max(4,z-a)/2-Math.max(24,z-a)/2)}" y="${by-7}" width="${Math.max(24,z-a)}" height="27" fill="transparent"/>`});
+  s+=`<rect class="oeil" data-o="${i}" role="button" tabindex="0" aria-pressed="${vu(nom)}" aria-label="${esc((vu(nom)?_t`Cacher`:_t`Afficher`)+' '+n)}" x="0" y="${Y-3}" width="${etroit?W*.55:X0-4}" height="${etroit?25:LH-2}" fill="transparent"/>`});
  s+=`<line id="curseur" y1="25" y2="${H-8}" stroke="var(--t)" stroke-dasharray="3 3" visibility="hidden"/>`;
  $('courbe').innerHTML=graphe(W,H,_t`Puissance au fil de la journée et appareils détectés`,s)+(noms.length?'':`<p class="n">${_t`Aucun appareil détecté ce jour-là.`}</p>`)+(points?`<p class="n legp">${[1,2,3].map(k=>`<span><i style="background:var(${S[k-1]})"></i>${X('Phase '+k)}</span>`).join('')}<span>${_t`Trois points pleins : triphasé. Un seul : monophasé.`}</span></p>`:'');
+ const bascule=n=>{caches.has(n)?caches.delete(n):caches.add(n);bulle();const k=lignes.indexOf(n);courbe(d);$('courbe').querySelector(`[data-o="${k}"]`)?.focus({preventScroll:true})};
+ tous('.oeil',$('courbe')).forEach(r=>{r.onclick=()=>bascule(lignes[r.dataset.o]);r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();r.onclick()}}});
+ $('filtrej').hidden=!lignes.length;$('toutvoir').hidden=!filtre;$('toutvoir').onclick=()=>{lignes.forEach(n=>caches.delete(n));courbe(d)};$('seulsapp').hidden=!vu(R);$('seulsapp').onclick=()=>{caches.add(R);courbe(d)};
  tous('.barreu',$('courbe')).forEach(r=>r.onclick=()=>{bulle();quoiU(d.cycles[r.dataset.c])});$('aidejour').hidden=!noms.length;
  const svg=$('courbe').firstChild,cur=$('curseur');
  const cacher=()=>{cur.setAttribute('visibility','hidden');bulle()};svg.onpointerleave=e=>{if(e.pointerType==='mouse')cacher()};
@@ -270,13 +299,13 @@ const jourU=t=>new Date(t*1000).toLocaleDateString(LOC,{...TZ,weekday:'short',da
 const dureeP=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,r=s%60;return h?`${h} h ${String(m).padStart(2,'0')}`:m?`${m} min${r?` ${r} s`:''}`:`${r} s`};
 let fiche=null;
 function detail(g,u){const D=$('fiche'),L=g.usages;fiche={g,k:Math.max(0,L.indexOf(u)),tout:false,vus:{}};
- D.innerHTML=`<div class="tetea">${picto(g.nom,g.connu,'geant')}<div><h2>${X(g.nom)}</h2><p class="n">${g.connu?X(g.lieu):(g.sur?_t`Sans doute : `:_t`Peut-être : `)+g.pistes.map(X).join(', ')}</p>${badgeP(g.phases)}</div><button type="button" class="fermer croix" aria-label="${_t`Fermer`}">×</button></div>
+ D.innerHTML=`<div class="tetea">${picto(g.nom,g.connu,'geant')}<div><h2>${X(g.nom)}</h2><p class="n">${g.connu?X(g.lieu):g.pistes.length?(g.sur?_t`Sans doute : `:_t`Peut-être : `)+g.pistes.map(X).join(', '):_t`Pas encore d'idée`}</p>${badgeP(g.phases)}${enseignables(g).length?`<button type="button" class="lien pasca" id="pasca">${_t`Ce n'est pas ça ?`}</button>`:''}</div><button type="button" class="fermer croix" aria-label="${_t`Fermer`}">×</button></div>
  <div class="navu"><button type="button" id="uavant" aria-label="${_t`Utilisation précédente`}">←</button><div id="uquand" role="status"></div><button type="button" id="uapres" aria-label="${_t`Utilisation suivante`}">→</button></div>
  <dl id="uchiffres"></dl><div class="seg" id="uvue"><button type="button" data-v="0" aria-pressed="true">${_t`Cet appareil`}</button><button type="button" data-v="1" aria-pressed="false">${_t`Toute la maison`}</button></div>
  <div id="ucourbe"></div><p class="n" id="ulu"></p>
  <div class="actions"><button type="button" id="umod" class="${g.connu?'':'fort'}">${g.connu?_t`Modifier`:_t`Donner un nom`}</button><span id="ucor"></span></div>
  <h3>${_t`Dernières utilisations`}</h3><div class="listeu">${L.map((x,i)=>`<button type="button" data-k="${i}"><span><b>${jourU(x.debut)}, ${hms(x.debut)}</b>${x.doute?`<span class="n">${nomU(x)}</span>`:''}</span><span class="n">${x.en_cours?_t`toujours en marche`:dureeP(x.fin-x.debut)}<br>${en(x.kwh,x.kwh<10?2:1)}</span></button>`).join('')}</div>`;
- D.querySelector('.fermer').onclick=()=>D.close();$('umod').onclick=()=>{D.close();modifier(g)};
+ D.querySelector('.fermer').onclick=()=>D.close();$('umod').onclick=()=>{D.close();modifier(g)};if($('pasca'))$('pasca').onclick=()=>{D.close();ecarter(g)};
  const aller=k=>{fiche.k=k;montrerU()};$('uavant').onclick=()=>aller(fiche.k+1);$('uapres').onclick=()=>aller(fiche.k-1);
  tous('[data-k]',D).forEach(b=>b.onclick=()=>{aller(+b.dataset.k);D.scrollTo({top:0,behavior:'smooth'})});
  $('uvue').onclick=e=>{const v=e.target.dataset.v;if(v){fiche.tout=v==='1';presse('uvue',v);courbeU()}};
@@ -307,7 +336,7 @@ function courbeU(){const E=$('ucourbe'),f=fiche,d=f?.vus[f.k],W=E.clientWidth;if
   $('ucur').setAttribute('x1',x(p[0]));$('ucur').setAttribute('x2',x(p[0]));$('ucur').setAttribute('visibility','visible');const A=[0,1,2].filter(i=>p[q][i]);$('ulu').innerHTML=`<b>${hms(p[0])}${DP}${va(som(p))}</b>`+(N>1&&A.length>1?' · '+A.map(i=>`${X('Phase '+(i+1))} ${va(p[q][i])}`).join(' · '):'')}}
 function tableau(){
  const rangs=[...etat.groupes,...etat.absents.map(a=>({...a,connu:true,tableau:'',absent:true}))],bloc=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`;
- const carte=(g,i)=>{const m=g.absent?1:Math.max(...g.heures)||1;return `<article class="appareil"><div class="haut">${picto(g.nom,g.connu)}<span>${X(g.nom)}<span class="n">${g.connu?X(g.lieu):(g.sur?_t`Sans doute : `:_t`Peut-être : `)+`<b>${g.pistes.map(X).join(', ')}</b>`}</span></span></div>${g.absent?'':badgeP(g.phases)}`+
+ const carte=(g,i)=>{const m=g.absent?1:Math.max(...g.heures)||1;return `<article class="appareil"><div class="haut">${picto(g.nom,g.connu)}<span>${X(g.nom)}<span class="n">${g.connu?X(g.lieu):g.pistes.length?(g.sur?_t`Sans doute : `:_t`Peut-être : `)+`<b>${g.pistes.map(X).join(', ')}</b>`:_t`Pas encore d'idée`}${enseignables(g).length?`<button type="button" class="lien pasca" data-e="${i}">${_t`Ce n'est pas ça ?`}</button>`:''}</span></span></div>${g.absent?'':badgeP(g.phases)}`+
   (g.absent?`<p class="n">${_t`Pas vu sur la période, ${va(g.v.reduce((a,b)=>a+b,0))}.`}</p>`:`<dl>${bloc(_t`Conso`,en(g.kwh,g.kwh<10?1:0))}${bloc(_t`Puissance`,va(g.va))}${bloc(_t`Durée`,duree(g.duree))}</dl><svg class="heures" data-g="${i}" viewBox="0 0 240 36" preserveAspectRatio="none" role="img" aria-label="${_t`Répartition sur 24 heures`}">${g.heures.map((v,h)=>`<rect x="${h*10+1}" y="${35-33*v/m}" width="8" height="${Math.max(1.5,33*v/m)}" rx="2" fill="var(--s1)" opacity="${v?1:.25}"/>`).join('')}</svg><span class="n">${_t`De 0 h à minuit. ${g.nb} fois.`}</span>${g.connu?'':`<span class="n">${_t`Indices : `}${esc(g.indices.join(', '))}.</span>`}`)+
   (!g.connu&&g.usages?.length?`<p class="n vuu">${_t`Vu`}${DP}<b>${g.usages.slice(0,3).map(u=>quandU(u.debut)).join(' · ')}</b></p>`:'')+(double(g).length?`<p class="n">${_t`Regroupe ${double(g).length+1} fiches`}</p>`:'')+
   `<div class="duob">${g.usages?.length?`<button data-d="${i}">${_t`Détail`}</button>`:''}<button data-i="${i}" ${g.connu?'':'class="fort"'}>${g.connu?_t`Modifier`:_t`Donner un nom`}</button></div></article>`};
@@ -319,7 +348,7 @@ function tableau(){
  tous('svg.heures').forEach(s=>{s.onpointerleave=e=>{if(e.pointerType==='mouse')bulle()};
   s.onpointermove=s.onpointerdown=e=>{const b=s.getBoundingClientRect(),h=Math.max(0,Math.min(23,Math.floor((e.clientX-b.left)/b.width*24)));tous('.heures .vise').forEach(r=>r.classList.remove('vise'));s.children[h].classList.add('vise');bulle(e,heureCarte(rangs[s.dataset.g],h))};
   s.onclick=e=>{if(e.pointerType==='touch')return;const b=s.getBoundingClientRect(),g=rangs[s.dataset.g],u=g.usages?.find(u=>dansHeure(u,Math.floor((e.clientX-b.left)/b.width*24)));if(u){bulle();detail(g,u)}}});
- tous('#appareils [data-d],#inconnus [data-d]').forEach(b=>b.onclick=()=>detail(rangs[b.dataset.d]));corrigees()}
+ tous('#appareils [data-d],#inconnus [data-d]').forEach(b=>b.onclick=()=>detail(rangs[b.dataset.d]));tous('#inconnus [data-e]').forEach(b=>b.onclick=()=>ecarter(rangs[b.dataset.e]));corrigees();appris()}
 
 // Doublons : une fiche en rejoint une autre, et peut en ressortir.
 const double=g=>g.connu?etat.doublons.filter(x=>x.avec===g.nom):[],signalU=l=>etat.tableaux.includes(l)?l:'';

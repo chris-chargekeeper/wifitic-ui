@@ -33,6 +33,7 @@ import historique
 import imports
 import langues
 import maison as foyer
+import savoir
 import traces
 import tarifs
 import outils
@@ -2141,6 +2142,40 @@ class Traces(unittest.TestCase):
         cs = [{"debut": J0 + j * 86400 + h * H, "fin": J0 + j * 86400 + h * H + d, "complet": True}
               for j in range(jours) for h, d in marches(j)]
         return traces.deviner(v, cs, conso.local)
+
+    def test_savoir_de_la_maison(self):
+        """« Mon forage est en triphasé » écarte la suggestion en monophasé, pour tous les inconnus, et s'oublie."""
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        savoir.creer_table(db)
+        eq = lambda a, b: analyse.ressemble(a, b, 0.15) is not None
+        mono, tri = [690, 0, 0], [560, 560, 600]
+        def non(v, n, tableau=""):
+            return savoir.ecarter(savoir.lire(db), {}, v, tableau, n, eq)
+        savoir.poser(db, "pompe de forage", "3")
+        self.assertEqual((non(mono, 1), non(tri, 3)), (({"pompe de forage"}, set()), (set(), {"pompe de forage"})))
+        cs = [{"debut": J0 + k * 5 * H, "fin": J0 + k * 5 * H + 180, "complet": True} for k in range(12)]
+        self.assertIn("pompe de forage", traces.deviner(mono, cs, conso.local)[0])
+        self.assertNotIn("pompe de forage", traces.deviner(mono, cs, conso.local, *non(mono, 1))[0])
+        savoir.poser(db, "pompe de forage", "absent")
+        self.assertEqual(([f["genre"] for f in savoir.lire(db)], non(tri, 3)[0]), (["absent"], {"pompe de forage"}))
+        savoir.poser(db, "micro-ondes", "pas", [1260, 0, 0])
+        self.assertEqual([("micro-ondes" in non(v, 1, t)[0]) for v, t in (([1280, 0, 0], ""), ([1280, 0, 0], "PAC"), ([700, 0, 0], ""))], [True, False, False])
+        for x in (("licorne", "3"), ("four", "3"), ("four", "9"), ("four", "pas"), ("four", "pas", [0, 0, 0])):
+            with self.assertRaises(ValueError):
+                savoir.poser(db, *x)
+        for f in savoir.lire(db):
+            savoir.retirer(db, f["id"])
+        self.assertEqual(non(mono, 1), (set(), set()))
+        # Un appareil déjà nommé apprend la même chose, dans toutes les langues ; une réponse l'emporte.
+        self.assertEqual(savoir.appris({"Pompe du forage": 3, "Radiateur": 1}, []), {"pompe de forage": (3, "Pompe du forage")})
+        self.assertIn("pompe de forage", savoir.appris({langues.dico("en")["noms"]["pompe de forage"]: 3}, []))
+        self.assertEqual(savoir.appris({"Forage": 3}, [{"type": "pompe de forage", "genre": "1"}]), {})
+        self.assertEqual(savoir.appris({"Forage": 3, "Vieux forage": 1}, []), {})
+        # Sans rien savoir, le même appareil n'est jamais proposé en monophasé et en triphasé à la fois.
+        f = "pompe de forage"
+        self.assertEqual(savoir.trancher([([f], 3, {f: .6}), ([f], 1, {f: .3}), (["four"], 1, {f: .9})]), {(f, 1)})
+        self.assertEqual(savoir.trancher([([f], 3, {f: .6}), (["radiateur"], 1, {})]), set())
 
     def test_formes(self):
         cas = {

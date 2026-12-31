@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 import appareils
 import corrections
+import savoir
 import traces
 from langues import Chiffre, T
 from tarifs import tarif
@@ -514,8 +515,8 @@ def regrouper(faits, connus, tableau="", limites=None, faites=()):
     return [{"variable": any(c.get("variable") for c in g["cycles"]), **g, "tableau": tableau} for g in [*groupes.values(), *amas] if g["cycles"]]
 
 
-def resumer(g, depuis):
-    """Statistiques d'un groupe sur la période affichée."""
+def resumer(g, depuis, faits=(), deduits=None, exclus=()):
+    """Statistiques d'un groupe sur la période affichée. `faits`, `deduits` : ce que l'utilisateur sait de sa maison."""
     cs = [c for c in g["cycles"] if c["fin"] > depuis]
     if not cs:
         return None
@@ -525,15 +526,17 @@ def resumer(g, depuis):
         for t, part in decouper(max(depuis, c["debut"]), c["fin"], heure=True):
             heures[local(t).hour] += c["va"] * part / 3.6e6
     d = statistics.median(durees)
-    pistes, sur, i = traces.deviner(g["v"], g["cycles"], local)
+    non, oui = savoir.ecarter(faits, deduits or {}, g["v"], g["tableau"], len(actives(g["v"])), lambda a, b: ressemble(a, b, 0.15) is not None)
+    non |= {t for t, n in exclus if n == len(actives(g["v"]))}
+    pistes, sur, i = traces.deviner(g["v"], g["cycles"], local, non, oui)
     if est_pac(g["tableau"]) or est_piscine(g["tableau"]):      # le tableau en dit plus que la trace
         pistes, sur = [piste(g["v"], d, g["tableau"])], False
-    elif g["variable"] and len(actives(g["v"])) == 3:
+    elif g["variable"] and len(actives(g["v"])) == 3 and "pompe à chaleur" not in non:
         pistes, sur = ["pompe à chaleur"], False
-    pistes = pistes or [piste(g["v"], d)]
+    pistes = pistes or ([] if non else [piste(g["v"], d)])      # une famille vague pourrait nommer ce qui vient d'être écarté
     indices = traces.expliquer(i, duree) + ([T("change de puissance en marche")] if g["variable"] else [])
     return {**g, "va": sum(g["v"]), "kwh": sum(heures), "nb": len(cs), "heures": heures, "duree": d,
-            "piste": pistes[0], "pistes": pistes, "sur": sur, "indices": indices, "phases": "+".join(str(i + 1) for i in actives(g["v"]))}
+            "piste": pistes[0] if pistes else "", "pistes": pistes, "sur": sur, "indices": indices, "vraisemblances": traces.vraisemblances(i, non, oui), "phases": "+".join(str(i + 1) for i in actives(g["v"]))}
 
 
 # Un tableau garde le nom choisi par l'utilisateur, dans sa langue.
@@ -977,7 +980,12 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     # 4. Lecture : classement, variations, climat, points à vérifier.
     d0 = jour_de(courant)
     ici, avant = [j for j in journees if j["jour"] >= d0], [j for j in journees if j["jour"] < d0]
-    affiches = [r for g in groupes if (r := resumer(g, courant))]
+    faits_maison = savoir.lire(db)
+    deduits = savoir.appris({n: len(actives(f[0][0])) for n, (f, _) in declares.items()}, faits_maison)
+    affiches = [r for g in groupes if (r := resumer(g, courant, faits_maison, deduits))]
+    if exclus := savoir.trancher([(r["pistes"], len(actives(r["v"])), r["vraisemblances"]) for r in affiches if not r["connu"]]):
+        affiches = [r if r["connu"] else resumer(g, courant, faits_maison, deduits, exclus)
+                    for g, r in ((next(g for g in groupes if g["nom"] == r["nom"] and g["connu"] == r["connu"] and g["tableau"] == r["tableau"]), r) for r in affiches)]
     r = {"debut": courant, "fin": fin, "jours": ici, "groupes": affiches, "fond": fond_ref, "fonds": vides,
          "exact": linky.exact, "derniere": linky.dernier, "tableaux": noms, "prix": bool(table),
          "nb": max([i + 1 for l in linky.profil for i in range(3) if l[i]], default=1)}
@@ -1106,7 +1114,7 @@ def constats(r, table, kwh, cout, sessions):
                         T("{0} ({1}) tourne depuis {2}, contre {3} d'habitude. Coût indiqué s'il ne s'arrête plus.", avec_piste(g), va(g["va"]),
                           duree(c["fin"] - c["debut"]), duree(statistics.median(finis))),
                         g["va"] / 1000 * 24 * 30 * prix if prix else None, True,
-                        T("Regarde pourquoi {0} ne s'arrête plus", g["nom"] if g["connu"] else T("un appareil non identifié")), g["nom"] if g["connu"] else g["piste"])
+                        T("Regarde pourquoi {0} ne s'arrête plus", g["nom"] if g["connu"] else T("un appareil non identifié")), g["nom"] if g["connu"] else g["piste"] or g["nom"])
         if est_pac(g["tableau"]) and g["va"] >= 4000 and len(js):
             k = sum(c["kwh"] for c in g["cycles"] if c["fin"] > r["debut"])
             n = min(7, len(js))
@@ -1201,5 +1209,5 @@ def texte(r):
     out += ["", f"{'Appareil':<12}{'Tableau':<20}{'Phases':<8}{'Puissance':>10}{'Cycles':>8}{'Durée':>9}{'kWh':>8}  Heures / piste"]
     for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:25]:
         out.append(f"{g['nom'][:11]:<12}{(g['tableau'] or 'reste')[:19]:<20}{g['phases']:<8}{va(g['va']):>10}{g['nb']:>8}{duree(g['duree']):>9}"
-                   f"{fr(g['kwh']):>8}  {heures_fortes(g['heures'])}" + ("" if g["connu"] else f" ({g['piste']} ?)"))
+                   f"{fr(g['kwh']):>8}  {heures_fortes(g['heures'])}" + ("" if g["connu"] or not g["piste"] else f" ({g['piste']} ?)"))
     return "\n".join(out)
