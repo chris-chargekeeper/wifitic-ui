@@ -1003,7 +1003,9 @@
 "Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "यह इसके कार्ड से मेल नहीं खाता: वहाँ {0}, {1} लिखा है। ठीक करने के लिए सहेजो।",
 "cet appareil a changé entre-temps, recharge la page": "यह उपकरण इस बीच बदल गया है, पेज फिर से लोड करो",
 "cet appareil n'est plus regroupé, recharge la page": "यह उपकरण अब जुड़ा नहीं है, पेज फिर से लोड करो",
-"change de puissance en marche": "चलते समय पावर बदलती है"
+"change de puissance en marche": "चलते समय पावर बदलती है",
+"{0} sur la période": "इस अवधि में {0}",
+"Rien consommé à cette heure-là": "उस घंटे में कोई खपत नहीं"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

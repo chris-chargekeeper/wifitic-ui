@@ -1003,7 +1003,9 @@
 "Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "Это не совпадает с карточкой: там указано {0}, {1}. Сохрани, чтобы исправить.",
 "cet appareil a changé entre-temps, recharge la page": "этот прибор тем временем изменился, обнови страницу",
 "cet appareil n'est plus regroupé, recharge la page": "этот прибор больше не объединён, обнови страницу",
-"change de puissance en marche": "меняет мощность во время работы"
+"change de puissance en marche": "меняет мощность во время работы",
+"{0} sur la période": "{0} за период",
+"Rien consommé à cette heure-là": "В этот час ничего не потреблялось"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

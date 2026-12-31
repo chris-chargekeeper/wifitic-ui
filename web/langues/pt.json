@@ -1003,7 +1003,9 @@
 "Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "Não corresponde à ficha, que indica {0}, {1}. Guarda para a corrigir.",
 "cet appareil a changé entre-temps, recharge la page": "este aparelho mudou entretanto, recarrega a página",
 "cet appareil n'est plus regroupé, recharge la page": "este aparelho já não está agrupado, recarrega a página",
-"change de puissance en marche": "muda de potência em funcionamento"
+"change de puissance en marche": "muda de potência em funcionamento",
+"{0} sur la période": "{0} no período",
+"Rien consommé à cette heure-là": "Sem consumo a essa hora"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

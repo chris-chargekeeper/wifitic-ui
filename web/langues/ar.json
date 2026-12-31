@@ -1003,7 +1003,9 @@
 "Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "لا يطابق بطاقته: تشير إلى {0}، {1}. احفظ لتصحيحها.",
 "cet appareil a changé entre-temps, recharge la page": "تغيّر هذا الجهاز في هذه الأثناء، أعد تحميل الصفحة",
 "cet appareil n'est plus regroupé, recharge la page": "لم يعد هذا الجهاز مجمّعًا، أعد تحميل الصفحة",
-"change de puissance en marche": "تتغيّر قدرته أثناء التشغيل"
+"change de puissance en marche": "تتغيّر قدرته أثناء التشغيل",
+"{0} sur la période": "{0} خلال الفترة",
+"Rien consommé à cette heure-là": "لا استهلاك في هذه الساعة"
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",

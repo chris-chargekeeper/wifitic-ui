@@ -13,10 +13,10 @@ const eur=(x,n=0)=>Number(x).toLocaleString(LOC,{style:'currency',currency:'EUR'
 let etat=null, couches=[], vue='tableaux', dernier=null, jour=null, demandeJour=0, demandeEtat=0;
 async function api(u,o){let r;try{r=await fetch(u,{...o,headers:{...o?.headers,'X-Langue':LANGUE}})}catch(e){throw new Error(_t`« Ma conso » ne répond plus. Vérifie qu'elle est bien lancée, puis réessaie.`)}
  if(r.status===401)location.href='connexion';if(!r.ok)throw new Error((await r.text())||r.status);return r.json()}
-function bulle(e,txt){const b=$('bulle');if(!txt){b.style.display='none';return}b.textContent=txt;b.style.display='block';
+function bulle(e,txt){const b=$('bulle');if(!txt){b.style.display='none';tous('.heures .vise').forEach(r=>r.classList.remove('vise'));return}b.textContent=txt;b.style.left='0';b.style.display='block';
  b.style.left=Math.max(8,Math.min(e.clientX+14,innerWidth-b.offsetWidth-8))+'px';b.style.top=Math.max(8,e.clientY-b.offsetHeight-18)+'px'}
 const survol=(el,txt)=>{el.onpointermove=el.onpointerdown=e=>bulle(e,typeof txt==='function'?txt(e):txt);el.onpointerleave=e=>{if(e.pointerType==='mouse')bulle()}};
-addEventListener('scroll',()=>bulle(),{passive:true});document.addEventListener('pointerdown',e=>{if(!e.target.closest('svg.graphe,[data-mois]'))bulle()});
+addEventListener('scroll',()=>bulle(),{passive:true});document.addEventListener('pointerdown',e=>{if(!e.target.closest('svg.graphe,svg.heures,[data-mois]'))bulle()});
 // Un tableau large devient une pile de fiches sur téléphone : chaque case porte le nom de sa colonne.
 const fiches=t=>{const h=[...t.rows[0]?.cells||[]].map(c=>c.textContent);t.classList.add('fiches');for(const l of [...t.rows].slice(1))[...l.cells].forEach((c,i)=>c.dataset.l=h[i]||'')};
 const graphe=(W,H,nom,d,role='img')=>`<svg class="graphe" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="${role}" aria-label="${nom}">${d}</svg>`;
@@ -255,10 +255,14 @@ const menu=(nom,titre,L,v='',bloque=false)=>{L=[...new Set([...(v?[v]:['']),...L
 document.addEventListener('change',e=>{const s=e.target.closest('[data-liste]');if(!s)return;const i=s.form[s.dataset.liste],libre=s.value==='*';i.closest('label').hidden=!libre;i.value=libre?'':s.value;if(libre)i.focus()});
 const lieuxConnus=()=>[...new Set(['Maison',...etat.tableaux,...etat.groupes.map(g=>g.lieu),...etat.absents.map(g=>g.lieu)])].map(nomT);
 const envoyer=(u,d)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+// Petite barre d'une carte : l'heure, ce qu'elle a consommé et, s'il y en a peu, chaque utilisation.
+const heureDe=t=>+new Date(t*1000).toLocaleTimeString('en-GB',{...TZ,hour:'2-digit'}).slice(0,2);
+function heureCarte(g,h){const v=g.heures[h],hh=x=>String(x).padStart(2,'0')+':00',L=g.usages?.length===g.nb?g.usages.filter(u=>{for(let t=u.debut;t<u.fin;t+=900)if(heureDe(t)===h)return true;return heureDe(u.fin-1)===h}):[];
+ return `${hh(h)} – ${hh(h+1)}\n`+(v?_t`${en(v,v<10?1:0)} sur la période`:_t`Rien consommé à cette heure-là`)+(v?L.slice(0,4).map(u=>`\n${quandU(u.debut)} – ${u.en_cours?'…':heureU(u.fin)}`).join('')+(L.length>4?'\n…':''):'')}
 function tableau(){
  const rangs=[...etat.groupes,...etat.absents.map(a=>({...a,connu:true,tableau:'',absent:true}))],bloc=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`;
  const carte=(g,i)=>{const m=g.absent?1:Math.max(...g.heures)||1;return `<article class="appareil"><div class="haut">${picto(g.nom,g.connu)}<span>${X(g.nom)}<span class="n">${g.connu?X(g.lieu):(g.sur?_t`Sans doute : `:_t`Peut-être : `)+`<b>${g.pistes.map(X).join(', ')}</b>`}</span></span></div>`+
-  (g.absent?`<p class="n">${_t`Pas vu sur la période, ${va(g.v.reduce((a,b)=>a+b,0))}.`}</p>`:`<dl>${bloc(_t`Conso`,en(g.kwh,g.kwh<10?1:0))}${bloc(_t`Puissance`,va(g.va))}${bloc(_t`Durée`,duree(g.duree))}</dl><svg class="heures" viewBox="0 0 240 36" preserveAspectRatio="none" role="img" aria-label="${_t`Répartition sur 24 heures`}">${g.heures.map((v,h)=>`<rect x="${h*10+1}" y="${35-33*v/m}" width="8" height="${Math.max(1.5,33*v/m)}" rx="2" fill="var(--s1)" opacity="${v?1:.25}"/>`).join('')}</svg><span class="n">${_t`De 0 h à minuit. ${g.nb} fois, phase ${g.phases.replaceAll('+',', ')}.`}</span>${g.connu?'':`<span class="n">${_t`Indices : `}${esc(g.indices.join(', '))}.</span>`}`)+
+  (g.absent?`<p class="n">${_t`Pas vu sur la période, ${va(g.v.reduce((a,b)=>a+b,0))}.`}</p>`:`<dl>${bloc(_t`Conso`,en(g.kwh,g.kwh<10?1:0))}${bloc(_t`Puissance`,va(g.va))}${bloc(_t`Durée`,duree(g.duree))}</dl><svg class="heures" data-g="${i}" viewBox="0 0 240 36" preserveAspectRatio="none" role="img" aria-label="${_t`Répartition sur 24 heures`}">${g.heures.map((v,h)=>`<rect x="${h*10+1}" y="${35-33*v/m}" width="8" height="${Math.max(1.5,33*v/m)}" rx="2" fill="var(--s1)" opacity="${v?1:.25}"/>`).join('')}</svg><span class="n">${_t`De 0 h à minuit. ${g.nb} fois, phase ${g.phases.replaceAll('+',', ')}.`}</span>${g.connu?'':`<span class="n">${_t`Indices : `}${esc(g.indices.join(', '))}.</span>`}`)+
   (g.connu&&g.usages?.length?`<details class="n"><summary>${_t`Dernières utilisations`}</summary><div class="usages">${g.usages.slice(0,10).map((u,k)=>`<div class="usage"><span><b>${quandU(u.debut)}</b><span class="n">${u.en_cours?_t`toujours en marche`:duree(u.fin-u.debut)}${u.doute?' · '+nomU(u):''}</span></span>${boutonU(u,i+'.'+k)}</div>`).join('')}</div></details>`:'')+
   (!g.connu&&g.usages?.length?`<p class="n vuu">${_t`Vu`}${DP}<b>${g.usages.slice(0,3).map(u=>quandU(u.debut)).join(' · ')}</b></p>`:'')+(double(g).length?`<p class="n">${_t`Regroupe ${double(g).length+1} fiches`}</p>`:'')+
   `<button data-i="${i}" ${g.connu?'':'class="fort"'}>${g.connu?_t`Modifier`:_t`Donner un nom`}</button></article>`};
@@ -267,6 +271,8 @@ function tableau(){
  $('appareils').innerHTML=connus.map(x=>x[1]).join('')||`<p class="n">${_t`Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.`}</p>`;
  $('inconnus').innerHTML=autres.map(x=>x[1]).join('');$('blocinconnus').hidden=!autres.length;
  tous('#appareils [data-i],#inconnus [data-i]').forEach(b=>b.onclick=()=>modifier(rangs[b.dataset.i]));
+ tous('svg.heures').forEach(s=>{s.onpointerleave=e=>{if(e.pointerType==='mouse')bulle()};
+  s.onpointermove=s.onpointerdown=e=>{const b=s.getBoundingClientRect(),h=Math.max(0,Math.min(23,Math.floor((e.clientX-b.left)/b.width*24)));tous('.heures .vise').forEach(r=>r.classList.remove('vise'));s.children[h].classList.add('vise');bulle(e,heureCarte(rangs[s.dataset.g],h))}});
  tous('#appareils [data-u]').forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.u.split('.');quoiU(rangs[i].usages[k])});corrigees()}
 
 // Doublons : une fiche en rejoint une autre, et peut en ressortir.

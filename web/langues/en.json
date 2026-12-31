@@ -1003,7 +1003,9 @@
 "Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "This doesn't match its card, which says {0}, {1}. Save to correct it.",
 "cet appareil a changé entre-temps, recharge la page": "this appliance has changed in the meantime, reload the page",
 "cet appareil n'est plus regroupé, recharge la page": "this appliance is no longer combined, reload the page",
-"change de puissance en marche": "changes power while running"
+"change de puissance en marche": "changes power while running",
+"{0} sur la période": "{0} over the period",
+"Rien consommé à cette heure-là": "Nothing used at that hour"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

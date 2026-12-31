@@ -1003,7 +1003,9 @@
 "Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "Das passt nicht zu seiner Karte: Dort steht {0}, {1}. Speichere, um sie zu korrigieren.",
 "cet appareil a changé entre-temps, recharge la page": "dieses Gerät hat sich inzwischen geändert, lade die Seite neu",
 "cet appareil n'est plus regroupé, recharge la page": "dieses Gerät ist nicht mehr zusammengefasst, lade die Seite neu",
-"change de puissance en marche": "ändert im Betrieb die Leistung"
+"change de puissance en marche": "ändert im Betrieb die Leistung",
+"{0} sur la période": "{0} im Zeitraum",
+"Rien consommé à cette heure-là": "Kein Verbrauch zu dieser Stunde"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",

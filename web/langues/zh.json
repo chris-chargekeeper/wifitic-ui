@@ -1003,7 +1003,9 @@
 "Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "与卡片不符：卡片显示 {0}，{1}。保存即可更正。",
 "cet appareil a changé entre-temps, recharge la page": "该电器已发生变化，请刷新页面",
 "cet appareil n'est plus regroupé, recharge la page": "该电器已不再合并，请刷新页面",
-"change de puissance en marche": "运行时功率会变化"
+"change de puissance en marche": "运行时功率会变化",
+"{0} sur la période": "该时段共 {0}",
+"Rien consommé à cette heure-là": "这一小时没有用电"
 },
 "noms": {
 "Consommation permanente": "常开耗电",
