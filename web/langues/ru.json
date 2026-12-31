@@ -1081,8 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "Измерено твоей зарядной станцией, зарядка за зарядкой.",
 "Voir le détail": "Подробнее",
 "Si ce n'est pas « {0} », c'est quoi ?": "Если это не «{0}», то что?",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Только его доля: другие приборы, замеченные в то же время, вычтены. Чтобы увидеть всё, нажми «Весь дом».",
-"Défroisseur": "Отпариватель"
+"Défroisseur": "Отпариватель",
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Только его доля, по оценке: то, что в это же время добавляют другие приборы, вычтено. Чтобы увидеть всё, нажми «Весь дом»."
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

@@ -1081,8 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "Medido por tu punto de recarga, carga a carga.",
 "Voir le détail": "Ver el detalle",
 "Si ce n'est pas « {0} », c'est quoi ?": "Si no es «{0}», ¿qué es?",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Solo su parte: se quitan los otros aparatos detectados al mismo tiempo. Para verlo todo, toca «Toda la casa».",
-"Défroisseur": "Vaporizador de ropa"
+"Défroisseur": "Vaporizador de ropa",
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Solo su parte, estimada: se quita lo que otros aparatos suman al mismo tiempo. Para verlo todo, toca «Toda la casa»."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

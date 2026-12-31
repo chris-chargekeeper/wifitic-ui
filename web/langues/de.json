@@ -1081,8 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "Von deiner Ladestation gemessen, Ladung für Ladung.",
 "Voir le détail": "Details ansehen",
 "Si ce n'est pas « {0} », c'est quoi ?": "Wenn es nicht „{0}“ ist, was ist es dann?",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Nur sein Anteil: Andere gleichzeitig erkannte Geräte sind herausgerechnet. Um alles zu sehen, tippe auf „Ganzes Haus“.",
-"Défroisseur": "Dampfglätter"
+"Défroisseur": "Dampfglätter",
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Nur sein Anteil, geschätzt: Was andere Geräte gleichzeitig verbrauchen, ist herausgerechnet. Um alles zu sehen, tippe auf „Ganzes Haus“."
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",

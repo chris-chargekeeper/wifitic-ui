@@ -1081,8 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "由你的充电桩逐次测量。",
 "Voir le détail": "查看详情",
 "Si ce n'est pas « {0} », c'est quoi ?": "如果不是“{0}”，那是什么？",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "只显示它自己的部分：同时检测到的其他电器已被剔除。想看全部，请点“全屋”。",
-"Défroisseur": "挂烫机"
+"Défroisseur": "挂烫机",
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "只显示它自己的部分（估算）：其他电器同时增加的用电已剔除。想看全部，请点“全屋”。"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

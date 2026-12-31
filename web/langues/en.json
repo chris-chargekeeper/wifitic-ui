@@ -1081,8 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "Measured by your charging point, charge by charge.",
 "Voir le détail": "See details",
 "Si ce n'est pas « {0} », c'est quoi ?": "If it is not \"{0}\", what is it?",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Its share only: other appliances spotted at the same time are taken out. To see everything, tap “Whole home”.",
-"Défroisseur": "Clothes steamer"
+"Défroisseur": "Clothes steamer",
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Its share only, estimated: what other appliances add at the same time is taken out. To see everything, tap “Whole home”."
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

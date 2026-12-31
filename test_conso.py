@@ -1511,6 +1511,18 @@ class Corrections(unittest.TestCase):
         parts = {p[0]: p[2][0] for p in ihm.signal(t0, t0 + 900, "", "1")["points"]}
         self.assertEqual({parts[t] for t in range(t0, t0 + 890, 5)}, {1260})
         self.assertEqual(parts[t0 + 950], 0)
+        # Des pics brefs, ou sur une seule phase, ne sont pas la borne ; un palier franc sur les trois phases, si.
+        borne = {"debut": t0, "fin": t0 + 3600, "v": [1200] * 3, "variable": False}
+        with self.db:
+            self.db.execute("DELETE FROM mesures")
+            for t in range(t0 - 300, t0 + 4000, 5):
+                w = 100 + (1200 + 700 * (t >= t0 + 2400)) * (t0 <= t < t0 + 3600)
+                ph = [w + 1800 * (600 <= t - t0 < 645), w + 2100 * (t % 150 < 15), w + 300 * (1000 <= t - t0 < 1900)]
+                self.db.execute("INSERT INTO mesures(ts,total,p1,p2,p3,exact) VALUES(?,?,?,?,?,1)", (t, sum(ph), *ph))
+        ihm.recentes = lambda: [{"jours": 30, "nb": 3, "groupes": [{"tableau": "", "cycles": [borne]}]}]
+        parts = {p[0]: p[2] for p in ihm.signal(t0, t0 + 3600, "", "1+2+3")["points"] if p}
+        self.assertEqual({tuple(v) for t, v in parts.items() if t0 + 10 < t < t0 + 2390}, {(1200,) * 3})
+        self.assertEqual({tuple(v) for t, v in parts.items() if t0 + 2410 < t < t0 + 3580}, {(1900,) * 3})
         # Une autre machine triphasée tourne pendant la recharge : la courbe de la borne ne la montre pas.
         borne, autre = ({"debut": t0 + d, "fin": t0 + f, "v": [w] * 3, "variable": False} for d, f, w in ((0, 900, 1200), (300, 600, 800)))
         with self.db:

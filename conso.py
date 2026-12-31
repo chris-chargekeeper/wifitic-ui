@@ -1226,6 +1226,19 @@ class Interface:
                 else:
                     suite = [*suite[-11:], part]
             points.append([p[0], v, part])
+        if not change and fin - debut >= 600:
+            # Puissance fixe : un plateau, ou un palier qui dure et touche toutes ses phases à la fois. Un pic bref, ou sur une seule phase, vient d'ailleurs.
+            siens, bons = actives(lui["v"]), [p for p in points if p and p[0] > debut and (p[0] < fin - 2 * PAS or lui.get("en_cours"))]
+            ecarts, pas, tenu = [], max(1, len(bons) // 700), 0
+            for p in bons:
+                e = [p[2][i] - lui["v"][i] for i in siens]
+                ecarts.append(min(e) if min(e) > 0 else max(e) if max(e) < 0 else 0)
+            for k in range(0, len(bons), pas):
+                e = statistics.median(ecarts[max(0, k - 24):k + 25])       # deux minutes de part et d'autre
+                if len(siens) == 1 or abs(e - tenu) > 0.65 * VOLT:         # une borne change d'ampère en ampère : moins, c'est l'arrondi du compteur
+                    tenu = e
+                for p in bons[k:k + pas]:
+                    p[2] = [max(0, lui["v"][i] + tenu) if i in siens else 0 for i in range(3)]
         n = max(1, -(-len(points) // 700))              # une longue utilisation est lissée pour rester légère
         if n > 1:
             groupes, points = [points[i:i + n] for i in range(0, len(points), n)], []
