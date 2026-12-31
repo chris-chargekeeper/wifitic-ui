@@ -224,23 +224,26 @@ function modifier(g){const D=$('saisie');
 // Assistant : on éteint l'appareil, on l'allume, on l'éteint de nouveau, et le programme cherche ce qui a bougé.
 // La trace défile en direct pour que l'on voie soi-même la marche apparaître.
 let essai=0;
+const prixkwh=()=>{const k=etat.postes.reduce((s,p)=>s+p.kwh,0);return etat.prix&&k?etat.postes.reduce((s,p)=>s+p.cout,0)/k:0};
 const TRACE=100;    // s visibles
 function dessinTrace(E,P,bas,t){const W=480,H=150,B=H-8,vus=P.filter(p=>p[0]>t-TRACE-70);if(!vus.length){E.innerHTML='';return}
- const m=Math.max(500,...vus.map(p=>p[1]))*1.15,x=s=>W-14-(t-s)/TRACE*(W-14),y=v=>B-v/m*(B-26);let d='',av=null;
+ // L'échelle suit ce qui est visible : sinon une ampoule disparaît dans le total de la maison.
+ const V=vus.map(p=>p[1]),bas0=Math.min(...V),haut0=Math.max(...V),marge=Math.max(60,(haut0-bas0)*.18),lo=Math.max(0,bas0-marge),hi=haut0+marge,x=s=>W-14-(t-s)/TRACE*(W-14),y=v=>B-(v-lo)/(hi-lo)*(B-26);let d='',av=null;
  for(const p of vus){d+=av===null?`M${x(p[0]).toFixed(1)} ${y(p[1]).toFixed(1)}`:`H${x(p[0]).toFixed(1)}V${y(p[1]).toFixed(1)}`;av=p[1]}
- const X=x(t),Y=y(av),saut=bas===null?0:av-bas;d+=`H${X.toFixed(1)}`;
+ const X=x(t),Y=y(av),saut=bas===null?0:moyen(P,t,10)-bas;d+=`H${X.toFixed(1)}`;
  E.innerHTML=`<defs><linearGradient id="gtrace" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--s1)" stop-opacity=".38"/><stop offset="1" stop-color="var(--s1)" stop-opacity="0"/></linearGradient></defs><path d="${d}V${B}H${x(vus[0][0]).toFixed(1)}Z" fill="url(#gtrace)"/><path d="${d}" fill="none" stroke="var(--s1)" stroke-width="3" stroke-linejoin="round"/>`+
   (bas===null?'':`<line x1="0" x2="${W}" y1="${y(bas)}" y2="${y(bas)}" stroke="var(--t2)" stroke-dasharray="4 5"/>`)+
   (saut>=SAUTMIN?`<line x1="${X}" x2="${X}" y1="${y(bas)}" y2="${Y}" stroke="var(--s6)" stroke-width="4" stroke-linecap="round"/><text x="${X-12}" y="${Math.max(18,Y-10)}" text-anchor="end" class="sautv">+${va(saut)}</text>`:'')+
   `<circle class="onde" cx="${X}" cy="${Y}" r="6" fill="var(--s1)"/><circle cx="${X}" cy="${Y}" r="6" fill="var(--s1)" stroke="var(--carte)" stroke-width="2.500"/>`}
-const SAUTMIN=230;
-// L'interrupteur montre le geste à faire ; le câble s'anime quand l'appareil doit consommer.
-const geste=(nom,marche)=>`<div class="geste ${marche===null?'fini':marche?'marche':'arret'}" aria-hidden="true">${picto(nom,true,'geant')}<svg viewBox="0 0 120 20"><path class="cable" d="M2 10H118"/><path class="courant" d="M2 10H118"/></svg><span class="inter"><i></i></span></div>`;
+const SAUTMIN=40;
+const moyen=(P,t,s)=>{const L=P.filter(p=>p[0]>=t-s);return L.length?L.reduce((a,p)=>a+p[1],0)/L.length:P.at(-1)[1]};
+// L'interrupteur montre le geste une seule fois, puis reste en place : pendant la mesure, plus rien ne bouge.
+const geste=(nom,marche,agir=false)=>`<div class="geste ${marche===null?'fini':marche?'marche':'arret'} ${agir?'agir1':''}" aria-hidden="true">${picto(nom,true,'geant')}<svg viewBox="0 0 120 20"><path class="cable" d="M2 10H118"/><path class="courant" d="M2 10H118"/></svg><span class="inter"><i></i></span>${marche===null?'':`<b class="pos">${marche?_t`ALLUMÉ`:_t`ÉTEINT`}</b>`}</div>`;
 async function assistant(cible=null){
- const D=$('assist'),n=++essai,vivant=()=>n===essai&&D.open;let nom=cible?.nom||'',lieu=cible?.lieu||'Maison',lent=false,temps=[],points=[],bas=null,decal=0,compte=0;
+ const D=$('assist'),n=++essai,vivant=()=>n===essai&&D.open;let nom=cible?.nom||'',lieu=cible?.lieu||'Maison',lent=false,fin=['eclairage','uv'].includes(typePicto(nom)),temps=[],points=[],bas=null,decal=0,compte=0;
  const cadre=(etape,corps)=>{const trace=etape>0;
   if(!D.querySelector('.tracevue')||!trace)D.innerHTML=`<div id="acorps"></div>${trace?`<figure class="tracevue"><figcaption><span>${_t`Puissance de la maison, en direct`}</span><b id="tval"></b></figcaption><svg viewBox="0 0 480 150" role="img" aria-label="${_t`Puissance de la maison, en direct`}"></svg></figure>`:''}<div id="abas"></div>`;
-  $('acorps').innerHTML=(trace?`<ol class="etapes">${[_t`Éteindre`,_t`Allumer`,_t`Éteindre`,_t`Résultat`].map((t,i)=>`<li class="${i+1<etape?'faite':i+1===etape?'ici':''}" ${i+1===etape?'aria-current="step"':''}>${t}</li>`).join('')}</ol>`:'')+corps};
+  $('acorps').innerHTML=(trace?`<ol class="etapes" style="grid-template-columns:repeat(${fin?8:4},1fr)">${(fin?Array(8).fill(''):[_t`Éteindre`,_t`Allumer`,_t`Éteindre`,_t`Résultat`]).map((t,i)=>`<li class="${i+1<etape?'faite':i+1===etape?'ici':''}" ${i+1===etape?'aria-current="step"':''}>${t}</li>`).join('')}</ol>`:'')+corps};
  const bas_=h=>{$('abas').innerHTML=inter()+`<div class="actions">${h}<button type="button" class="fermer">${_t`Annuler`}</button></div>`;brancher()};
  const inter=()=>etat.interrupteurs.length?`<p class="n">${_t`Maison fictive, actionne ici :`}</p><div class="actions" style="margin-top:4px">${etat.interrupteurs.map(x=>`<button type="button" data-int="${esc(x.nom)}">${esc(x.nom)}${DP}${x.marche?_t`allumé`:_t`éteint`}</button>`).join('')}</div>`:'';
  const brancher=()=>{const f=D.querySelector('.fermer');if(f)f.onclick=()=>D.close();
@@ -256,32 +259,35 @@ async function assistant(cible=null){
  const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;let image=0;
  const animer=t=>{if(!vivant())return;if(t-image>(calme?1500:60)){image=t;const E=D.querySelector('.tracevue svg');if(E&&points.length){dessinTrace(E,points,bas,Date.now()/1000+decal);$('tval').textContent=va(points.at(-1)[1])}}requestAnimationFrame(animer)};
  function debut(){temps=[];bas=null;D.innerHTML='';
-  cadre(0,`${cible?`<div class="tetea">${picto(nom,true,'geant')}<div><h2>${_t`Identifier « ${esc(nom)} »`}</h2><p class="n">${_t`On l'éteint, on l'allume, puis on l'éteint encore. Sa trace apparaît en direct.`}</p></div></div>`:`<h2>${_t`Identifier un appareil`}</h2><p>${_t`On l'éteint, on l'allume, puis on l'éteint encore. Sa trace apparaît en direct.`}</p>`}<form id="f1" style="display:block">${cible?'':`<label>${_t`Nom`}<input name="nom" maxlength="40" required value="${esc(nom)}" placeholder="${_t`Clim chambre`}"></label>${menu('lieu',_t`Tableau, si tu le connais`,lieuxConnus(),nomT(lieu))}`}<label><input type="checkbox" name="lent" ${lent?'checked':''}>${_t` Met du temps à démarrer (clim, pompe à chaleur, lave-linge)`}</label><p class="n">${_t`N'allume et n'éteins rien d'autre pendant l'essai.`} ${_t`Compte environ deux minutes.`}</p></form>`);
+  cadre(0,`${cible?`<div class="tetea">${picto(nom,true,'geant')}<div><h2>${_t`Identifier « ${esc(nom)} »`}</h2><p class="n">${_t`À chaque geste, tu attends que le compte à rebours finisse.`}</p></div></div>`:`<h2>${_t`Identifier un appareil`}</h2><p>${_t`À chaque geste, tu attends que le compte à rebours finisse.`}</p>`}<ol class="plan3"><li>${_t`Tu éteins, tu attends`}</li><li>${_t`Tu allumes, tu attends`}</li><li>${_t`Tu éteins, tu attends`}</li></ol><form id="f1" style="display:block">${cible?'':`<label>${_t`Nom`}<input name="nom" maxlength="40" required value="${esc(nom)}" placeholder="${_t`Clim chambre`}"></label>${menu('lieu',_t`Tableau, si tu le connais`,lieuxConnus(),nomT(lieu))}`}<label><input type="checkbox" name="lent" ${lent?'checked':''}>${_t` Met du temps à démarrer (clim, pompe à chaleur, lave-linge)`}</label><label><input type="checkbox" name="fin" ${fin?'checked':''}>${_t` Lumière ou petit appareil : trois allumages, plus précis`}</label><p class="n">${_t`N'allume et n'éteins rien d'autre pendant l'essai.`} <span id="dureee"></span></p></form>`);
+  const F1=$('f1'),duree=()=>{$('dureee').textContent=F1.fin.checked?_t`Compte environ trois minutes.`:F1.lent.checked?_t`Compte environ sept minutes.`:_t`Compte environ deux minutes.`};
+  F1.fin.onchange=()=>{if(F1.fin.checked)F1.lent.checked=false;duree()};F1.lent.onchange=()=>{if(F1.lent.checked)F1.fin.checked=false;duree()};if(F1.nom&&!cible)F1.nom.oninput=()=>{if(['eclairage','uv'].includes(typePicto(F1.nom.value))){F1.fin.checked=true;F1.lent.checked=false;duree()}};duree();
   $('abas').innerHTML=`<div class="actions"><button class="fort" form="f1">${_t`Commencer`}</button><button type="button" class="fermer">${_t`Annuler`}</button></div>`;brancher();
-  $('f1').onsubmit=async e=>{e.preventDefault();const f=e.target;if(!cible){nom=f.nom.value.trim();lieu=brut(f.lieu.value.trim())||'Maison'}lent=f.lent.checked;if(!nom)return;
+  $('f1').onsubmit=async e=>{e.preventDefault();const f=e.target;if(!cible){nom=f.nom.value.trim();lieu=brut(f.lieu.value.trim())||'Maison'}lent=f.lent.checked;fin=f.fin.checked;if(!nom)return;
    try{await lire();demander(1)}catch(err){erreur(err)}}}
- const ETAPES={1:{marche:false,titre:()=>_t`Éteins complètement « ${esc(nom)} »`,aide:()=>_t`Coupe-le pour de bon, pas seulement en veille.`,bouton:()=>_t`C'est éteint`,s:()=>lent?60:20},
-  2:{marche:true,titre:()=>_t`Maintenant, allume-le`,aide:()=>_t`À pleine puissance si tu peux : la courbe doit monter.`,bouton:()=>_t`C'est allumé`,s:()=>lent?240:20},
-  3:{marche:false,titre:()=>_t`Éteins-le une dernière fois`,aide:()=>_t`On vérifie que la courbe redescend d'autant.`,bouton:()=>_t`C'est éteint`,s:()=>lent?60:20}};
- function demander(k){const E=ETAPES[k];
-  cadre(k,`${geste(nom,E.marche)}<h2>${E.titre()}</h2><p class="n">${E.aide()}</p>`);bas_(`<button class="fort" id="fait">${E.bouton()}</button>`);
-  $('fait').onclick=async()=>{try{if(await mesurer(k,E)){temps.push((await lire()).heure);if(k===1)bas=milieu(12);k<3?demander(k+1):await resultat()}}catch(err){erreur(err)}}}
- const milieu=s=>{const t=Date.now()/1000+decal,L=points.filter(p=>p[0]>=t-s).map(p=>p[1]).sort((a,b)=>a-b);return L.length?L[L.length>>1]:points.at(-1)[1]};
- async function mesurer(k,E){const total=E.s();cadre(k,`${geste(nom,E.marche)}<h2>${_t`Mesure en cours`}</h2><p class="n" id="vu">${_t`N'allume et n'éteins rien d'autre.`}</p><div class="jauge" role="progressbar" aria-label="${_t`Mesure en cours`}"><i style="animation-duration:${total}s"></i></div><p class="n" id="reste"></p>`);bas_('');
-  for(let s=total;s>0;s--){if(!vivant())return false;$('reste').textContent=_t`Encore ${s} s`;const d=bas===null?0:points.at(-1)[1]-bas;
-   if(k===2&&d>=SAUTMIN){$('vu').innerHTML=`<b class="bien">✓ ${_t`On le voit : +${va(d)}`}</b>`}else if(k===3&&d<SAUTMIN)$('vu').innerHTML=`<b class="bien">✓ ${_t`La courbe est redescendue`}</b>`;await ensuite(1000)}
+ const dernier_=()=>fin?7:3,etapeN=k=>{const marche=k%2===0;return {marche,s:fin?20:marche?(lent?240:25):lent?60:25,bouton:marche?_t`C'est allumé`:_t`C'est éteint`,
+  titre:marche?_t`Allume « ${esc(nom)} »`:k===dernier_()?_t`Éteins « ${esc(nom)} » une dernière fois`:_t`Éteins « ${esc(nom)} »`,
+  aide:marche?_t`À pleine puissance si tu peux : la courbe doit monter.`:k===1?_t`Coupe-le pour de bon, pas seulement en veille.`:_t`On vérifie que la courbe redescend d'autant.`}};
+ const compteur=k=>fin?` <small>${_t`${k} sur ${dernier_()}`}</small>`:'';
+ // Deux écrans par étape, bien distincts : « À toi » (un geste, un bouton), puis « Attends » (un compte à rebours, aucun geste).
+ function demander(k){const E=etapeN(k);if(k>1)navigator.vibrate?.([120,80,120]);
+  cadre(k,`<p class="role toi">${_t`À toi`}${compteur(k)}</p>${geste(nom,E.marche,true)}<h2>${E.titre}</h2><p class="n">${E.aide}</p>`);bas_(`<button class="fort" id="fait">${E.bouton}</button>`);
+  $('fait').onclick=async()=>{try{if(await mesurer(k,E)){temps.push((await lire()).heure);if(k===1)bas=moyen(points,Date.now()/1000+decal,20);k<dernier_()?demander(k+1):await resultat()}}catch(err){erreur(err)}}}
+ async function mesurer(k,E){const total=E.s;cadre(k,`<p class="role attends">${_t`Attends`}${compteur(k)}</p><div class="attente2">${geste(nom,E.marche)}<div class="rebours" role="timer"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle class="fil" cx="50" cy="50" r="44" pathLength="100" style="animation-duration:${total}s"/></svg><b id="reste">${total}</b></div></div><h2>${E.marche?_t`Laisse-le allumé`:_t`Laisse-le éteint`}</h2><p class="n" id="vu">${_t`Ne touche à rien, je mesure. Je te dirai quand agir.`}</p>`);bas_('');
+  for(let s=total;s>0;s--){if(!vivant())return false;$('reste').textContent=s;const d=bas===null?0:moyen(points,Date.now()/1000+decal,10)-bas;
+   if(total-s>8&&E.marche&&d>=SAUTMIN)$('vu').innerHTML=`<b class="bien">✓ ${_t`On le voit : +${va(d)}`}</b>`;else if(total-s>12&&k>1&&!E.marche&&Math.abs(d)<SAUTMIN)$('vu').innerHTML=`<b class="bien">✓ ${_t`La courbe est redescendue`}</b>`;await ensuite(1000)}
   return vivant()}
  async function resultat(){
   const r=await envoyer('api/identifier',{temps,eteint:true});if(!vivant())return;
-  const pb={rien:_t`Aucun changement net n'a été vu. L'appareil consomme peut-être trop peu, ou il ne s'était pas vraiment arrêté.`,instable:_t`La mise en marche et l'arrêt ne se ressemblent pas : un autre appareil a sans doute changé en même temps, ou celui-ci démarre doucement.`,plusieurs:_t`Deux tableaux ont bougé en même temps : impossible de trancher.`}[r.etat];
-  if(pb){simple(_t`Pas de résultat sûr`,`<p>${pb}</p>`,`<button class="fort" id="re">${_t`Recommencer`}</button>`);return}
-  const ph=r.phases.length>1?_t`phases ${r.phases.replaceAll('+',', ')}`:_t`phase ${r.phases}`,ou=r.tableau||lieu,L=[];
+  const pb={rien:_t`Il consomme sans doute moins de ${va(r.limite)} : ta maison varie toute seule d'autant en ce moment, on ne peut pas le distinguer. Pour des lumières, refais l'essai avec toutes celles de la pièce en même temps.`+(fin?'':'<br><br>'+_t`Tu peux aussi essayer avec trois allumages : on voit alors deux fois plus petit.`),instable:_t`La mise en marche et l'arrêt ne se ressemblent pas : un autre appareil a sans doute changé en même temps, ou celui-ci démarre doucement.`,plusieurs:_t`Deux tableaux ont bougé en même temps : impossible de trancher.`}[r.etat];
+  if(pb){simple(_t`Pas de résultat sûr`,`<p>${pb}</p>`,r.etat==='rien'&&!fin?`<button class="fort" id="re3">${_t`Essayer avec trois allumages`}</button><button id="re">${_t`Recommencer`}</button>`:`<button class="fort" id="re">${_t`Recommencer`}</button>`);if($('re3'))$('re3').onclick=()=>{fin=true;lent=false;debut()};return}
+  const ph=!r.phases?'':', '+(r.phases.length>1?_t`phases ${r.phases.replaceAll('+',', ')}`:_t`phase ${r.phases}`),ou=r.tableau||lieu,L=[];
   if(r.tableau)L.push(r.tableau===lieu?_t`Le capteur confirme qu'il est sur le tableau ${esc(r.tableau)}.`:_t`Le capteur montre qu'il est sur le tableau <b>${esc(r.tableau)}</b>, pas sur ${esc(lieu)}. Ce sera corrigé.`);
   else if(etat.tableaux.includes(lieu)){L.push(_t`Il n'est pas sur le tableau ${esc(lieu)} : son capteur n'a rien vu. Il sera rattaché à Maison.`)}
-  if(!r.suivi)L.push(_t`C'est trop faible pour être suivi automatiquement (il faut au moins 300 VA). Il restera dans la consommation permanente ou non identifiée.`);
+  if(!r.suivi)L.push((prixkwh()?_t`Allumé 5 h par jour, il coûte environ ${eur(r.va/1000*5*365*prixkwh(),0)} par an.`+' ':'')+_t`C'est trop faible pour être suivi automatiquement (il faut au moins 300 VA). Il restera dans la consommation permanente ou non identifiée.`);
   else if(r.deja&&r.deja.connu&&r.deja.nom!==nom)L.push(_t`Attention : ce signal ressemble à « ${esc(r.deja.nom)} ». Les deux seront confondus.`);
   else if(r.deja&&!r.deja.connu)L.push(_t`Il correspond à « ${X(r.deja.nom)} », déjà vu ${r.deja.nb} fois : son historique sera repris.`);
-  cadre(4,`${geste(nom,null)}<h2>${_t`« ${esc(nom)} » : ${va(r.va)}, ${ph}`}</h2>${L.map(l=>`<p>${l}</p>`).join('')}<p class="n">${_t`Cela correspond-il à l'appareil ?`}</p>`);
+  cadre(dernier_()+1,`${geste(nom,null)}<h2>${_t`« ${esc(nom)} » : ${va(r.va)}`+ph}</h2>${L.map(l=>`<p>${l}</p>`).join('')}${r.suivi?`<p class="n">${_t`Cela correspond-il à l'appareil ?`}</p>`:''}`);
   $('abas').innerHTML=`<div class="actions">${r.suivi?`<button class="fort" id="ok">${_t`Oui, enregistrer`}</button>`:''}<button id="re">${_t`Recommencer`}</button><button class="fermer">${_t`Fermer`}</button></div>`;brancher();
   $('re').onclick=debut;
   if(r.suivi)$('ok').onclick=async()=>{$('ok').disabled=true;$('ok').textContent=_t`Calcul…`;const connu=[...etat.groupes.filter(g=>g.connu),...etat.absents].some(g=>g.nom===nom);

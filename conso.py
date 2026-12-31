@@ -1150,7 +1150,7 @@ class Interface:
 
     def identifier(self, d):
         temps = [float(t) for t in d["temps"]]
-        if len(temps) != 3:
+        if len(temps) != 3 and not (len(temps) == 7 and d.get("eteint")):
             raise ValueError("trois instants attendus")
         with self.base() as db:
             noms = [n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux WHERE ts>? AND ts<=?", (temps[0] - TROU, temps[2]))]

@@ -496,6 +496,40 @@ class Assistant(unittest.TestCase):
         self.assertEqual(self.essai((650, 0, 0), perturbe=True)["etat"], "instable")
         self.assertEqual(self.essai((0, 0, 0))["etat"], "rien")
 
+    def test_petites_lumieres(self):
+        """Le total permet de voir bien moins qu'un ampère, sans rien inventer dans une maison qui varie."""
+        def essai(va, graine, bruit=18):
+            db, alea = conso.ouvrir(":memory:"), random.Random(graine)
+            for t in range(J0, J0 + 200, 5):
+                on = 80 <= t - J0 < 115
+                total = 1390 + alea.gauss(0, bruit) + (va if on else 0)
+                conso.enregistrer(db, t, conso.decoder(trame(amp=[1, 1, 3], total=round(total, -1))))
+            r = analyse.identifier(db, [J0 + 75, J0 + 110, J0 + 150], [], True)
+            db.close()
+            return r
+        r = [essai(80, g) for g in range(60)]
+        self.assertGreater(sum(x["etat"] == "trouve" for x in r), 50)
+        self.assertFalse(any(x.get("suivi") for x in r))
+        self.assertAlmostEqual(sum(x["va"] for x in r if x["etat"] == "trouve") / sum(x["etat"] == "trouve" for x in r), 80, delta=12)
+        self.assertLessEqual(sum(essai(0, g)["etat"] == "trouve" for g in range(200)), 2)
+        self.assertGreaterEqual(essai(15, 1)["limite"], 30)
+
+    def test_trois_allumages(self):
+        """Répéter l'allumage fait ressortir un luminaire de 40 VA d'une maison qui varie."""
+        def essai(va, graine):
+            db, alea = conso.ouvrir(":memory:"), random.Random(graine)
+            for t in range(J0, J0 + 260, 5):
+                on = (t - J0) // 25 in (3, 5, 7)
+                conso.enregistrer(db, t, conso.decoder(trame(amp=[1, 1, 3], total=round(1390 + alea.gauss(0, 18) + (va if on else 0), -1))))
+            r = analyse.identifier(db, [J0 + 73 + 25 * i for i in range(7)], [], True)
+            db.close()
+            return r
+        r = [x for g in range(60) if (x := essai(40, g))["etat"] == "trouve"]
+        self.assertGreater(len(r), 48)
+        self.assertAlmostEqual(sum(x["va"] for x in r) / len(r), 40, delta=6)
+        self.assertLessEqual(sum(essai(0, g)["etat"] == "trouve" for g in range(200)), 5)
+        self.assertEqual((essai(1000, 1)["suivi"], essai(1000, 1)["etat"]), (True, "trouve"))
+
     def test_phases_calees_sur_le_total(self):
         """Un Linky en ampères entiers tronque chaque phase : le total, lui, est juste."""
         for total, ph, nb in ((1270, (0, 230, 460), 3), (690, (0, 230, 460), 3), (400, (230, 0, 0), 1), (150, (0, 0, 0), 3), (3000, (230, 230, 230), 3)):

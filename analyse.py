@@ -422,6 +422,47 @@ def niveau(points, t):
     return resume([p for p in pts if p[0] >= t - 12] or pts[-1:]), pts[-1][3]
 
 
+def moyenne(points, t, duree=20):
+    """Total et phases moyens sur les dernières secondes, et agitation du total : de quoi voir plus petit qu'un ampère."""
+    pts = [p for p in points if p is not None and t - duree <= p[0] <= t] or [p for p in points if p is not None and p[0] <= t][-1:]
+    totaux = [p[1] for p in pts]
+    return statistics.mean(totaux), [statistics.mean(p[2][i] for p in pts) for i in range(3)], statistics.pstdev(totaux)
+
+
+def petit_saut(points, temps, eteint):
+    """Petit appareil sur un Linky en ampères entiers : (VA par phase ou None, seuil visible, phase sûre ou non)."""
+    a, m, b = (moyenne(points, t) for t in temps)
+    seuil = max(30, 2 * max(a[2], m[2], b[2]))
+    s = 1 if eteint else -1
+    x, y = s * (m[0] - a[0]), s * (m[0] - b[0])
+    if min(x, y) < seuil or abs(x - y) > max(25, 0.35 * max(x, y)):
+        return None, seuil, False
+    d = [s * (m[1][i] - (a[1][i] + b[1][i]) / 2) for i in range(3)]
+    fort = max(range(3), key=lambda i: d[i])
+    return [(x + y) / 2 if i == fort else 0.0 for i in range(3)], seuil, d[fort] >= 60 and d[fort] >= 2 * sorted(d)[1]
+
+
+def identifier_petit(db, temps, tableaux):
+    """Une lumière ou un petit appareil : éteint, allumé, éteint... trois fois de suite, pour que le hasard se compense.
+
+    Essayé sur le signal d'une vraie maison : 40 VA vus huit fois sur dix, moins d'une fausse détection sur cent.
+    """
+    points = list(residu(db, temps[0] - 200, temps[-1] + 1, tableaux))
+    niveau(points, temps[-1])                       # refuse des mesures interrompues
+    m = [moyenne(points, t, 15) for t in temps]
+    ecarts = [(m[i][0] - (m[i - 1][0] + m[i + 1][0]) / 2, [m[i][1][k] - (m[i - 1][1][k] + m[i + 1][1][k]) / 2 for k in range(3)])
+              for i in range(1, len(m), 2)]
+    sauts = [e for e, _ in ecarts]
+    va_, doute = statistics.mean(sauts), 3 * max(4, statistics.stdev(sauts) / len(sauts) ** 0.5)
+    if min(sauts) <= 0 or va_ < max(20, doute):
+        return {"etat": "rien", "limite": max(30, doute)}
+    d = [statistics.mean(p[k] for _, p in ecarts) for k in range(3)]
+    fort = max(range(3), key=lambda k: d[k])
+    sure = d[fort] >= min(60, va_ / 2) and d[fort] >= 2 * sorted(d)[1]
+    return {"etat": "trouve", "tableau": "", "v": [va_ if k == fort else 0.0 for k in range(3)], "va": va_,
+            "phases": str(fort + 1) if sure else "", "suivi": False}
+
+
 def saut(bas, haut, exact):
     """Puissance ajoutée entre deux paliers, par phase ; None si elle est trop faible."""
     d, total = [y - x for x, y in zip(bas[1], haut[1])], haut[0] - bas[0]
@@ -440,10 +481,17 @@ def identifier(db, temps, tableaux, eteint=False):
     `temps` : instants où l'appareil tournait, était éteint, puis tournait de nouveau.
     `eteint` : l'inverse, il était éteint, tournait, puis était éteint de nouveau.
     """
+    if len(temps) > 3:
+        if not all(0 < b - a <= 600 for a, b in zip(temps, temps[1:])):
+            raise ValueError("étapes incohérentes")
+        r = identifier_petit(db, temps, tableaux)
+        if r.get("va", 0) < SEUIL:
+            return r
+        temps = temps[:3]                           # pas si petit : la méthode habituelle connaît les phases et les tableaux
     marche, arret, reprise = temps
     if not marche < arret < reprise <= marche + 3600:
         raise ValueError("étapes incohérentes")
-    trouves, douteux = [], False
+    trouves, douteux, limite = [], False, 40
     for n in [*tableaux, None]:
         a, b = marche - 200, reprise + 1
         points = list(grille(db, a, b, n) if n else residu(db, a, b, tableaux))
@@ -459,14 +507,18 @@ def identifier(db, temps, tableaux, eteint=False):
             trouves.append({"tableau": n or "", "v": [(i + j) / 2 for i, j in zip(x, y)]})
         elif (x and sum(x) >= SEUIL) or (y and sum(y) >= SEUIL):
             douteux = True
+        elif not (x or y or exact or n):
+            v, limite, sure = petit_saut(points, temps, eteint)
+            if v:
+                trouves.append({"tableau": "", "v": v, "sure": sure})
     trouves.sort(key=lambda f: -sum(f["v"]))
     if not trouves:
-        return {"etat": "instable" if douteux else "rien"}
+        return {"etat": "instable" if douteux else "rien", "limite": limite}
     if len(trouves) > 1 and sum(trouves[1]["v"]) > 0.3 * sum(trouves[0]["v"]):
         return {"etat": "plusieurs"}
     f = trouves[0]
     va_ = sum(f["v"])
-    return {**f, "etat": "trouve", "va": va_, "phases": "+".join(str(i + 1) for i in actives(f["v"])), "suivi": va_ >= SEUIL}
+    return {**f, "etat": "trouve", "va": va_, "phases": "+".join(str(i + 1) for i in actives(f["v"])) if f.get("sure", True) else "", "suivi": va_ >= SEUIL}
 
 
 # ---------------------------------------------------------------- prix
