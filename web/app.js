@@ -45,8 +45,10 @@ let dessin='';
 // Le ciel suit la hauteur du soleil. Les fenêtres éclairées sont une estimation : il fait sombre, ce n'est pas le cœur de la nuit, et la maison consomme plus que ses veilles.
 function ambiance(d){const h=new Date(),[H,M]=new Intl.DateTimeFormat('en-GB',{...TZ,hour:'2-digit',minute:'2-digit'}).format(h).split(':').map(Number),t=H+M/60,s=d?.soleil??(t>=8&&t<18?20:-20),f=etat?.fond;
  return {moment:s>4?'jour':s>-6?'crepuscule':'nuit',lumiere:s<=4&&(t>=5.5||t<.5)&&(!f||d?.total==null||d.total>f*1.25+80)}}
-function dessiner(d){const N=etat?[...etat.postes,...etat.groupes].map(x=>typePicto(x.nom)):[],F=(d?.flux||[]).map(f=>f.genre),a=(...t)=>!etat||t.some(x=>N.includes(x)),
-  o={pac:a('pac','clim'),auto:a('voiture','borne'),piscine:a('piscine','filtration'),solaire:F.includes('production')||F.includes('reseau'),batterie:F.includes('batterie'),...ambiance(d)},k=JSON.stringify(o);
+// Dessiné : ce que l'on a vu consommer, et ce qui est déclaré dans Maison même au repos.
+function dessiner(d){
+ const N=etat?[...etat.postes,...etat.groupes].map(x=>x.nom).concat(etat.ranges).map(equipement):[],F=(d?.flux||[]).map(f=>f.genre),a=x=>!etat||N.includes(x),
+  o={pac:a('pac'),auto:a('auto'),piscine:a('piscine'),solaire:F.includes('production')||F.includes('reseau'),batterie:F.includes('batterie'),...ambiance(d)},k=JSON.stringify(o);
  if(k!==dessin){dessin=k;$('scene').innerHTML=scene(o);$('scene').closest('.hero').dataset.moment=o.moment}}
 async function sansMesure(){if(vierge)return;vierge=true;document.body.classList.add('vierge');tous('.mes').forEach(e=>e.hidden=true);$('choixperiode').hidden=true;
  $('videD').hidden=false;$('videD').innerHTML=picto('prise')+`<h2>${_t`Tes appareils apparaîtront ici`}</h2><p class="n">${_t`Dès que le WifiTIC sera branché, chaque appareil assez puissant sera reconnu avec son coût, ses horaires et son picto.`}</p>`;
@@ -156,7 +158,9 @@ async function direct(){
   if(L.length)L.push(['Reste de la maison',Math.max(0,d.total-L.reduce((s,x)=>s+x[1],0)),'--g']);else d.phases.slice(0,etat?.jours.length?Math.max(etat.nb,...d.phases.map((p,i)=>p?i+1:1)):3).forEach((p,i)=>L.push(['Phase '+(i+1),p,S[i]]));
   dessiner(d);const G={production:['Solaire',_t`produit`,''],batterie:['Batterie',_t`se décharge`,_t`se charge`],reseau:['Réseau',_t`achat`,_t`injection`]},FL=(d.flux||[]).map(f=>[G[f.genre][0],Math.abs(f.w),Math.abs(f.w)<20?_t`au repos`:G[f.genre][f.w>=0?1:2]]);
   $('jauges').innerHTML=FL.map(([n,w,s])=>`<div class="puce">${picto(n,true,'petit')}<span>${X(n)}, ${s}<b>${va(w).replace('VA','W')}</b></span></div>`).join('')+L.map(([n,p])=>`<div class="puce">${/^Phase/.test(n)?'':picto(n,true,'petit')}<span>${X(n)}<b>${/^Phase/.test(n)&&d.exact===false?'≈ '+va(Math.round(p/10)*10):va(p)}</b></span></div>`).join('');
-  const actif=(c,...t)=>document.querySelector(c)?.classList.toggle('marche',L.some(([n,p])=>t.includes(typePicto(n))&&p>300));actif('.s-pac','pac','clim');actif('.s-piscine','piscine','filtration');actif('.s-auto','voiture','borne')
+  // Animé : ce qui tourne vraiment, qu'un capteur le mesure ou que le Linky l'ait reconnu. Une supposition n'anime rien.
+  const E=d.heure-d.ts>120?[]:[...L.filter(([,p])=>p>300).map(([n])=>equipement(n)),...(d.marche||[]).filter(u=>u.connu&&!u.doute).map(u=>equipement(u.nom)),...(d.flux||[]).filter(f=>Math.abs(f.w)>20).map(f=>f.genre)];
+  for(const x of ['pac','piscine','auto','batterie'])document.querySelector('.s-'+x)?.classList.toggle('marche',E.includes(x))
  }catch(e){$('quand').textContent=_t`Programme injoignable`;voyant({niveau:'panne',titre:_t`Ma conso est arrêtée`,detail:_t`L'application ne répond plus sur l'ordinateur qui la fait tourner. Le WifiTIC n'est pas en cause, et tes données sont conservées.`,arret:true,capteurs:[]})}}
 
 async function charger(){
