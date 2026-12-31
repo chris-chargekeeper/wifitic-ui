@@ -202,7 +202,6 @@
 "Puissance": "القدرة",
 "Durée": "المدة",
 "Répartition sur 24 heures": "التوزيع على 24 ساعة",
-"De 0 h à minuit. {0} fois, phase {1}.": "من الساعة 0 حتى منتصف الليل. عدد المرات: {0}، الطور {1}.",
 "Donner un nom": "تسمية الجهاز",
 "Nommer": "تسمية",
 "Le picto suit le nom : essaie « Four », « Clim salon » ou « Lave-linge ».": "تتبع الأيقونة الاسم: جرّب «فرن» أو «مكيّف الصالون» أو «غسالة».",
@@ -1005,7 +1004,12 @@
 "cet appareil n'est plus regroupé, recharge la page": "لم يعد هذا الجهاز مجمّعًا، أعد تحميل الصفحة",
 "change de puissance en marche": "تتغيّر قدرته أثناء التشغيل",
 "{0} sur la période": "{0} خلال الفترة",
-"Rien consommé à cette heure-là": "لا استهلاك في هذه الساعة"
+"Rien consommé à cette heure-là": "لا استهلاك في هذه الساعة",
+"Triphasé": "ثلاثي الطور",
+"Monophasé, phase {0}": "أحادي الطور، الطور {0}",
+"Phases {0}": "الأطوار {0}",
+"De 0 h à minuit. {0} fois.": "من الساعة 0 إلى منتصف الليل. عدد المرات: {0}.",
+"Trois points pleins : triphasé. Un seul : monophasé.": "ثلاث نقاط ممتلئة: ثلاثي الطور. نقطة واحدة: أحادي الطور."
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",

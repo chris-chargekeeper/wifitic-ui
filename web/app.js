@@ -68,6 +68,9 @@ function marge(d){const E=$('marge'),m=d.marge,frais=d.heure-d.ts<120;E.hidden=!
  const r=etat?.pointe,R=$('record');if(r){const x=r.phases.map(p=>p/k),j=x.indexOf(Math.max(...x)),q=new Date(r.ts*1000).toLocaleString(LOC,{...TZ,day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),autres=x.filter((_,h)=>h!==j);
   R.innerHTML=(mono?_t`Record de la période affichée : ${nb(100*x[j],0)} %, le ${q}.`:_t`Record de la période affichée : ${nb(100*x[j],0)} % sur la phase ${j+1}, le ${q}.`)+(!mono&&x[j]>=.8&&Math.max(...autres)<x[j]/2?' '+_t`Les autres phases étaient bien plus libres : un électricien peut mieux répartir tes circuits.`:'')}}
 // Ce qui tourne à l'instant, et toute utilisation passée : chacune peut être corrigée d'un geste.
+// Repère de phase : trois points aux couleurs des phases, pleins pour celles que l'appareil utilise. Rien à dire en monophasé.
+const multi=()=>(etat?.nb||3)>1,badgeP=p=>{if(!multi())return '';const L=p.split('+');
+ return `<span class="phases">${[1,2,3].map(i=>`<i ${L.includes(''+i)?`style="background:var(${S[i-1]})"`:''}></i>`).join('')}<span>${L.length>2?_t`Triphasé`:L.length>1?_t`Phases ${L.join(', ')}`:_t`Monophasé, phase ${p}`}</span></span>`};
 const phasesU=p=>p.length>1?_t`phases ${p.replaceAll('+',', ')}`:_t`phase ${p}`;
 const quandU=t=>new Date(t*1000).toLocaleString(LOC,{...TZ,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const heureU=t=>new Date(t*1000).toLocaleTimeString(LOC,{...TZ,hour:'2-digit',minute:'2-digit'});
@@ -75,7 +78,7 @@ const nomU=u=>u.connu?u.doute?_t`${X(u.nom)} ou ${X(u.doute)} ?`:X(u.nom):_t`App
 const boutonU=(u,cle)=>`<button type="button" data-u="${cle}" aria-label="${esc((u.connu&&!u.doute?_t`Ce n'est pas lui`:_t`C'est quoi ?`)+' '+nomT(u.nom))}">${u.connu&&!u.doute?_t`Ce n'est pas lui`:_t`C'est quoi ?`}</button>`;
 let marcheU=[];
 function enMarche(d){const E=$('enmarche'),L=d.marche||[];E.hidden=!d.marche||d.heure-d.ts>120;if(E.hidden)return;marcheU=L;
- const h=L.map((u,i)=>`<div class="usage ${u.connu?'':'inconnu'}">${picto(u.nom,u.connu)}<span><b>${nomU(u)}</b><span class="n">${_t`Depuis ${heureU(u.debut)}, ${duree(Math.max(60,d.ts-u.debut)).replace(' ','\u00a0')}`}<br>${va(u.va)}, ${phasesU(u.phases)}${u.tableau?', '+X(u.tableau):''}</span></span>${boutonU(u,i)}</div>`).join('')||`<p class="n">${_t`Aucun gros appareil repéré en ce moment. Les petits restent comptés dans le total.`}</p>`;
+ const h=L.map((u,i)=>`<div class="usage ${u.connu?'':'inconnu'}">${picto(u.nom,u.connu)}<span><b>${nomU(u)}</b><span class="n">${_t`Depuis ${heureU(u.debut)}, ${duree(Math.max(60,d.ts-u.debut)).replace(' ','\u00a0')}`}<br>${va(u.va)}${u.tableau?', '+X(u.tableau):''}</span>${badgeP(u.phases)}</span>${boutonU(u,i)}</div>`).join('')||`<p class="n">${_t`Aucun gros appareil repéré en ce moment. Les petits restent comptés dans le total.`}</p>`;
  if(E.dataset.h!==h){E.dataset.h=h;$('marche').innerHTML=h}}
 $('marche').onclick=e=>{const b=e.target.closest('[data-u]');if(b)quoiU(marcheU[b.dataset.u])};
 // « C'était quoi ? » : un choix en un geste, sinon une liste, sinon on ne sait pas.
@@ -84,7 +87,7 @@ async function quoiU(u){if(!u)return;const D=$('saisie');if(!etat)try{etat=await
  const bons=K.filter(g=>ici_(g.lieu)).map(g=>g.nom),pistes=(etat.groupes.find(g=>g.nom===u.nom&&!g.connu)?.pistes||[]).map(p=>nomT(p)),libres=etat.ranges.filter(n=>!noms.includes(n)&&(!etat.places[n]||ici_(etat.places[n])));
  const rang=n=>pistes.some(p=>bas(p)===bas(nomT(n)))?0:bons.includes(n)?1:2;
  const T=[...new Set([...bons,...libres])].filter(n=>n!==u.nom).sort((a,b)=>rang(a)-rang(b)),duo=u.doute?[u.nom,u.doute]:[],vite=u.doute?duo:T.slice(0,6),reste=T.filter(n=>!vite.includes(n));
- D.innerHTML=`<div class="tetea">${picto(u.nom,u.connu,'geant')}<div><h2>${u.en_cours?_t`C'est quoi ?`:_t`C'était quoi ?`}</h2><p class="n">${quandU(u.debut)}, ${u.en_cours?_t`toujours en marche`:duree(u.fin-u.debut)}<br>${va(u.va)}, ${phasesU(u.phases)}</p></div></div>
+ D.innerHTML=`<div class="tetea">${picto(u.nom,u.connu,'geant')}<div><h2>${u.en_cours?_t`C'est quoi ?`:_t`C'était quoi ?`}</h2><p class="n">${quandU(u.debut)}, ${u.en_cours?_t`toujours en marche`:duree(u.fin-u.debut)}<br>${va(u.va)}</p>${badgeP(u.phases)}</div></div>
  ${vite.length?`<div class="choixu">${vite.map(n=>`<button type="button" data-n="${esc(n)}">${picto(n,true)}<span>${X(n)}</span></button>`).join('')}</div>`:''}
  <form style="display:block">${menu('nom',vite.length?_t`Un autre appareil`:_t`Quel appareil ?`,reste)}<p class="n" role="alert"></p><div class="actions"><button class="fort">${_t`Enregistrer`}</button>${u.connu&&!u.doute?`<button type="button" id="saispas">${_t`Je ne sais pas`}</button>`:''}<button type="button" class="fermer">${_t`Annuler`}</button></div></form>
  ${u.connu&&!u.doute?`<p class="n">${_t`Cette utilisation ne sera plus comptée pour ${X(u.nom)}, et l'application en tiendra compte pour les suivantes. Tu pourras annuler dans Appareils.`}</p><button type="button" class="lien" id="retest">${_t`Refaire le test de ${X(u.nom)}`}</button>`:''}`;
@@ -227,7 +230,7 @@ function courbe(d){
  const W=$('courbe').clientWidth;if(!W)return;const etroit=W<640,PH=etroit?200:250,LH=etroit?36:28;
  const T=vue==='tableaux'&&etat.tableaux.length>0,noms_=T?[...etat.tableaux,'Reste de la maison']:S.slice(0,etat.nb).map((_,i)=>'Phase '+(i+1)),N=noms_.length,
   coul=i=>T?(i<N-1?couleur(noms_[i]):'--g'):S[i],
-  P=d.points.map(p=>T?[p[0],...p[2],Math.max(0,p[1].reduce((a,b)=>a+b,0)-p[2].reduce((a,b)=>a+b,0))]:[p[0],...p[1]]),X0=etroit?34:158,X1=W-8,x=t=>X0+(X1-X0)*(t-d.debut)/(d.fin-d.debut),tot=p=>p.slice(1,N+1).reduce((a,b)=>a+b,0);
+  P=d.points.map(p=>T?[p[0],...p[2],Math.max(0,p[1].reduce((a,b)=>a+b,0)-p[2].reduce((a,b)=>a+b,0))]:[p[0],...p[1]]),points=multi()&&d.cycles.some(c=>c.phases),X0=etroit?34:points?200:158,X1=W-8,x=t=>X0+(X1-X0)*(t-d.debut)/(d.fin-d.debut),tot=p=>p.slice(1,N+1).reduce((a,b)=>a+b,0);
  const m=Math.max(1000,...P.map(tot)),y=v=>PH-(PH-25)*v/m;
  const noms=[...new Set(d.cycles.map(c=>c.nom))],H=PH+34+noms.length*LH;
  $('legende').innerHTML=noms_.map((n,i)=>`<span><i style="background:var(${coul(i)})"></i>${X(n)}</span>`).join('');
@@ -237,10 +240,11 @@ function courbe(d){
  for(const b of blocs){let bas=b.map(()=>0);for(let i=0;i<N;i++){const haut=b.map((p,k)=>bas[k]+p[i+1]);
   s+=`<path d="M${b.map((p,k)=>x(p[0]).toFixed(1)+' '+y(haut[k]).toFixed(1)).join('L')}L${b.map((p,k)=>x(p[0]).toFixed(1)+' '+y(bas[k]).toFixed(1)).reverse().join('L')}Z" fill="var(${coul(i)})" fill-opacity=".85"/>`;bas=haut}}
  for(let h=0;h<=24;h+=etroit?6:3)s+=`<text x="${X0+(X1-X0)*h/24}" y="${PH+17}" text-anchor="${h===24?'end':'middle'}">${h} h</text>`;
- noms.forEach((nom,i)=>{const n=nomT(nom),Y=PH+28+i*LH,by=etroit?Y+17:Y+5;s+=`<line x1="${etroit?0:X0}" x2="${X1}" y1="${Y+LH-2}" y2="${Y+LH-2}" stroke="var(--l)"/><text class="fortt" x="${etroit?0:X0-8}" y="${Y+(etroit?12:16)}" text-anchor="${etroit?'start':'end'}">${esc(n.length>20?n.slice(0,19)+'…':n)}</text>`;
+ noms.forEach((nom,i)=>{const n=nomT(nom),Y=PH+28+i*LH,by=etroit?Y+17:Y+5;s+=`<line x1="${etroit?0:X0}" x2="${X1}" y1="${Y+LH-2}" y2="${Y+LH-2}" stroke="var(--l)"/><text class="fortt" x="${etroit?(points?42:0):X0-(points?50:8)}" y="${Y+(etroit?12:16)}" text-anchor="${etroit?'start':'end'}">${esc(n.length>20?n.slice(0,19)+'…':n)}</text>`;
+  const F=points&&d.cycles.find(c=>c.nom===nom).phases.split('+');if(F)s+=[1,2,3].map(k=>`<circle cx="${(etroit?6:X0-38)+(k-1)*12}" cy="${Y+(etroit?8:11)}" r="4" ${F.includes(''+k)?`fill="var(${S[k-1]})"`:'fill="none" stroke="var(--t2)" stroke-opacity=".45"'}/>`).join('');
   d.cycles.filter(c=>c.nom===nom).forEach(c=>{const a=x(Math.max(c.debut,d.debut)),z=x(Math.min(c.fin,d.fin));s+=`<rect x="${a}" y="${by}" width="${Math.max(4,z-a)}" height="13" rx="5" fill="${c.alerte?'var(--al)':'var(--s1)'}"/><rect class="barreu" data-c="${d.cycles.indexOf(c)}" x="${(a+Math.max(4,z-a)/2-Math.max(24,z-a)/2)}" y="${by-7}" width="${Math.max(24,z-a)}" height="27" fill="transparent"/>`})});
  s+=`<line id="curseur" y1="25" y2="${H-8}" stroke="var(--t)" stroke-dasharray="3 3" visibility="hidden"/>`;
- $('courbe').innerHTML=graphe(W,H,_t`Puissance au fil de la journée et appareils détectés`,s)+(noms.length?'':`<p class="n">${_t`Aucun appareil détecté ce jour-là.`}</p>`);
+ $('courbe').innerHTML=graphe(W,H,_t`Puissance au fil de la journée et appareils détectés`,s)+(noms.length?'':`<p class="n">${_t`Aucun appareil détecté ce jour-là.`}</p>`)+(points?`<p class="n legp">${[1,2,3].map(k=>`<span><i style="background:var(${S[k-1]})"></i>${X('Phase '+k)}</span>`).join('')}<span>${_t`Trois points pleins : triphasé. Un seul : monophasé.`}</span></p>`:'');
  tous('.barreu',$('courbe')).forEach(r=>r.onclick=()=>{bulle();quoiU(d.cycles[r.dataset.c])});$('aidejour').hidden=!noms.length;
  const svg=$('courbe').firstChild,cur=$('curseur');
  const cacher=()=>{cur.setAttribute('visibility','hidden');bulle()};svg.onpointerleave=e=>{if(e.pointerType==='mouse')cacher()};
@@ -261,8 +265,8 @@ function heureCarte(g,h){const v=g.heures[h],hh=x=>String(x).padStart(2,'0')+':0
  return `${hh(h)} – ${hh(h+1)}\n`+(v?_t`${en(v,v<10?1:0)} sur la période`:_t`Rien consommé à cette heure-là`)+(v?L.slice(0,4).map(u=>`\n${quandU(u.debut)} – ${u.en_cours?'…':heureU(u.fin)}`).join('')+(L.length>4?'\n…':''):'')}
 function tableau(){
  const rangs=[...etat.groupes,...etat.absents.map(a=>({...a,connu:true,tableau:'',absent:true}))],bloc=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`;
- const carte=(g,i)=>{const m=g.absent?1:Math.max(...g.heures)||1;return `<article class="appareil"><div class="haut">${picto(g.nom,g.connu)}<span>${X(g.nom)}<span class="n">${g.connu?X(g.lieu):(g.sur?_t`Sans doute : `:_t`Peut-être : `)+`<b>${g.pistes.map(X).join(', ')}</b>`}</span></span></div>`+
-  (g.absent?`<p class="n">${_t`Pas vu sur la période, ${va(g.v.reduce((a,b)=>a+b,0))}.`}</p>`:`<dl>${bloc(_t`Conso`,en(g.kwh,g.kwh<10?1:0))}${bloc(_t`Puissance`,va(g.va))}${bloc(_t`Durée`,duree(g.duree))}</dl><svg class="heures" data-g="${i}" viewBox="0 0 240 36" preserveAspectRatio="none" role="img" aria-label="${_t`Répartition sur 24 heures`}">${g.heures.map((v,h)=>`<rect x="${h*10+1}" y="${35-33*v/m}" width="8" height="${Math.max(1.5,33*v/m)}" rx="2" fill="var(--s1)" opacity="${v?1:.25}"/>`).join('')}</svg><span class="n">${_t`De 0 h à minuit. ${g.nb} fois, phase ${g.phases.replaceAll('+',', ')}.`}</span>${g.connu?'':`<span class="n">${_t`Indices : `}${esc(g.indices.join(', '))}.</span>`}`)+
+ const carte=(g,i)=>{const m=g.absent?1:Math.max(...g.heures)||1;return `<article class="appareil"><div class="haut">${picto(g.nom,g.connu)}<span>${X(g.nom)}<span class="n">${g.connu?X(g.lieu):(g.sur?_t`Sans doute : `:_t`Peut-être : `)+`<b>${g.pistes.map(X).join(', ')}</b>`}</span></span></div>${g.absent?'':badgeP(g.phases)}`+
+  (g.absent?`<p class="n">${_t`Pas vu sur la période, ${va(g.v.reduce((a,b)=>a+b,0))}.`}</p>`:`<dl>${bloc(_t`Conso`,en(g.kwh,g.kwh<10?1:0))}${bloc(_t`Puissance`,va(g.va))}${bloc(_t`Durée`,duree(g.duree))}</dl><svg class="heures" data-g="${i}" viewBox="0 0 240 36" preserveAspectRatio="none" role="img" aria-label="${_t`Répartition sur 24 heures`}">${g.heures.map((v,h)=>`<rect x="${h*10+1}" y="${35-33*v/m}" width="8" height="${Math.max(1.5,33*v/m)}" rx="2" fill="var(--s1)" opacity="${v?1:.25}"/>`).join('')}</svg><span class="n">${_t`De 0 h à minuit. ${g.nb} fois.`}</span>${g.connu?'':`<span class="n">${_t`Indices : `}${esc(g.indices.join(', '))}.</span>`}`)+
   (g.connu&&g.usages?.length?`<details class="n"><summary>${_t`Dernières utilisations`}</summary><div class="usages">${g.usages.slice(0,10).map((u,k)=>`<div class="usage"><span><b>${quandU(u.debut)}</b><span class="n">${u.en_cours?_t`toujours en marche`:duree(u.fin-u.debut)}${u.doute?' · '+nomU(u):''}</span></span>${boutonU(u,i+'.'+k)}</div>`).join('')}</div></details>`:'')+
   (!g.connu&&g.usages?.length?`<p class="n vuu">${_t`Vu`}${DP}<b>${g.usages.slice(0,3).map(u=>quandU(u.debut)).join(' · ')}</b></p>`:'')+(double(g).length?`<p class="n">${_t`Regroupe ${double(g).length+1} fiches`}</p>`:'')+
   `<button data-i="${i}" ${g.connu?'':'class="fort"'}>${g.connu?_t`Modifier`:_t`Donner un nom`}</button></article>`};

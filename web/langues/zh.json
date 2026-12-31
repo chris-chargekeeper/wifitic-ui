@@ -202,7 +202,6 @@
 "Puissance": "功率",
 "Durée": "时长",
 "Répartition sur 24 heures": "24 小时分布",
-"De 0 h à minuit. {0} fois, phase {1}.": "从 0 点到午夜。{0} 次，第 {1} 相。",
 "Donner un nom": "起个名字",
 "Nommer": "命名",
 "Le picto suit le nom : essaie « Four », « Clim salon » ou « Lave-linge ».": "图标会随名称变化：试试“烤箱”“客厅空调”或“洗衣机”。",
@@ -1005,7 +1004,12 @@
 "cet appareil n'est plus regroupé, recharge la page": "该电器已不再合并，请刷新页面",
 "change de puissance en marche": "运行时功率会变化",
 "{0} sur la période": "该时段共 {0}",
-"Rien consommé à cette heure-là": "这一小时没有用电"
+"Rien consommé à cette heure-là": "这一小时没有用电",
+"Triphasé": "三相",
+"Monophasé, phase {0}": "单相，第 {0} 相",
+"Phases {0}": "第 {0} 相",
+"De 0 h à minuit. {0} fois.": "从 0 点到午夜。{0} 次。",
+"Trois points pleins : triphasé. Un seul : monophasé.": "三个实心点：三相。一个：单相。"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

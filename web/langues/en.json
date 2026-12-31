@@ -202,7 +202,6 @@
 "Puissance": "Power",
 "Durée": "Duration",
 "Répartition sur 24 heures": "Spread over 24 hours",
-"De 0 h à minuit. {0} fois, phase {1}.": "From 0:00 to midnight. {0} times, phase {1}.",
 "Donner un nom": "Give it a name",
 "Nommer": "Name",
 "Le picto suit le nom : essaie « Four », « Clim salon » ou « Lave-linge ».": "The icon follows the name: try ‘Oven’, ‘Living room air con’ or ‘Washing machine’.",
@@ -1005,7 +1004,12 @@
 "cet appareil n'est plus regroupé, recharge la page": "this appliance is no longer combined, reload the page",
 "change de puissance en marche": "changes power while running",
 "{0} sur la période": "{0} over the period",
-"Rien consommé à cette heure-là": "Nothing used at that hour"
+"Rien consommé à cette heure-là": "Nothing used at that hour",
+"Triphasé": "Three-phase",
+"Monophasé, phase {0}": "Single-phase, phase {0}",
+"Phases {0}": "Phases {0}",
+"De 0 h à minuit. {0} fois.": "From 0:00 to midnight. {0} times.",
+"Trois points pleins : triphasé. Un seul : monophasé.": "Three filled dots: three-phase. One: single-phase."
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

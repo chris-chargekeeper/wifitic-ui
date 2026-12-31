@@ -202,7 +202,6 @@
 "Puissance": "पावर",
 "Durée": "अवधि",
 "Répartition sur 24 heures": "24 घंटों में बँटवारा",
-"De 0 h à minuit. {0} fois, phase {1}.": "रात 0 बजे से आधी रात तक। {0} बार, फ़ेज़ {1}।",
 "Donner un nom": "नाम दें",
 "Nommer": "नाम दें:",
 "Le picto suit le nom : essaie « Four », « Clim salon » ou « Lave-linge ».": "आइकन नाम के हिसाब से बनता है: “ओवन”, “बैठक का AC” या “वॉशिंग मशीन” आज़माएँ।",
@@ -1005,7 +1004,12 @@
 "cet appareil n'est plus regroupé, recharge la page": "यह उपकरण अब जुड़ा नहीं है, पेज फिर से लोड करो",
 "change de puissance en marche": "चलते समय पावर बदलती है",
 "{0} sur la période": "इस अवधि में {0}",
-"Rien consommé à cette heure-là": "उस घंटे में कोई खपत नहीं"
+"Rien consommé à cette heure-là": "उस घंटे में कोई खपत नहीं",
+"Triphasé": "तीन फ़ेज़",
+"Monophasé, phase {0}": "एक फ़ेज़, फ़ेज़ {0}",
+"Phases {0}": "फ़ेज़ {0}",
+"De 0 h à minuit. {0} fois.": "0 बजे से आधी रात तक। {0} बार।",
+"Trois points pleins : triphasé. Un seul : monophasé.": "तीन भरे बिंदु: तीन फ़ेज़। एक: एक फ़ेज़।"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

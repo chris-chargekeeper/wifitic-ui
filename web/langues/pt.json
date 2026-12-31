@@ -202,7 +202,6 @@
 "Puissance": "Potência",
 "Durée": "Duração",
 "Répartition sur 24 heures": "Distribuição em 24 horas",
-"De 0 h à minuit. {0} fois, phase {1}.": "Das 0 h à meia-noite. {0} vezes, fase {1}.",
 "Donner un nom": "Dar um nome",
 "Nommer": "Dar nome a",
 "Le picto suit le nom : essaie « Four », « Clim salon » ou « Lave-linge ».": "O ícone segue o nome: experimenta «Forno», «AC sala» ou «Máquina de lavar».",
@@ -1005,7 +1004,12 @@
 "cet appareil n'est plus regroupé, recharge la page": "este aparelho já não está agrupado, recarrega a página",
 "change de puissance en marche": "muda de potência em funcionamento",
 "{0} sur la période": "{0} no período",
-"Rien consommé à cette heure-là": "Sem consumo a essa hora"
+"Rien consommé à cette heure-là": "Sem consumo a essa hora",
+"Triphasé": "Trifásico",
+"Monophasé, phase {0}": "Monofásico, fase {0}",
+"Phases {0}": "Fases {0}",
+"De 0 h à minuit. {0} fois.": "Das 0 h à meia-noite. {0} vezes.",
+"Trois points pleins : triphasé. Un seul : monophasé.": "Três pontos cheios: trifásico. Um só: monofásico."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

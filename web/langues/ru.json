@@ -202,7 +202,6 @@
 "Puissance": "Мощность",
 "Durée": "Длительность",
 "Répartition sur 24 heures": "Распределение за 24 часа",
-"De 0 h à minuit. {0} fois, phase {1}.": "С 0 до 24 часов. Включений: {0}, фаза {1}.",
 "Donner un nom": "Дать название",
 "Nommer": "Назвать",
 "Le picto suit le nom : essaie « Four », « Clim salon » ou « Lave-linge ».": "Значок подбирается по названию: попробуй «Духовка», «Кондиционер в гостиной» или «Стиральная машина».",
@@ -1005,7 +1004,12 @@
 "cet appareil n'est plus regroupé, recharge la page": "этот прибор больше не объединён, обнови страницу",
 "change de puissance en marche": "меняет мощность во время работы",
 "{0} sur la période": "{0} за период",
-"Rien consommé à cette heure-là": "В этот час ничего не потреблялось"
+"Rien consommé à cette heure-là": "В этот час ничего не потреблялось",
+"Triphasé": "Трёхфазный",
+"Monophasé, phase {0}": "Однофазный, фаза {0}",
+"Phases {0}": "Фазы {0}",
+"De 0 h à minuit. {0} fois.": "С 0 ч до полуночи. Раз: {0}.",
+"Trois points pleins : triphasé. Un seul : monophasé.": "Три закрашенные точки: трёхфазный. Одна: однофазный."
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

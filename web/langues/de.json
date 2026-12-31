@@ -202,7 +202,6 @@
 "Puissance": "Leistung",
 "Durée": "Dauer",
 "Répartition sur 24 heures": "Verteilung über 24 Stunden",
-"De 0 h à minuit. {0} fois, phase {1}.": "Von 0 bis 24 Uhr. {0} Mal, Phase {1}.",
 "Donner un nom": "Namen geben",
 "Nommer": "Benenne",
 "Le picto suit le nom : essaie « Four », « Clim salon » ou « Lave-linge ».": "Das Symbol richtet sich nach dem Namen: Probier „Backofen“, „Klima Wohnzimmer“ oder „Waschmaschine“.",
@@ -1005,7 +1004,12 @@
 "cet appareil n'est plus regroupé, recharge la page": "dieses Gerät ist nicht mehr zusammengefasst, lade die Seite neu",
 "change de puissance en marche": "ändert im Betrieb die Leistung",
 "{0} sur la période": "{0} im Zeitraum",
-"Rien consommé à cette heure-là": "Kein Verbrauch zu dieser Stunde"
+"Rien consommé à cette heure-là": "Kein Verbrauch zu dieser Stunde",
+"Triphasé": "Dreiphasig",
+"Monophasé, phase {0}": "Einphasig, Phase {0}",
+"Phases {0}": "Phasen {0}",
+"De 0 h à minuit. {0} fois.": "Von 0 Uhr bis Mitternacht. {0}-mal.",
+"Trois points pleins : triphasé. Un seul : monophasé.": "Drei volle Punkte: dreiphasig. Einer: einphasig."
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",
