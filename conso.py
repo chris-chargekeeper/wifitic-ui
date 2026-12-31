@@ -38,12 +38,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
-from analyse import (FOND, MAISON, PARIS, RESTE, TROU, VOLT, analyser, anormal, caler, decouper, grille, identifier, lire_signaux, local, minuit,
+from analyse import (FOND, MAISON, PARIS, RESTE, TROU, VOLT, actives, analyser, anormal, caler, correction, decouper,
+                     en_marche, grille, identifier, lire_signaux, local, minuit,
                      ressemble, soleil, texte, va)
 from tarifs import tarif
 
 import acces
 import alertes
+import corrections
 import historique
 import imports
 import langues
@@ -419,6 +421,7 @@ def ouvrir(chemin):
     historique.ajouter_colonne(db, "appareils", "tableau", "TEXT DEFAULT ''")
     historique.ajouter_colonne(db, "liaison", "souscrit", "REAL")
     historique.creer_tables(db)
+    corrections.creer_tables(db)
     return db
 
 
@@ -964,6 +967,8 @@ def nommer(db, nom, v, tableau="", ancien=None):
     if nom != ancien and db.execute("SELECT 1 FROM appareils WHERE nom=? UNION SELECT 1 FROM tableaux WHERE tableau=?", (nom, nom)).fetchone():
         raise ValueError("ce nom est déjà utilisé")
     with db:
+        if ancien:
+            corrections.renommer(db, ancien, nom)
         db.execute("DELETE FROM appareils WHERE nom=?", (ancien,))
         db.execute("INSERT INTO appareils(nom,p1,p2,p3,tableau) VALUES(?,?,?,?,?)", (nom, *v, tableau))
 
@@ -1008,12 +1013,18 @@ def pointe(db, debut, fin, nb):
     return l and {"ts": l[0], "phases": (list(l[2:5]) if l[5] else caler(l[1], l[2:5], nb))[:nb]}
 
 
+def usage(tableau, g, c):
+    """Une utilisation d'appareil, telle que la page l'affiche."""
+    return {"nom": g["nom"] if g else "", "connu": bool(g and g["connu"]), "tableau": tableau, "debut": c["debut"], "fin": c["fin"], "va": c["va"],
+            "phases": "+".join(str(i + 1) for i in actives(c["v"])), "en_cours": c["en_cours"], "doute": c["doute"], "corrige": c["corrige"]}
+
+
 class Interface:
     """Données servies à l'interface (dossier web) ; l'analyse se refait en arrière-plan toutes les cinq minutes."""
 
     def __init__(self, cfg, demo=None):
         self.cfg, self.demo, self.cache, self.signaux = cfg, demo, {}, {}
-        self.recu, self.copies = (0, None), None
+        self.recu, self.copies, self.marche = (0, None), None, (0, [])
         self.verrou, self.fil, self.histo = threading.Lock(), threading.Lock(), threading.Lock()
 
     def base(self):
@@ -1063,14 +1074,18 @@ class Interface:
         with self.base() as db:
             premier = db.execute("SELECT min(ts) FROM mesures").fetchone()[0]
             vente = historique.revente(db)
-            places = [n for n in maison.lire(db)["noeuds"] if n["genre"] == "appareil"]
+            noeuds = {n["id"]: n for n in maison.lire(db)["noeuds"]}
+            places = [n for n in noeuds.values() if n["genre"] == "appareil"]
+            faites = corrections.lire(db)[:30]
         champs = ("jours", "postes", "par_jour", "variations", "climat", "constats", "bilan", "fond", "nb", "exact", "prix", "tableaux",
                   "lieux", "absents", "energie", "pointe", "periodes")
         r = {**r, "energie": r["energie"] and {**r["energie"], "vendu": r["energie"]["injecte"] * vente if vente else None}}
-        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "ranges": [n["nom"] for n in places],
+        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "corrections": faites, "ranges": [n["nom"] for n in places],
+                "places": {n["nom"]: maison.branche(n, noeuds) for n in places},
                 "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
                 "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "pistes", "sur", "indices", "v")}
+                            | {"usages": [usage(g["tableau"], g, c) for c in sorted(g["cycles"], key=lambda c: -c["debut"])[:30] if c["fin"] > r["debut"]]}
                             for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:30]]}
 
     def jour(self, date, jours, au=None):
@@ -1095,7 +1110,7 @@ class Interface:
                     for i in range(3):
                         x[i] += ph[i]
                     x[3] += 1
-        cycles = [{"nom": g["nom"], "tableau": g["tableau"], "debut": c["debut"], "fin": c["fin"], "alerte": anormal(g, c)}
+        cycles = [{**usage(g["tableau"], g, c), "alerte": anormal(g, c)}
                   for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:30]
                   for c in g["cycles"] if c["fin"] > debut and c["debut"] < fin]
         points = [[debut + k * pas, [round(v / x[0][3]) for v in x[0][:3]], [round(sum(y[:3]) / y[3]) if y[3] else 0 for y in x[1:]]]
@@ -1146,6 +1161,7 @@ class Interface:
             permis, w = (db.execute("SELECT souscrit FROM liaison").fetchone() or (None,))[0], watts(db, l[0])
             prix = tarif(historique.prix_actuel(db, self.cfg))
             jour, niveau = prix.situer(db, l[0] - 600, l[0] + 1, False).situation(l[0]) if prix else ("", "")
+            marche = [usage(n, g, c) for n, g, c in self.tournent(db, l[0])]
             forfait = prix and {"prix": prix.a(l[0]), "jour": jour, "niveau": niveau}
             flux = [{"nom": n, "genre": g, "w": w, "p": p} for n, g, w, *p in (
                 db.execute("SELECT nom,genre,w,p1,p2,p3 FROM flux WHERE nom=? ORDER BY ts DESC LIMIT 1", (n,)).fetchone()
@@ -1158,7 +1174,7 @@ class Interface:
         if len(flux) > 1 and any(f["genre"] == "reseau" for f in flux):     # le Linky ne voit que l'énergie achetée
             phases = [max(0, sum(f["p"][i] for f in flux)) for i in range(3)]
             total = max(0, sum(f["w"] for f in flux))
-        return {"ts": l[0], "total": total, "watts": w, "marge": marge, "forfait": forfait, "phases": phases, "exact": exact, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "soleil": haut, "liaison": liaison}
+        return {"ts": l[0], "total": total, "watts": w, "marge": marge, "marche": marche, "forfait": forfait, "phases": phases, "exact": exact, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "soleil": haut, "liaison": liaison}
 
     def nommer(self, d):
         with self.base() as db:
@@ -1192,7 +1208,7 @@ class Interface:
             avant = restaurer(self.cfg, fichier)
             self.cache.clear()
             self.signaux.clear()
-            self.recu = 0, None
+            self.recu, self.marche = (0, None), (0, [])
         with self.base() as db:
             nb = {t: db.execute(f"SELECT count(*) FROM {t}").fetchone()[0] for t in ("mesures", "releves", "factures", "appareils")}
         return {"ok": True, "nb": nb, "avant": avant and avant.name}
@@ -1200,11 +1216,68 @@ class Interface:
     def oublier_analyse(self):
         with self.verrou:
             self.cache.clear()
+            self.marche = 0, []
         return {"ok": True}
+
+    def tournent(self, db, t):
+        """Appareils en marche. Relire quelques heures prend un instant : le résultat sert quinze secondes."""
+        if time.time() - self.marche[0] > 15:
+            self.marche = time.time(), en_marche(db, t)
+        return self.marche[1]
+
+    def utilisation(self, tableau, debut, noms):
+        """L'utilisation que la page a montrée : (nom de l'appareil ou None, utilisation)."""
+        vues = [(n, g and g["nom"], c) for n, g, c in self.marche[1]]
+        vues += [(g["tableau"], g["nom"] if g["connu"] else None, c) for _, r in list(self.cache.values()) for g in r["groupes"] for c in g["cycles"]]
+        pres = [(abs(c["debut"] - debut), c["en_cours"], i) for i, (n, nom, c) in enumerate(vues)
+                if n == tableau and nom == noms and abs(c["debut"] - debut) <= corrections.ECART]
+        return vues[min(pres)[2]][2] if pres else None
+
+    def corriger(self, d):
+        """« Ce n'est pas lui » : `appareil` est le nom affiché (vide s'il est inconnu), `nom` ce que c'était (vide si on l'ignore)."""
+        tableau, debut = str(d.get("tableau") or ""), int(d["debut"])
+        with self.base() as db:
+            if d.get("annuler"):
+                with db:
+                    self.defaire(db, tableau, debut)
+                return self.oublier_analyse()
+            affiche, nom = d.get("appareil") or None, " ".join(str(d.get("nom") or "").split())[:40]
+            c = self.utilisation(tableau, debut, affiche)
+            if not c:
+                raise ValueError("cette utilisation a changé entre-temps, recharge la page")
+            connus = {n: lieu or MAISON for n, lieu in db.execute("SELECT nom,tableau FROM appareils")}
+            nom, cree = next((n for n in connus if n.casefold() == nom.casefold()), nom), 0
+            if nom in connus:
+                lieu = connus[nom]
+                mesure = db.execute("SELECT 1 FROM tableaux WHERE tableau=? LIMIT 1", (lieu,)).fetchone()
+                if lieu != tableau if tableau else mesure:
+                    raise ValueError(T("« {0} » est branché sur un autre tableau", nom))
+            elif nom:
+                nommer(db, nom, c["v"], tableau)
+                rev = maison.lire(db)["rev"]
+                maison.suivre(db, None, nom, tableau)
+                cree = 1 + (maison.lire(db)["rev"] != rev)
+            ancienne = correction(c, [k for k in corrections.lire(db) if k["tableau"] == tableau])
+            refus = set(ancienne["refus"] if ancienne else ()) | ({affiche} if affiche else set())
+            with db:
+                corrections.poser(db, tableau, {**c, "debut": -1}, refus - {nom}, nom, cree)     # le nouvel appareil d'abord, l'ancien peut partir ensuite
+                if ancienne:
+                    self.defaire(db, tableau, ancienne["debut"])
+                db.execute("UPDATE OR REPLACE corrections SET debut=? WHERE tableau=? AND debut=-1", (c["debut"], tableau))
+        return self.oublier_analyse()
+
+    @staticmethod
+    def defaire(db, tableau, debut):
+        """Retire une correction, et l'appareil qui n'était né que d'elle."""
+        if seul := corrections.retirer(db, tableau, debut):
+            db.execute("DELETE FROM appareils WHERE nom=?", seul[:1])
+            if seul[1] == 2:
+                maison.retirer(db, seul[0])
 
     def oublier(self, d):
         with self.base() as db, db:
             db.execute("DELETE FROM appareils WHERE nom=?", (d["nom"],))
+            corrections.renommer(db, d["nom"], "")
         return self.oublier_analyse()
 
     def identifier(self, d):
@@ -1595,7 +1668,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
                     return self.refus("fichier vide ou de plus de 30 Mo")
                 octets, choix = self.rfile.read(taille), {k: v[0] for k, v in parse_qs(u.query).items()}
                 return self.traiter(lambda: ihm.importer(octets, choix or None))
-            actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/identifier": ihm.identifier,
+            actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/corriger": ihm.corriger, "/api/identifier": ihm.identifier,
                        "/api/saisir": ihm.saisir, "/api/cle": ihm.changer_cle,
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
                        "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes, "/api/maison": ihm.ranger}

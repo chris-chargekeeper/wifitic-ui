@@ -1137,6 +1137,148 @@ class Claude(unittest.TestCase):
         self.assertTrue(self.appeler(cle, "nommer_appareil", appareil="G9", nouveau_nom="x")[0])
 
 
+class Corrections(unittest.TestCase):
+    """« Ce n'est pas lui » : une utilisation change d'appareil, et la leçon sert aux suivantes."""
+
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        self.cfg = {**conso.DEFAUT, "base": str(Path(self.d.name) / "c.db")}
+        self.db = conso.ouvrir(self.cfg["base"])
+
+    def tearDown(self):
+        self.db.close()
+        self.d.cleanup()
+
+    @staticmethod
+    def c(debut, minutes, w, complet=True, phase=2):
+        v = [0, 0, 0]
+        v[phase] = w
+        return {"debut": debut, "fin": debut + minutes * 60, "v": v, "va": w, "complet": complet, "en_cours": not complet, "kwh": w * minutes / 6e4}
+
+    def faite(self, c, refus=(), nom=""):
+        return {"tableau": "", "debut": c["debut"] + 5, "fin": c["fin"], "v": c["v"], "refus": list(refus), "nom": nom}
+
+    def ranger(self, faits, connus, faites=()):
+        gs = analyse.regrouper(faits, connus, faites=faites)
+        return {(g["nom"] if g["connu"] else "?"): [c["debut"] for c in g["cycles"]] for g in gs}, {c["debut"]: c["doute"] for g in gs for c in g["cycles"]}
+
+    def test_lecon(self):
+        """Une machine de 20 min prise pour une autre de 60 min : la correction vaut aussi pour les suivantes."""
+        longs, courts = [self.c(i * 9000, 60, 2000) for i in range(6)], [self.c(100000 + i * 9000, 20, 2010) for i in range(3)]
+        connus = {"Lave-vaisselle": [0, 0, 2000]}
+        self.assertEqual(len(self.ranger(longs + courts, connus)[0]["Lave-vaisselle"]), 9)
+        r, _ = self.ranger(longs + courts, connus, [self.faite(courts[0], ["Lave-vaisselle"])])
+        self.assertEqual((len(r["Lave-vaisselle"]), len(r["?"])), (6, 3))
+        r, _ = self.ranger(longs + courts, {**connus, "Lave-linge": [0, 0, 2010]}, [self.faite(courts[0], ["Lave-vaisselle"], "Lave-linge")])
+        self.assertEqual((len(r["Lave-vaisselle"]), len(r["Lave-linge"])), (6, 3))
+
+    def test_ne_vide_pas_un_appareil_bien_connu(self):
+        tous = [self.c(i * 9000, 20, 2000) for i in range(20)]
+        r, _ = self.ranger(tous, {"Pompe": [0, 0, 2000]}, [self.faite(tous[3], ["Pompe"])])
+        self.assertEqual((len(r["Pompe"]), r["?"]), (19, [tous[3]["debut"]]))
+
+    def test_un_nouveau_nom_ne_prend_pas_tout(self):
+        """Le four, une fois, était une raclette de même puissance : les autres soirs restent au four, avec un doute au plus."""
+        alea = random.Random(3)
+        tous = [self.c(i * 90000, alea.randint(35, 60), alea.uniform(2570, 2630)) for i in range(30)]
+        connus = {"Four": [0, 0, 2600], "Raclette": tous[4]["v"]}
+        r, doute = self.ranger(tous, connus, [self.faite(tous[4], ["Four"], "Raclette")])
+        self.assertEqual((len(r["Four"]), r["Raclette"]), (29, [tous[4]["debut"]]))
+        self.assertLessEqual({*doute.values()}, {None, "Raclette"})
+
+    def test_annuler_efface_l_appareil_ne_de_la_correction(self):
+        fin = int(time.time()) // 5 * 5
+        self.remplir(fin)
+        conso.nommer(self.db, "Four", [0, 0, 2000])
+        with self.db:
+            foyer.ecrire(self.db, [{"id": "n1", "parent": None, "genre": "tableau", "nom": "Maison", "capteur": None}], 1)
+        ihm = conso.Interface(self.cfg)
+        usages = lambda: next(g for g in ihm.etat(2)["groupes"] if g["nom"] == "Four")["usages"]
+        noms = lambda: {n for n, in self.db.execute("SELECT nom FROM appareils")}
+        arbre = lambda: [n["nom"] for n in foyer.lire(self.db)["noeuds"]]
+        u = [x["debut"] for x in usages() if not x["en_cours"]]
+        dire = lambda t, nom, avant="Four": ihm.corriger({"tableau": "", "debut": t, "appareil": avant, "nom": nom})
+        annuler = lambda t: ihm.corriger({"tableau": "", "debut": t, "annuler": True})
+        dire(u[0], "Raclette")
+        self.assertEqual((noms(), arbre()), ({"Four", "Raclette"}, ["Maison", "Raclette"]))
+        ihm.etat(2)
+        dire(u[0], "Plancha", "Raclette")                          # finalement non : la raclette n'a plus lieu d'être
+        self.assertEqual((noms(), arbre()), ({"Four", "Plancha"}, ["Maison", "Plancha"]))
+        self.assertEqual(ihm.etat(2)["corrections"][0]["refus"], ["Four", "Raclette"])
+        dire(u[1], "Plancha")
+        annuler(u[0])
+        self.assertIn("Plancha", noms())                           # une autre utilisation la nomme encore
+        annuler(u[1])
+        self.assertEqual((noms(), arbre(), len(usages())), ({"Four"}, ["Maison"], 3))
+        dire(u[0], "Raclette")
+        ihm.nommer({"nom": "Raclette", "ancien": "Raclette", "v": [0, 0, 1500]})      # testée depuis : elle reste
+        annuler(u[0])
+        self.assertEqual(noms(), {"Four", "Raclette"})
+
+    def test_doute_puis_confirmation(self):
+        a = self.c(0, 20, 2000)
+        connus = {"A": [0, 0, 2000], "B": [0, 0, 2030]}
+        self.assertEqual(self.ranger([a], connus)[1][0], "B")
+        r, doute = self.ranger([a], connus, [self.faite(a, [], "B")])
+        self.assertEqual((r, doute[0]), ({"B": [0]}, None))
+        self.assertIsNone(self.ranger([a], {"A": [0, 0, 2000], "B": [2000, 0, 0]})[1][0])
+
+    def remplir(self, fin):
+        """Une longue chauffe et une courte, finies ; une en cours depuis dix minutes."""
+        self.usages = [(fin - 5 * H, fin - 5 * H + 3000), (fin - 3 * H, fin - 3 * H + 1200), (fin - 600, fin + 9)]
+        with self.db:
+            for t in range(fin - 6 * H, fin + 1, 5):
+                m = conso.decoder(trame(app=[200, 200, 200 + 2000 * any(a <= t < b for a, b in self.usages)]))
+                conso.enregistrer(self.db, t, m)
+
+    def test_de_bout_en_bout(self):
+        fin = int(time.time()) // 5 * 5
+        self.remplir(fin)
+        conso.nommer(self.db, "Lave-vaisselle", [0, 0, 2000])
+        ihm = conso.Interface(self.cfg)
+        m = ihm.direct()["marche"]
+        self.assertEqual([(x["nom"], x["en_cours"], x["phases"]) for x in m], [("Lave-vaisselle", True, "3")])
+        self.assertAlmostEqual(m[0]["debut"], fin - 600, delta=10)
+        nb = lambda: {g["nom"]: len(g["usages"]) for g in ihm.etat(2)["groupes"] if g["connu"]}
+        self.assertEqual(nb(), {"Lave-vaisselle": 3})
+        # En marche : corrigé vers un appareil nouveau, qui prend sa signature.
+        ihm.corriger({"tableau": "", "debut": m[0]["debut"], "appareil": "Lave-vaisselle", "nom": "Bouilloire"})
+        self.assertEqual([x["nom"] for x in ihm.direct()["marche"]], ["Bouilloire"])
+        self.assertEqual(nb(), {"Lave-vaisselle": 2, "Bouilloire": 1})
+        # Après coup, sans savoir ce que c'était : son énergie quitte l'appareil, le total ne change pas.
+        e = ihm.etat(2)
+        total, avant = sum(j["kwh"] for j in e["jours"]), next(g for g in e["groupes"] if g["nom"] == "Lave-vaisselle")
+        u = avant["usages"][0]
+        ihm.corriger({"tableau": "", "debut": u["debut"], "appareil": "Lave-vaisselle", "nom": "bouilloire"})
+        e = ihm.etat(2)
+        self.assertEqual(nb(), {"Lave-vaisselle": 1, "Bouilloire": 2})
+        self.assertAlmostEqual(sum(j["kwh"] for j in e["jours"]), total, places=6)
+        self.assertLess(next(g for g in e["groupes"] if g["nom"] == "Lave-vaisselle")["kwh"], avant["kwh"])
+        # Renommer garde les corrections, annuler les retire, oublier les vide.
+        ihm.nommer({"nom": "Théière", "ancien": "Bouilloire", "v": [0, 0, 2000]})
+        self.assertEqual(nb(), {"Lave-vaisselle": 1, "Théière": 2})
+        self.assertEqual({k["nom"] for k in ihm.etat(2)["corrections"]}, {"Théière"})
+        ihm.oublier({"nom": "Théière"})
+        self.assertEqual(nb(), {"Lave-vaisselle": 1})
+        for k in ihm.etat(2)["corrections"]:
+            ihm.corriger({"tableau": "", "debut": k["debut"], "annuler": True})
+        self.assertEqual((nb(), ihm.etat(2)["corrections"]), ({"Lave-vaisselle": 3}, []))
+
+    def test_refus_clairs(self):
+        fin = int(time.time()) // 5 * 5
+        self.remplir(fin)
+        conso.nommer(self.db, "Lave-vaisselle", [0, 0, 2000])
+        conso.nommer(self.db, "PAC piscine", [0, 0, 900], "Piscine")
+        conso.enregistrer_tableau(self.db, "Piscine", fin - 9 * H, {"w": 5, "phases": [5, 0, 0], "index": None})
+        ihm = conso.Interface(self.cfg)
+        ihm.etat(2)
+        debut = ihm.direct()["marche"][0]["debut"]
+        for d in ({"debut": debut - 3600}, {"debut": debut, "nom": "PAC piscine"}, {"debut": debut, "nom": conso.RESTE}):
+            with self.assertRaises(ValueError):
+                ihm.corriger({"tableau": "", "appareil": "Lave-vaisselle", **d})
+        self.assertEqual(ihm.etat(2)["corrections"], [])
+
+
 class Forfaits(unittest.TestCase):
     TEMPO = {"jours": {"bleu": {"hp": 0.16, "hc": 0.13}, "blanc": {"hp": 0.19, "hc": 0.15}, "rouge": {"hp": 0.71, "hc": 0.16}}, "heures_creuses": ["22:00-06:00"]}
     FLEX = {"jours": {"normal": {"hp": 0.2, "hc": 0.15}, "pointe": {"hp": 0.8, "hc": 0.2}}, "heures_creuses": ["13h-18h", "20h-8h"]}

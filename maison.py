@@ -6,6 +6,7 @@ Chaque kWh est rangé à un seul endroit : la somme de l'arbre et du non répart
 import json
 import re
 
+import corrections
 from analyse import FOND, MAISON, RESTE
 from langues import T
 
@@ -89,6 +90,7 @@ def enregistrer(db, noeuds, rev):
                 if mesure(n["nom"]):
                     raise ValueError("ce nom est déjà utilisé")
                 db.execute("UPDATE appareils SET nom=? WHERE nom=?", (n["nom"], a))
+                corrections.renommer(db, a, n["nom"])
                 connus[n["nom"]], change = connus.pop(a), True
             t = branche(n, par_id)
             t = "" if t == MAISON else t
@@ -115,6 +117,14 @@ def suivre(db, ancien, nom, tableau):
     else:
         return
     with db:
+        ecrire(db, noeuds, x["rev"] + 1)
+
+
+def retirer(db, nom):
+    """Enlève un appareil de l'arbre, s'il y est encore."""
+    x = lire(db)
+    noeuds = [n for n in x["noeuds"] if n["genre"] != "appareil" or n["nom"] != nom]
+    if len(noeuds) < len(x["noeuds"]):
         ecrire(db, noeuds, x["rev"] + 1)
 
 

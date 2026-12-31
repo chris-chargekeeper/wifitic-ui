@@ -13,6 +13,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import corrections
 import traces
 from langues import Chiffre, T
 from tarifs import tarif
@@ -333,21 +334,93 @@ def cycles(points):
     return sorted(faits, key=lambda c: c["debut"])
 
 
-def regrouper(faits, connus, tableau="", limites=None):
+def correction(c, faites):
+    """Correction que l'utilisateur a posée sur cette utilisation."""
+    notes = [(abs(k["debut"] - c["debut"]), i) for i, k in enumerate(faites)
+             if abs(k["debut"] - c["debut"]) <= corrections.ECART and ressemble(k["v"], c["v"], 0.3) is not None]
+    return faites[min(notes)[1]] if notes else None
+
+
+def distance(c, v, durees):
+    """Écart de puissance et de durée (de tant à tant) avec un exemple : 0 pour un jumeau, 1 à la limite de la puissance ou pour une durée double."""
+    e = ressemble(v, c["v"], 0.15)
+    if e is None:
+        return None
+    d = c["fin"] - c["debut"]
+    if not durees or not c["complet"]:
+        return e / 0.15 + 1
+    return e / 0.15 + min(2, abs(math.log2(max(1, d) / max(1, min(max(d, durees[0]), durees[1])))))
+
+
+class Lecons:
+    """Ce que les corrections apprennent : des exemples de ce qu'un appareil est, et de ce qu'il n'est pas."""
+    JUMEAU = 0.35
+
+    def __init__(self, faits, connus, faites):
+        self.oui, self.non, self.connus = defaultdict(list), defaultdict(list), connus
+        self.issus = {(k["nom"], n) for k in faites if k["nom"] for n in k["refus"]}     # nommés en corrigeant un autre
+        self.de = {id(c): k for c in faits if (k := correction(c, faites))}
+        vues = {(k["tableau"], k["debut"]) for k in self.de.values()}
+        exemples = [(self.de[id(c)], c["v"], c["fin"] - c["debut"]) for c in faits if id(c) in self.de and c["complet"]]
+        exemples += [(k, k["v"], k["fin"] - k["debut"]) for k in faites if k["fin"] and (k["tableau"], k["debut"]) not in vues]
+        for k, v, d in exemples:
+            if k["nom"]:
+                self.oui[k["nom"]].append((v, (d, d)))
+            for n in k["refus"]:
+                self.non[n].append((v, (d, d)))
+        libres = [c for c in faits if id(c) not in self.de and c["complet"]]
+        # Un appareil bien connu ne se vide pas pour une seule correction : si trop d'utilisations ressemblent
+        # à celle qui est refusée, rien ne les distingue et la leçon ne vaut que pour elle.
+        self.non = {n: L for n, L in self.non.items() if n in connus
+                    and sum(self.jumeau(c, L) and ressemble(connus[n], c["v"], 0.15) is not None for c in libres) <= 3 * len(L)}
+        self.duree = {}
+        for n, v in connus.items():
+            ds = [d for _, (d, _) in self.oui.get(n, ())] or [
+                c["fin"] - c["debut"] for c in libres if ressemble(v, c["v"], 0.15) is not None
+                and not any(self.jumeau(c, L) for m, L in self.oui.items()
+                            if m != n and (n in self.non or (m, n) not in self.issus))]
+            ds.sort()                               # ses durées habituelles, sans les plus rares
+            self.duree[n] = (ds[len(ds) // 10], ds[-1 - len(ds) // 10]) if ds else None
+
+    def jumeau(self, c, exemples):
+        return c["complet"] and any((d := distance(c, *x)) is not None and d < self.JUMEAU for x in exemples)
+
+    def candidats(self, c):
+        """(écart, nom) des appareils possibles, du plus proche au plus lointain."""
+        k, notes = self.de.get(id(c)), []
+        for n, v in self.connus.items():
+            if k and n in k["refus"]:
+                continue
+            exemples = self.oui.get(n, [])
+            if not k and self.jumeau(c, self.non.get(n, ())) and not self.jumeau(c, exemples):
+                continue
+            ds = [d for x in [(v, self.duree[n]), *exemples] if (d := distance(c, *x)) is not None]
+            if ds:
+                notes.append((min(ds), n))
+        notes.sort(key=lambda x: x[0])
+        # Rien ne les distingue : une correction isolée ne prend pas les autres utilisations de l'appareil corrigé.
+        for i, (d, n) in enumerate(notes[1:], 1):
+            if d - notes[0][0] < 0.35 and (notes[0][1], n) in self.issus:
+                return [notes.pop(i), *notes]
+        return notes
+
+
+def regrouper(faits, connus, tableau="", limites=None, faites=()):
     """Range les cycles sous un appareil nommé, sinon par signature.
 
     `limites` : instant à partir duquel un appareil n'est plus cherché dans ce signal.
+    `faites` : corrections de l'utilisateur ; elles l'emportent, et apprennent à ne pas refaire la même erreur.
     """
     limites = limites or {}
-    groupes = [{"nom": nom, "v": v, "cycles": [], "connu": True} for nom, v in connus.items()]
-    libres = []
+    groupes = {nom: {"nom": nom, "v": v, "cycles": [], "connu": True} for nom, v in connus.items()}
+    lecons, libres = Lecons(faits, connus, [k for k in faites if k["tableau"] == tableau]), []
     for c in faits:
-        notes = [(e, i) for i, g in enumerate(groupes)
-                 if c["debut"] < limites.get(g["nom"], float("inf")) and (e := ressemble(g["v"], c["v"], 0.15)) is not None]
-        if notes:
-            groupes[min(notes)[1]]["cycles"].append(c)
-        else:
-            libres.append(c)
+        k = lecons.de.get(id(c))
+        sur = k["nom"] if k and k["nom"] in groupes else None
+        notes = [] if sur else [x for x in lecons.candidats(c) if c["debut"] < limites.get(x[1], float("inf"))]
+        nom = sur or (notes[0][1] if notes else None)
+        autre = notes[1][1] if len(notes) > 1 and abs(notes[1][0] - notes[0][0]) < 0.35 and (nom, notes[1][1]) not in lecons.issus else None
+        (groupes[nom]["cycles"] if nom else libres).append({**c, "doute": autre, "corrige": bool(k)})
     amas = []
     for c in sorted(libres, key=lambda c: c["va"]):
         g = next((g for g in reversed(amas) if ressemble(g["v"], c["v"], 0.15) is not None), None)
@@ -355,7 +428,7 @@ def regrouper(faits, connus, tableau="", limites=None):
             amas.append(g := {"nom": "", "v": c["v"], "cycles": [], "connu": False})
         g["cycles"].append(c)
         g["v"] = [statistics.median(x["v"][i] for x in g["cycles"]) for i in range(3)]
-    return [{**g, "tableau": tableau} for g in groupes + amas if g["cycles"]]
+    return [{**g, "tableau": tableau} for g in [*groupes.values(), *amas] if g["cycles"]]
 
 
 def resumer(g, depuis):
@@ -411,6 +484,21 @@ def anormal(g, c):
     finis = [x["fin"] - x["debut"] for x in g["cycles"] if x["complet"]]
     return (c["en_cours"] and len(finis) >= 3
             and c["fin"] - c["debut"] > max(1800, 3 * statistics.median(finis), 1.2 * max(finis)))
+
+
+def en_marche(db, maintenant, heures=24):
+    """Ce qui tourne à cet instant, relu sur les dernières heures : (tableau, appareil ou None, utilisation)."""
+    fin = int(maintenant) + 1
+    debut = fin - heures * 3600
+    noms = [n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux WHERE ts>=? AND ts<? ORDER BY tableau", (debut, fin))]
+    declares = [(nom, v, lieu or MAISON) for nom, *v, lieu in db.execute("SELECT nom,p1,p2,p3,tableau FROM appareils")]
+    faites, out = corrections.lire(db), []
+    for n in ["", *noms]:
+        signal = grille(db, debut, fin, n) if n else residu(db, debut, fin, noms) if noms else grille(db, debut, fin)
+        faits = [c for c in cycles(signal) if c["en_cours"] and maintenant - c["fin"] <= TROU]
+        connus = {a: v for a, v, lieu in declares if (lieu == n if n else lieu not in noms)}
+        out += [(n, g if g["connu"] else None, c) for g in regrouper(faits, connus, n, faites=faites) for c in g["cycles"]]
+    return sorted(out, key=lambda x: -x[2]["va"])
 
 
 # ---------------------------------------------------------------- assistant d'identification
@@ -695,9 +783,9 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     maison = copy.deepcopy(x["maison"])             # les totaux du Linky sont complétés plus bas
     linky = maison if x["maison"] is x["linky"] else copy.deepcopy(x["linky"])
     declares = {nom: ([a, b, c], lieu or MAISON) for nom, a, b, c, lieu in db.execute("SELECT nom,p1,p2,p3,tableau FROM appareils")}
-    groupes = []
+    groupes, faites = [], corrections.lire(db)
     for n in noms:
-        groupes += regrouper(tabs[n]["cycles"], {a: v for a, (v, lieu) in declares.items() if lieu == n}, n)
+        groupes += regrouper(tabs[n]["cycles"], {a: v for a, (v, lieu) in declares.items() if lieu == n}, n, faites=faites)
 
     refait = defaultdict(float)
     for a, b, wh, src in db.execute("SELECT debut,fin,wh,source FROM reconstitue WHERE debut>=? AND debut<?", (debut, fin)):
@@ -725,7 +813,7 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     # sauf si le capteur ne l'a jamais vu : il est alors sans doute rattaché au mauvais tableau.
     vus = {g["nom"] for g in groupes if g["connu"]}
     limites = {a: tabs[lieu]["premier"] for a, (_, lieu) in declares.items() if a in vus}
-    groupes += regrouper(faits, {a: v for a, (v, _) in declares.items()}, "", limites)
+    groupes += regrouper(faits, {a: v for a, (v, _) in declares.items()}, "", limites, faites)
     for g in groupes:
         g["lieu"] = g["tableau"] or (declares[g["nom"]][1] if g["connu"] else MAISON)
         g["ailleurs"] = (g["connu"] and not g["tableau"] and g["lieu"] in noms and g["nom"] not in vus

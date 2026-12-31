@@ -93,7 +93,8 @@ Pour connaître aussi cette part, un capteur Shelly Pro 3EM peut mesurer ce qui 
 ## L'interface
 
 - **Accueil** : ce que coûte un mois, les appareils les plus gourmands, où agir et combien d'euros sont en jeu.
-- **Appareils** : chaque appareil reconnu, avec son picto (choisi d'après son nom), ses horaires, et le détail d'une journée.
+- **Appareils** : chaque appareil reconnu, avec son picto (choisi d'après son nom), ses horaires, ses dernières utilisations, et le détail d'une journée.
+- **En marche maintenant**, sur l'accueil : les gros appareils qui tournent, depuis quand et à quelle puissance. Si l'application se trompe, « Ce n'est pas lui » corrige cette utilisation, sur le moment ou après coup : son coût change d'appareil, les suivantes en tiennent compte, et la correction s'annule d'un geste. Deux appareils trop proches s'affichent « l'un ou l'autre ? » au lieu d'être tranchés au hasard.
 - **Historique** : années, mois, prix, pics. **Réglages** : tarifs, factures, relevés, sauvegarde, thème clair ou sombre.
 
 Elle s'adapte au téléphone, à la tablette et à l'ordinateur, et s'installe comme une application : iPhone, Safari > Partager > « Sur l'écran d'accueil » ; Android, Chrome > « Installer l'application ». Hors de `localhost`, l'installation complète demande une adresse HTTPS. Lancée chez toi, **l'interface n'a pas de mot de passe : ne l'expose jamais telle quelle sur Internet.** L'installation sur un serveur, elle, est protégée. Voir [SECURITY.md](SECURITY.md).
