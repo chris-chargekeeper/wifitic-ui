@@ -1081,7 +1081,8 @@
 "Ce que ta maison consomme sans arrêt, de jour comme de nuit : box, veilles, ventilation, frigo. C'est estimé pendant les heures les plus calmes.": "То, что дом потребляет постоянно, днём и ночью: роутер, режим ожидания, вентиляция, холодильник. Оценивается в самые спокойные часы.",
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "То, что слишком мало или кратко, чтобы распознать отдельно: свет, телевизор, мелкие приборы. Это остаток по счётчику после вычета всего остального.",
 "Mesuré par ta borne, recharge par recharge.": "Измерено твоей зарядной станцией, зарядка за зарядкой.",
-"Voir le détail": "Подробнее"
+"Voir le détail": "Подробнее",
+"Si ce n'est pas « {0} », c'est quoi ?": "Если это не «{0}», то что?"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

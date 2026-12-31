@@ -1081,7 +1081,8 @@
 "Ce que ta maison consomme sans arrêt, de jour comme de nuit : box, veilles, ventilation, frigo. C'est estimé pendant les heures les plus calmes.": "ما يستهلكه منزلك دون توقف ليلًا ونهارًا: جهاز الإنترنت، وضع الاستعداد، التهوية، الثلاجة. يُقدَّر في أهدأ الساعات.",
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "ما هو صغير جدًا أو قصير جدًا ليُعرف وحده: الإضاءة والتلفاز والأجهزة الصغيرة. وهو ما يتبقى من العداد بعد طرح كل شيء آخر.",
 "Mesuré par ta borne, recharge par recharge.": "تقيسه محطة الشحن لديك، شحنة بشحنة.",
-"Voir le détail": "عرض التفاصيل"
+"Voir le détail": "عرض التفاصيل",
+"Si ce n'est pas « {0} », c'est quoi ?": "إن لم يكن «{0}»، فما هو؟"
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",

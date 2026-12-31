@@ -1081,7 +1081,8 @@
 "Ce que ta maison consomme sans arrêt, de jour comme de nuit : box, veilles, ventilation, frigo. C'est estimé pendant les heures les plus calmes.": "你家昼夜不停的用电：路由器、待机设备、通风、冰箱。在用电最平静的时段估算得出。",
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "太小或太短暂、无法单独识别的用电：灯光、电视、小电器。即电表读数减去其他所有项目后的剩余部分。",
 "Mesuré par ta borne, recharge par recharge.": "由你的充电桩逐次测量。",
-"Voir le détail": "查看详情"
+"Voir le détail": "查看详情",
+"Si ce n'est pas « {0} », c'est quoi ?": "如果不是“{0}”，那是什么？"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

@@ -1081,7 +1081,8 @@
 "Ce que ta maison consomme sans arrêt, de jour comme de nuit : box, veilles, ventilation, frigo. C'est estimé pendant les heures les plus calmes.": "O que a tua casa consome sem parar, de dia e de noite: router, aparelhos em espera, ventilação, frigorífico. É estimado nas horas mais calmas.",
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "O que é demasiado pequeno ou breve para ser reconhecido sozinho: luzes, televisão, pequenos aparelhos. É o que sobra do contador depois de tirar tudo o resto.",
 "Mesuré par ta borne, recharge par recharge.": "Medido pelo teu carregador, carga a carga.",
-"Voir le détail": "Ver o detalhe"
+"Voir le détail": "Ver o detalhe",
+"Si ce n'est pas « {0} », c'est quoi ?": "Se não é «{0}», o que é?"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

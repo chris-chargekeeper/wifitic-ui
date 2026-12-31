@@ -1081,7 +1081,8 @@
 "Ce que ta maison consomme sans arrêt, de jour comme de nuit : box, veilles, ventilation, frigo. C'est estimé pendant les heures les plus calmes.": "What your house uses non-stop, day and night: router, standby devices, ventilation, fridge. It is estimated during the quietest hours.",
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "What is too small or too brief to be recognised on its own: lights, TV, small appliances. It is what is left on the meter once everything else is taken out.",
 "Mesuré par ta borne, recharge par recharge.": "Measured by your charging point, charge by charge.",
-"Voir le détail": "See details"
+"Voir le détail": "See details",
+"Si ce n'est pas « {0} », c'est quoi ?": "If it is not \"{0}\", what is it?"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

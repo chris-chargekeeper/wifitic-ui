@@ -1081,7 +1081,8 @@
 "Ce que ta maison consomme sans arrêt, de jour comme de nuit : box, veilles, ventilation, frigo. C'est estimé pendant les heures les plus calmes.": "Was dein Haus ununterbrochen verbraucht, Tag und Nacht: Router, Standby-Geräte, Lüftung, Kühlschrank. Geschätzt wird es in den ruhigsten Stunden.",
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "Was zu klein oder zu kurz ist, um einzeln erkannt zu werden: Licht, Fernseher, kleine Geräte. Es ist der Rest am Zähler, wenn alles andere abgezogen ist.",
 "Mesuré par ta borne, recharge par recharge.": "Von deiner Ladestation gemessen, Ladung für Ladung.",
-"Voir le détail": "Details ansehen"
+"Voir le détail": "Details ansehen",
+"Si ce n'est pas « {0} », c'est quoi ?": "Wenn es nicht „{0}“ ist, was ist es dann?"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",

@@ -1081,7 +1081,8 @@
 "Ce que ta maison consomme sans arrêt, de jour comme de nuit : box, veilles, ventilation, frigo. C'est estimé pendant les heures les plus calmes.": "जो तुम्हारा घर दिन-रात लगातार खर्च करता है: राउटर, स्टैंडबाय, वेंटिलेशन, फ्रिज। इसका अनुमान सबसे शांत घंटों में लगाया जाता है।",
 "Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.": "जो इतना छोटा या इतना कम समय का है कि अकेले पहचाना न जाए: बत्तियाँ, टीवी, छोटे उपकरण। बाकी सब घटाने के बाद मीटर में यही बचता है।",
 "Mesuré par ta borne, recharge par recharge.": "तुम्हारे चार्जिंग पॉइंट से मापा गया, हर चार्ज का अलग-अलग।",
-"Voir le détail": "विवरण देखें"
+"Voir le détail": "विवरण देखें",
+"Si ce n'est pas « {0} », c'est quoi ?": "अगर यह «{0}» नहीं है, तो क्या है?"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",
