@@ -20,8 +20,10 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from analyse import MAISON, caler, grille, marches, residu, ressemble, va
+from analyse import MAISON, caler, fr, grille, marches, residu, ressemble, va
+from historique import prix_actuel
 from langues import LANGUES, T, traduire
+from tarifs import tarif
 
 SEUILS, SEUIL = (1000, 1500, 2000, 3000, 6000), 1500    # VA
 TENUE = 10                          # s au-dessus du maximum avant de prévenir : un moteur qui démarre ne compte pas
@@ -279,6 +281,18 @@ def prevenir(phase, v, permis):
     return T("Trop d'appareils en même temps"), T("La maison tire {0}, ton abonnement en permet {1}. Arrête un gros appareil, sinon le compteur peut couper.", va(v), va(permis))
 
 
+def jour_cher(db, cfg, t, dernier=None):
+    """(date, titre, texte) au début d'une période rouge ou de pointe annoncée par le Linky, une seule fois par jour."""
+    prix = tarif(prix_actuel(db, cfg))
+    if not prix or not prix.jours:
+        return None
+    jour, niveau = prix.situer(db, int(t) - 1200, int(t) + 1, False).situation(t)
+    if jour not in ("rouge", "pointe") or niveau != "hp" or prix.jour(t) == dernier:
+        return None
+    titre = T("Jour rouge : l'électricité est très chère") if jour == "rouge" else T("Jour de pointe : l'électricité est très chère")
+    return prix.jour(t), titre, T("{0} € le kWh en ce moment. Décale la voiture, la piscine et les machines aux heures creuses.", fr(prix.a(t), 2))
+
+
 def reconnaitre(db, tableau, v, groupes=()):
     """Noms donnés par l'utilisateur qui correspondent, sinon une piste tirée des démarrages passés."""
     mesures = {n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux")}
@@ -308,7 +322,7 @@ def guetter(cfg, ouvrir, groupes, pause=5):
     """Boucle de fond : ne lit rien tant que personne n'est abonné."""
     if not possible():
         return
-    guet = None
+    guet = cher = None
     while True:
         try:
             x = lire(cfg)
@@ -319,6 +333,9 @@ def guetter(cfg, ouvrir, groupes, pause=5):
                 with contextlib.closing(ouvrir(cfg["base"])) as db:
                     textes = [rediger(*reconnaitre(db, n, v, groupes()), v, pic) for n, _, v, pic in guet.passer(db, time.time(), x["seuil"])]
                     trop = guet.deborder(db, time.time())
+                    if x := jour_cher(db, cfg, time.time(), cher):
+                        cher = x[0]
+                        textes.append(x[1:])
                 for titre, corps in [prevenir(*trop)] * bool(trop) + textes:
                     envoyer(cfg, titre, corps)
         except Exception as e:                      # ne doit jamais arrêter l'interface

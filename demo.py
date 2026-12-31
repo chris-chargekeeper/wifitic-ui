@@ -30,6 +30,7 @@ COSPHI = {PAC: 0.92, PISCINE: 0.85, "": 0.96}
 CONFIG = {**conso.DEFAUT, "base": str(BASE), "prix": PRIX}
 SOLEIL, BATTERIE, RESEAU = "Panneaux solaires", "Batterie", "Réseau"
 GENRES = {SOLEIL: "production", BATTERIE: "batterie", RESEAU: "reseau"}
+MUETS = set()       # sources sans capteur
 CAPACITE = 7000     # Wh
 
 
@@ -86,6 +87,18 @@ def soleil(t):
     return max(0.0, 5200 * math.sin(math.pi * (h - 8) / 10) * ciel * voile) if 8 < h < 18 else 0.0
 
 
+# Tempo fictif : le Linky annonce la couleur du jour, qui change à 6 h.
+TEMPO = {"jours": {"bleu": {"hp": 0.16, "hc": 0.13}, "blanc": {"hp": 0.19, "hc": 0.15}, "rouge": {"hp": 0.71, "hc": 0.16}}, "heures_creuses": ["22:00-06:00"]}
+FORFAIT = None
+
+
+def periode(t):
+    if FORFAIT != "tempo":
+        return None
+    j, h = conso.local(t - 6 * 3600).timetuple().tm_yday, conso.local(t).hour
+    return f"{'HP' if 6 <= h < 22 else 'HC'} {('ROUGE', 'BLEU', 'BLEU', 'BLANC', 'BLEU')[j % 5]}"
+
+
 class Compteurs:
     def __init__(self, solaire=False):
         self.idx = {None: 43_000_000.0, PAC: 1_200_000.0, PISCINE: 400_000.0}
@@ -109,7 +122,7 @@ class Compteurs:
         """Mesures du Linky et de chaque capteur, puis avance des index."""
         w = {n: sum(v) * COSPHI[n] for n, v in ph.items()}
         tout = [sum(v[i] for v in ph.values()) for i in range(3)]
-        out = {None: {"total": sum(tout), "phases": tout, "exact": True, "index": round(self.idx[None]), "periode": None}}
+        out = {None: {"total": sum(tout), "phases": tout, "exact": True, "index": round(self.idx[None]), "periode": periode(t)}}
         for n in (PAC, PISCINE):
             out[n] = {"total": sum(ph[n]), "phases": ph[n], "w": w[n], "exact": True, "index": round(self.idx[n], 1), "periode": None}
             self.idx[n] += w[n] * secondes / 3600
@@ -142,8 +155,10 @@ def passe(db, maintenant):
     r = [(date.fromisoformat(a), b) for a, b in db.execute("SELECT jour,idx FROM releves ORDER BY jour")]
     for (a, x), (b, y) in zip(r[::12], r[12::12]):
         historique.ajouter_facture(db, (a + timedelta(1)).isoformat(), b.isoformat(), round((y - x) * 0.19 + 285, 2), y - x)
-    historique.enregistrer_tarifs(db, [{"nom": "Heures creuses", "prix": PRIX, "abonnement": 24.5, "actuel": True},
-                                       {"nom": "Base", "prix": 0.20, "abonnement": 23.8}])
+    historique.enregistrer_tarifs(db, [{"nom": "Heures creuses", "prix": PRIX, "abonnement": 24.5, "actuel": FORFAIT is None},
+                                       {"nom": "Base", "prix": 0.20, "abonnement": 23.8},
+                                       {"nom": "Tempo", "prix": TEMPO, "abonnement": 24.1, "actuel": FORFAIT == "tempo"}])
+    historique.choisir_revente(db, 0.04)
 
 
 N = lambda i, parent, genre, nom, capteur=None: {"id": i, "parent": parent, "genre": genre, "nom": nom, "capteur": capteur}
@@ -170,14 +185,14 @@ def generer(db, maintenant, solaire=False):
                     continue
                 dernier, ecrit = vus.get(n, (None, 0))
                 if dernier is None or t - ecrit >= 60 or conso.a_changer(dernier, m):
-                    lignes[n].append((t, m["total"], *m["phases"], 1, m["index"], None) if n is None
+                    lignes[n].append((t, m["total"], *m["phases"], 1, m["index"], m["periode"]) if n is None
                                      else (n, GENRES[n], t, m["w"], *m["phases"], m["plus"], m["moins"]) if n in GENRES
                                      else (n, t, m["w"], *m["phases"], m["index"]))
                     vus[n] = m, t
     with db:
         db.executemany("INSERT INTO mesures VALUES(?,?,?,?,?,?,?,?)", lignes[None])
         db.executemany("INSERT INTO tableaux VALUES(?,?,?,?,?,?,?)", lignes[PAC] + lignes[PISCINE])
-        db.executemany("INSERT INTO flux VALUES(?,?,?,?,?,?,?,?,?)", sum((lignes[n] for n in GENRES), []))
+        db.executemany("INSERT INTO flux VALUES(?,?,?,?,?,?,?,?,?)", sum((lignes[n] for n in GENRES if n not in MUETS), []))
         db.executemany("INSERT INTO sessions VALUES(?,?,?)",
                        [(d, d + l, sum(v) * COSPHI[""] * l / 3.6e6) for d, l, v, n, _ in evts if n == "voiture"])
         db.executemany("INSERT INTO temperatures VALUES(?,?)",
@@ -197,6 +212,8 @@ def direct(evts, c):
         for n, m in c.lire(puissance(evts + allumes, t, meteo(0), alea), t - avant, t).items():
             if n is None:
                 conso.enregistrer(db, t, m)
+            elif n in MUETS:
+                continue
             elif n in GENRES:
                 conso.enregistrer_flux(db, n, t, m, GENRES[n])
             else:
@@ -207,14 +224,23 @@ def direct(evts, c):
 
 
 def main():
-    global BASE
+    global BASE, FORFAIT
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8791)))
     p.add_argument("--solaire", action="store_true", help="ajoute des panneaux et une batterie")
+    p.add_argument("--injection", action="store_true", help="ajoute des panneaux sans aucun capteur : seul le Linky compte le surplus")
+    p.add_argument("--tempo", action="store_true", help="forfait Tempo, avec la couleur du jour lue sur le Linky")
     a = p.parse_args()
     port = a.port
+    if a.injection:
+        a.solaire = True
+        for n in (SOLEIL, BATTERIE):
+            MUETS.add(n)
     if a.solaire:
         BASE = Path(CONFIG["base"]).with_name("demo-solaire.db")
+        CONFIG["base"] = str(BASE)
+    if a.tempo:
+        FORFAIT, BASE = "tempo", BASE.with_name(BASE.stem + "-tempo.db")
         CONFIG["base"] = str(BASE)
     for suffixe in ("", "-wal", "-shm"):
         Path(f"{BASE}{suffixe}").unlink(missing_ok=True)

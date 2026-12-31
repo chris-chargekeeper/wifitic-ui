@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 import traces
 from langues import Chiffre, T
+from tarifs import tarif
 
 PARIS = ZoneInfo("Europe/Paris")
 VOLT = 230
@@ -523,22 +524,6 @@ def identifier(db, temps, tableaux, eteint=False):
 
 # ---------------------------------------------------------------- prix
 
-def tarif(prix):
-    """Prix du kWh par quart d'heure de la journée, ou None s'il n'est pas renseigné."""
-    if not prix:
-        return None
-    if isinstance(prix, (int, float)):
-        return [float(prix)] * 96
-    if "hp" not in prix:
-        return [float(prix["base"])] * 96
-    table = [float(prix["hp"])] * 96
-    for plage in prix.get("heures_creuses", []):
-        a, b = ((int(h) * 60 + int(m)) // 15 for h, m in (x.strip().split(":") for x in plage.split("-")))
-        for q in range(a, b if b > a else b + 96):
-            table[q % 96] = float(prix["hc"])
-    return table
-
-
 def quart(ts):
     d = local(ts)
     return d.hour * 4 + d.minute // 15
@@ -548,7 +533,7 @@ def prix_moyen(table, a, b):
     if not table:
         return 0.0
     points = range(int(a), max(int(a) + 1, int(b)), 900)
-    return sum(table[quart(t)] for t in points) / len(points)
+    return sum(table.a(t) for t in points) / len(points)
 
 
 # ---------------------------------------------------------------- énergie par jour
@@ -558,20 +543,25 @@ class Cumul:
 
     def __init__(self, table):
         self.table, self.kwh, self.cout, self.vus = table, defaultdict(float), defaultdict(float), defaultdict(int)
+        self.periodes = defaultdict(lambda: defaultdict(lambda: [0.0, 0.0]))    # jour -> période du forfait -> kWh, €
         self.nuits, self.profil, self.exact, self.dernier = defaultdict(list), [[0.0] * 4 for _ in range(24)], True, None
 
     def suivre(self, points):
-        cle = jour = h = None
-        prix = 0.0
+        cle = jour = h = periode = None
+        prix, pas = 0.0, 60 if self.table and self.table.fixe is None else 900      # le Linky bascule parfois à 22 h 38
         for p in points:
             if p is not None:
-                if p[0] // 900 != cle:          # les changements d'heure tombent sur un quart d'heure
-                    cle, d = p[0] // 900, local(p[0])
+                if p[0] // pas != cle:          # les changements d'heure tombent sur un quart d'heure
+                    cle, d = p[0] // pas, local(p[0])
                     jour, h = d.date().isoformat(), d.hour
-                    prix = self.table[h * 4 + d.minute // 15] if self.table else 0.0
+                    prix = self.table.a(p[0]) if self.table else 0.0
+                    periode = self.periodes[jour][self.table.situation(p[0])] if pas == 60 else None
                 k = p[4] * PAS / 3.6e6
                 self.kwh[jour] += k
                 self.cout[jour] += k * prix
+                if periode is not None:
+                    periode[0] += k
+                    periode[1] += k * prix
                 self.vus[jour] += PAS
                 r, q = self.profil[h], p[2]
                 r[0] += q[0]
@@ -621,7 +611,7 @@ def par_flux(db, debut, fin, table):
         for (a, w), (b, _) in zip(lignes, lignes[1:]):
             k, s = w * min(b - a, TROU) / 3.6e6, somme[jour_de(a)]
             s[k < 0] += abs(k)
-            s[2] += max(0, k) * (table[quart(a)] if table else 0)
+            s[2] += max(0, k) * (table.a(a) if table else 0)
         index = [par_index(db, debut, fin, flux=(nom, c)) for c in ("plus", "moins")]
         for j, (x, y, cout) in somme.items():       # l'index du capteur survit aux coupures
             vrai = index[0].get(j, x)
@@ -634,17 +624,31 @@ def par_flux(db, debut, fin, table):
 
 
 def energie(ici, genres, moyen):
-    """Bilan de la production sur la période affichée ; None sans panneaux ni batterie."""
-    if not {"production", "batterie"} & set(genres):
-        return None
+    """Bilan de la production sur la période affichée ; None sans panneaux, batterie ni injection."""
     s = {k: sum(j["flux"].get(k, 0) for j in ici) for k in ("produit", "charge", "decharge", "injecte")}
-    out = {**s, "complet": "reseau" in genres, "batterie": "batterie" in genres, "production": "production" in genres,
+    produit = bool({"production", "batterie"} & set(genres))
+    if not produit and not s["injecte"]:
+        return None
+    out = {**s, "complet": produit and "reseau" in genres, "batterie": "batterie" in genres, "production": "production" in genres,
            "par_jour": [j["flux"].get("produit", 0) for j in ici]}
     if out["complet"]:
         conso, achat = sum(j["kwh"] for j in ici), sum(j["achete"] for j in ici)
         out.update(garde=max(0, s["produit"] - s["injecte"]), autonomie=max(0, 1 - achat / conso) if conso else 0,
                    evite=max(0, conso - achat) * moyen if moyen else None)
     return out
+
+
+def par_periode(linky, ici):
+    """Ce que la maison achète dans chaque période du forfait : [jour, niveau, kWh, €], recalé sur le compteur."""
+    out = defaultdict(lambda: [0.0, 0.0])
+    for j in ici:
+        d = linky.periodes.get(j["jour"], {})
+        total = sum(k for k, _ in d.values())
+        for p, (k, c) in d.items():
+            f = j["achete"] / total if total else 0
+            out[p][0] += k * f
+            out[p][1] += c * f
+    return [{"jour": p[0], "niveau": p[1], "kwh": k, "cout": c} for p, (k, c) in sorted(out.items(), key=lambda x: -x[1][0])]
 
 
 def jour_de(ts):
@@ -657,6 +661,8 @@ def lire_signaux(db, jours, maintenant, table):
     """Partie longue : relit les mesures et repère les cycles, sans rien savoir des noms d'appareils."""
     fin = int(maintenant) + 1 if maintenant else int(datetime.now().timestamp()) + 1
     debut = minuit(fin, -2 * jours)
+    if table:
+        table.situer(db, debut, fin)
     noms = [n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux WHERE ts>=? AND ts<? ORDER BY tableau", (debut, fin))]
     linky, maison, tabs = Cumul(table), Cumul(table), {}
     for n in noms:
@@ -683,6 +689,8 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     # 1. Le Linky, puis chaque tableau, puis ce qui reste une fois les tableaux retirés.
     x = signaux or lire_signaux(db, jours, maintenant, table)
     debut, fin, noms, tabs, faits = x["debut"], x["fin"], x["noms"], x["tabs"], x["cycles"]
+    if table and signaux:
+        table.situer(db, debut, fin)
     courant = minuit(fin, -jours)
     maison = copy.deepcopy(x["maison"])             # les totaux du Linky sont complétés plus bas
     linky = maison if x["maison"] is x["linky"] else copy.deepcopy(x["linky"])
@@ -765,8 +773,8 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
             c = x["cumul"]
             k = min(reste, x["index"].get(j, c.kwh[j]))
             p = c.cout[j] / c.kwh[j] * ratio if c.kwh[j] else moyen
-            kwh[n][j], cout[n][j] = k, k * p
-            reste, reste_cout = reste - k, reste_cout - k * p
+            kwh[n][j], cout[n][j] = k, min(k * p, reste_cout)       # sous des panneaux, un circuit peut paraître plus cher que le jour
+            reste, reste_cout = reste - k, reste_cout - cout[n][j]
             pose = jour_de(x["premier"]) < j
             complet = complet and pose and (j in x["index"] or c.vus[j] >= 0.95 * linky.vus[j])
         cout[VOITURE][j] *= ratio
@@ -775,6 +783,7 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
         if kwh[VOITURE][j] > reste:
             cout[VOITURE][j] *= reste / kwh[VOITURE][j]
             kwh[VOITURE][j] = reste
+        cout[VOITURE][j] = min(cout[VOITURE][j], reste_cout)
         reste, reste_cout = reste - kwh[VOITURE][j], reste_cout - cout[VOITURE][j]
         estimes = {n: (d[j] * facteur, bprix[n][j] * facteur * ratio) for n, d in brut.items() if d[j]}
         f = min(vides.get(j, fond_ref), 1.3 * fond_ref) * maison.vus[j] / 3.6e6 * facteur
@@ -782,7 +791,7 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
         somme = sum(k for k, _ in estimes.values())
         ajuste = min(1, reste / somme) if somme else 1
         somme_cout = sum(p for _, p in estimes.values()) * ajuste
-        rabais = max(0, reste_cout) / somme_cout if somme_cout > reste_cout else 1    # jamais plus que le total du jour
+        rabais = max(0, reste_cout) / somme_cout if somme_cout > max(0, reste_cout) else 1    # jamais plus que le total du jour
         for n, (k, p) in estimes.items():
             kwh[n][j], cout[n][j] = k * ajuste, p * ajuste * rabais
             reste, reste_cout = reste - k * ajuste, reste_cout - cout[n][j]
@@ -804,6 +813,7 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     r["climat"] = climat(kwh, avant + ici, noms)
     achat = sum(j["achete"] for j in ici)
     r["energie"] = energie(ici, genres, sum(j["cout"] for j in ici) / achat if table and achat else None)
+    r["periodes"] = par_periode(linky, ici) if table else []
     r["constats"] = constats(r, table, kwh, cout, sessions)
     r["lieux"] = par_lieu(r["postes"], affiches, noms)
     presents = {g["nom"] for g in affiches}

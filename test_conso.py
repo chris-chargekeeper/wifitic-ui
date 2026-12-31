@@ -34,6 +34,7 @@ import imports
 import langues
 import maison as foyer
 import traces
+import tarifs
 import outils
 
 J0 = int(datetime(2026, 11, 2, tzinfo=conso.PARIS).timestamp())
@@ -43,7 +44,7 @@ H = 3600
 def trame(app=None, amp=None, total=None, idx=1000):
     n = len(app or amp)
     phases = [{k: v[i] for k, v in (("app", app), ("iinst", amp)) if v} for i in range(n)]
-    c = {"phases": phases, "counters": [{"value": idx}], "runningPeriod": "HP"}
+    c = {"phases": phases, "counters": [{"value": idx}], "runningPeriod": "Toutes heures"}
     if total is not None:
         c["papp_g"] = total
     return {"consumption": c, "counter": {"state": "ok", "modulation": 2 if app else 1, "type": 2}}
@@ -1134,6 +1135,136 @@ class Claude(unittest.TestCase):
         self.assertEqual(json.loads(self.appeler(cle, "etat_wifitic")[1])["liaison"]["niveau"], "absent")
         self.assertFalse(self.appeler(cle, "bilan_appareils")[0])
         self.assertTrue(self.appeler(cle, "nommer_appareil", appareil="G9", nouveau_nom="x")[0])
+
+
+class Forfaits(unittest.TestCase):
+    TEMPO = {"jours": {"bleu": {"hp": 0.16, "hc": 0.13}, "blanc": {"hp": 0.19, "hc": 0.15}, "rouge": {"hp": 0.71, "hc": 0.16}}, "heures_creuses": ["22:00-06:00"]}
+    FLEX = {"jours": {"normal": {"hp": 0.2, "hc": 0.15}, "pointe": {"hp": 0.8, "hc": 0.2}}, "heures_creuses": ["13h-18h", "20h-8h"]}
+
+    def test_libelles_du_linky(self):
+        for x, attendu in {"Toutes heures": (None, None), "Non définie": (None, None), None: (None, None), "HC": (None, "hc"), "HP": (None, "hp"), "HP  ROUGE": ("rouge", "hp"),
+                           "Heures Creuses Bleu": ("bleu", "hc"), "HCJW": ("blanc", "hc"), "HPJR": ("rouge", "hp"), "Heures pleines sobriété": ("pointe", "hp"),
+                           "HC pointe": ("pointe", "hc"), "Heures creuses éco": ("normal", "hc"), "PM": ("pointe", None), "HN": ("normal", None),
+                           "Week-end": (None, "hc"), "Heures super creuses": (None, "hsc")}.items():
+            self.assertEqual(tarifs.classer(x), attendu, x)
+
+    def annoncer(self, db, *etapes):
+        """(début, fin, libellé), une mesure par minute."""
+        with db:
+            db.executemany("INSERT INTO mesures VALUES(?,?,?,?,?,?,?,?)", [(t, 1000, 1000, 0, 0, 1, (t - J0) / 3.6, p) for a, b, p in etapes for t in range(a, b, 60)])
+
+    def test_le_linky_passe_avant_les_horaires(self):
+        db = conso.ouvrir(":memory:")
+        self.addCleanup(db.close)
+        self.annoncer(db, (J0 + 21 * H, J0 + 21 * H + 1800, "HP"), (J0 + 21 * H + 1800, J0 + 22 * H + 1800, "HC"))
+        t = tarifs.tarif({"hp": 0.2, "hc": 0.1, "heures_creuses": ["22:00-06:00"]}).situer(db, J0, J0 + 86400)
+        self.assertEqual([t.a(J0 + 21 * H + s) for s in (0, 1799, 1800, 3000)], [0.2, 0.2, 0.1, 0.1])
+        self.assertEqual((t.a(J0 + 12 * H), t.a(J0 + 23 * H)), (0.2, 0.1))                  # sans mesure : les horaires saisis
+
+    def test_tempo(self):
+        db = conso.ouvrir(":memory:")
+        self.addCleanup(db.close)
+        self.annoncer(db, (J0 + 7 * H, J0 + 8 * H, "HP ROUGE"), (J0 + 86400 + 7 * H, J0 + 86400 + 8 * H, "HP BLEU"))
+        t = tarifs.tarif(self.TEMPO).situer(db, J0, J0 + 3 * 86400)
+        self.assertEqual([t.a(J0 + h * H) for h in (7, 12, 23, 29, 31, 36)], [0.71, 0.71, 0.16, 0.16, 0.16, 0.16])  # la couleur dure jusqu'à 6 h
+        self.assertEqual(t.situation(J0 + 29 * H), ("rouge", "hc"))
+        self.assertAlmostEqual(t.a(J0 + 2 * 86400 + 12 * H), (300 * .16 + 43 * .19 + 22 * .71) / 365)      # couleur inconnue : moyenne de l'année
+        r = analyse.analyser(db, 2, J0 + 2 * 86400 - 1, self.TEMPO)
+        self.assertEqual({(p["jour"], p["niveau"]) for p in r["periodes"]}, {("rouge", "hp"), ("bleu", "hp")})
+        self.assertAlmostEqual(sum(j["cout"] for j in r["jours"]), 0.71 + 0.16, delta=0.03)
+
+    def test_jour_cher_annonce_une_fois(self):
+        db = conso.ouvrir(":memory:")
+        self.addCleanup(db.close)
+        historique.enregistrer_tarifs(db, [{"nom": "Tempo", "prix": self.TEMPO, "actuel": True}])
+        self.annoncer(db, (J0 + 5 * H, J0 + 6 * H, "HC BLEU"), (J0 + 6 * H, J0 + 7 * H, "HP ROUGE"))
+        self.assertIsNone(alertes.jour_cher(db, conso.DEFAUT, J0 + 5 * H + 600))
+        j, titre, corps = alertes.jour_cher(db, conso.DEFAUT, J0 + 6 * H + 120)
+        self.assertIn("rouge", titre)
+        self.assertIn("0,71 €", corps)
+        self.assertIsNone(alertes.jour_cher(db, conso.DEFAUT, J0 + 6 * H + 600, j))
+        historique.enregistrer_tarifs(db, [{"nom": "Base", "prix": 0.2, "actuel": True}])
+        self.assertIsNone(alertes.jour_cher(db, conso.DEFAUT, J0 + 6 * H + 120))
+
+    def test_cout_annuel(self):
+        plat, rien = [1.0] * 96, [0.0] * 96
+        an = lambda p, s=plat, w=plat, saison=None: tarifs.tarif(p).annuel(s, w, saison)
+        self.assertEqual(an(0.2), (0.2, None))
+        self.assertAlmostEqual(an({"hp": 0.3, "hc": 0.1, "heures_creuses": ["00:00-12:00"]})[0], 0.2)
+        self.assertEqual(an({"hp": 0.3, "hc": 0.1, "week_end": True}, plat, rien)[0], 0.3)
+        self.assertAlmostEqual(an({"hp": 0.3, "hc": 0.1, "week_end": True}, rien, plat)[0], 0.1)
+        self.assertAlmostEqual(an({"hp": 0.3, "hc": 0.2, "hsc": 0.1, "heures_creuses": ["22:00-06:00"], "heures_super_creuses": ["02:00-06:00"]})[0], (16 * .3 + 4 * .2 + 4 * .1) / 24)
+        doux, froid = an(self.TEMPO)[0], an(self.TEMPO, saison={"hiver": 2, "froid": 1.6})[0]
+        self.assertGreater(froid, doux * 1.1)                       # chauffer à l'électricité rend les jours rouges plus lourds
+        self.assertEqual(an(self.TEMPO, rien, rien), (None, None))
+
+    def test_saisie(self):
+        db = conso.ouvrir(":memory:")
+        self.addCleanup(db.close)
+        for p in (self.TEMPO, self.FLEX, {"hp": "0,25", "hc": "0,15", "week_end": True}, {"hp": 0.3, "hc": 0.2, "hsc": 0.1, "heures_creuses": ["22h-6h"], "heures_super_creuses": ["2h-6h"]}):
+            historique.enregistrer_tarifs(db, [{"nom": "x", "prix": p, "actuel": True}])
+            self.assertEqual(len(tarifs.tarif(historique.prix_actuel(db, conso.DEFAUT))), 96)
+        for p in ({"hp": 0.2, "hc": 0.1}, {"hp": 0.2, "hc": 0.1, "heures_creuses": ["22-06"]}, {"hp": 0.2, "hc": 0.1, "heures_creuses": ["25:00-06:00"]},
+                  {"jours": {"vert": {"hp": 1, "hc": 1}}}, {"jours": {"normal": {"hp": .2, "hc": .1}, "pointe": {"hp": .8, "hc": .2}}}, {"hp": 0.3, "hc": 0.2, "hsc": 0.1, "heures_creuses": ["22h-6h"]}):
+            with self.assertRaises(ValueError):
+                historique.enregistrer_tarifs(db, [{"nom": "x", "prix": p, "actuel": True}])
+
+
+class InjectionLinky(unittest.TestCase):
+    """Le Linky d'un producteur compte lui-même ce qui part au réseau : aucun capteur à poser sur l'arrivée."""
+
+    def test_lecture(self):
+        d = trame(app=[0, 0, 0], idx=5000)
+        self.assertIsNone(conso.decoder(d)["injection"])
+        for p, attendu in (({"pprod": 1500, "counter": 9000}, (1500, 9000)), ({"pprod": 0, "counter": 0}, None), ({"pprod": "x", "counter": 9000}, (0, 9000)), ([], None), ({"pprod": -5, "counter": 1}, None)):
+            self.assertEqual(conso.decoder({**d, "production": p})["injection"], attendu)
+
+    def monter(self, panneaux):
+        """600 W en continu ; de 11 h à 15 h, 3000 W de soleil."""
+        db, achat, vente, toit = conso.ouvrir(":memory:"), 5000.0, 9000.0, 0.0
+        self.addCleanup(db.close)
+        journal = conso.Journal(db, injection=True)
+        capteur = conso.Journal(db, {"nom": "Toit", "genre": "production"})
+        for t in range(J0, J0 + 2 * 86400 + 1, 30):
+            prod = 3000 if 11 <= (t - J0) % 86400 / 3600 < 15 else 0
+            net = 600 - prod
+            d = trame(app=[max(0, net), 0, 0], idx=round(achat))
+            journal.ajouter(t, conso.decoder({**d, "production": {"pprod": max(0, -net), "counter": round(vente)}}))
+            if panneaux:
+                capteur.ajouter(t, {"total": prod, "w": prod, "phases": [prod, 0, 0], "plus": toit, "moins": 0, "periode": None})
+            achat, vente, toit = achat + max(0, net) / 120, vente + max(0, -net) / 120, toit + prod / 120
+        return analyse.analyser(db, 2, J0 + 2 * 86400 - 1, 0.2)
+
+    def test_bilan(self):
+        e = self.monter(False)["energie"]
+        self.assertFalse(e["complet"] or e["production"])
+        self.assertAlmostEqual(e["injecte"], 2 * 9.6, delta=0.1)
+        r = self.monter(True)
+        self.assertTrue(r["energie"]["complet"])
+        for j in r["jours"]:
+            self.assertAlmostEqual(j["kwh"], 14.4, delta=0.1)
+            self.assertAlmostEqual(j["cout"], 12 * 0.2, delta=0.03)
+
+    def test_circuit_mesure_sous_les_panneaux(self):
+        """Un circuit qui tourne au soleil de midi, alors que la maison n'achète que la nuit, au prix bas."""
+        db, achat, circuit = conso.ouvrir(":memory:"), 5000.0, 0.0
+        self.addCleanup(db.close)
+        m, t_ = [], []
+        for t in range(J0, J0 + 2 * 86400 + 1, 30):
+            h = (t - J0) % 86400 / 3600
+            nuit, midi = 200 if h < 5 else 0, 2000 if 11 <= h < 15 else 0
+            m.append((t, nuit, nuit, 0, 0, 1, achat, None))
+            t_.append(("Piscine", t, midi, midi, 0, 0, circuit))
+            achat, circuit = achat + nuit / 120, circuit + midi / 120
+        db.executemany("INSERT INTO mesures VALUES(?,?,?,?,?,?,?,?)", m)
+        db.executemany("INSERT INTO tableaux VALUES(?,?,?,?,?,?,?)", t_)
+        r = analyse.analyser(db, 2, J0 + 2 * 86400 - 1, {"hp": 0.3, "hc": 0.1, "heures_creuses": ["22:00-06:00"]})
+        self.assertAlmostEqual(sum(j["cout"] for j in r["jours"]), 0.2, delta=0.01)
+        self.assertAlmostEqual(sum(p["cout"] for p in r["postes"]), sum(j["cout"] for j in r["jours"]), delta=0.001)
+
+    def test_un_capteur_reseau_prime(self):
+        self.assertTrue(conso.par_linky(conso.DEFAUT))
+        self.assertFalse(conso.par_linky({**conso.DEFAUT, "tableaux": [{"nom": "x", "genre": "reseau"}]}))
 
 
 class Production(unittest.TestCase):

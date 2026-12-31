@@ -12,7 +12,8 @@ from datetime import date, timedelta
 
 import imports
 from langues import T
-from analyse import PARIS, PAS, TROU, VOITURE, datetime, grille, jour_de, local, minuit, prix_moyen, quart, tarif, wh
+from analyse import PARIS, PAS, TROU, VOITURE, datetime, grille, jour_de, local, minuit, quart, wh
+from tarifs import tarif, verifier
 
 HIVER, ETE = (11, 12, 1, 2, 3), (5, 6, 7, 8, 9)
 
@@ -214,13 +215,7 @@ def enregistrer_tarifs(db, tarifs):
     out = []
     for t in tarifs:
         p, nom = t["prix"], str(t["nom"]).strip()[:40]
-        if isinstance(p, dict):
-            p = {"hp": nombre_positif(p["hp"], "prix", 5), "hc": nombre_positif(p["hc"], "prix", 5),
-                 "heures_creuses": [str(x) for x in p["heures_creuses"]]}
-            if not p["heures_creuses"]:
-                raise ValueError("indique les plages d'heures creuses")
-        else:
-            p = nombre_positif(p, "prix", 5)
+        p = verifier(p, lambda x: nombre_positif(x, "prix", 5))
         tarif(p)                                    # refuse une plage illisible
         if not nom or not p:
             raise ValueError("nom ou prix manquant")
@@ -228,10 +223,24 @@ def enregistrer_tarifs(db, tarifs):
         out.append({"nom": nom, "prix": p, "abonnement": None if abo in (None, "") else nombre_positif(abo, "abonnement", 1000),
                     **{c: nombre_positif(t[c], "prix hors taxes", 1000) for c in ("energie_ht", "abonnement_ht") if t.get(c) not in (None, "")},
                     "actuel": bool(t.get("actuel")), "estime": bool(t.get("estime"))})
+    if len(out) > 8:
+        raise ValueError("8 offres au plus")
     if sum(t["actuel"] for t in out) != 1:
         raise ValueError("un seul tarif doit être l'actuel")
     with db:
         db.execute("INSERT OR REPLACE INTO reglages VALUES('tarifs',?)", (json.dumps(out),))
+
+
+def revente(db):
+    """€ par kWh injecté, ou None."""
+    l = db.execute("SELECT valeur FROM reglages WHERE cle='revente'").fetchone()
+    return json.loads(l[0]) if l else None
+
+
+def choisir_revente(db, prix):
+    p = None if prix in (None, "") else nombre_positif(prix, "prix de revente", 5)
+    with db:
+        db.execute("INSERT OR REPLACE INTO reglages VALUES('revente',?)", (json.dumps(p),))
 
 
 def fournisseur(db):
@@ -473,23 +482,34 @@ def bilans_jours(db, fin_ts):
     return out
 
 
-def comparer(tarifs, kwh_an, quarts):
-    """Coût annuel de chaque option ; les heures creuses exigent un profil horaire mesuré."""
-    base, out, somme = actuel(tarifs), [], sum(quarts) if quarts else 0
+def saisons(index):
+    """Consommation d'un jour d'hiver, et d'un jour de saison froide, rapportée à celle d'un jour moyen : les jours chers tombent là."""
+    dates = sorted({*index.releves, *index.suivi})
+    dates = [j for j in dates if j >= dates[-1] - timedelta(400)]
+    periodes = [((a + (b - a) / 2).month, x[0], (b - a).days) for a, b in zip(dates, dates[1:]) if (b - a).days <= 45 and (x := index.entre(a, b))]
+    if len({m for m, _, _ in periodes}) < 12:
+        return {}
+
+    def par_jour(mois):
+        k, n = (sum(p[i] for p in periodes if p[0] in mois) for i in (1, 2))
+        return k / n
+    an, hiver, froid = par_jour(range(1, 13)), par_jour((12, 1, 2)), par_jour((11, 12, 1, 2, 3))
+    return {"hiver": hiver / an, "froid": froid / an} if an else {}
+
+
+def comparer(tarifs, kwh_an, semaine, week_end, saison):
+    """Coût annuel de chaque offre. Un prix à l'heure exige un profil mesuré ; des jours chers, tous en hiver, exigent un an de relevés."""
+    base, out = actuel(tarifs), []
     for t in tarifs:
-        table, p = tarif(t["prix"]), None
-        r = {**t, "part_hc": None, "seuil": None, "an": None}
-        if not isinstance(t["prix"], dict):
-            p = t["prix"]
-        elif somme:
-            p = sum(a * b for a, b in zip(quarts, table)) / somme
-            r["part_hc"] = sum(a for a, b in zip(quarts, table) if b == t["prix"]["hc"]) / somme
-        if p and kwh_an:
-            r["an"] = kwh_an * p + 12 * (t["abonnement"] or 0)
-        r["moyen"] = p
-        if isinstance(t["prix"], dict) and base and not isinstance(base["prix"], dict) and kwh_an and t["prix"]["hp"] > t["prix"]["hc"]:
+        p, part = tarif(t["prix"]).annuel(semaine, week_end, saison) if semaine or not isinstance(t["prix"], dict) else (None, None)
+        if isinstance(t["prix"], dict) and "jours" in t["prix"] and not saison:
+            p = None
+        r = {**t, "part_hc": part, "seuil": None, "an": kwh_an * p + 12 * (t["abonnement"] or 0) if p and kwh_an else None, "moyen": p,
+             "heures": [tarif(t["prix"]).horaire(4 * h) for h in range(24)] if isinstance(t["prix"], dict) else None}
+        x = t["prix"]
+        if isinstance(x, dict) and "hp" in x and base and not isinstance(base["prix"], dict) and kwh_an and x["hp"] > x["hc"]:
             ecart_abo = 12 * ((t["abonnement"] or 0) - (base["abonnement"] or 0))
-            r["seuil"] = ((t["prix"]["hp"] - base["prix"]) * kwh_an + ecart_abo) / ((t["prix"]["hp"] - t["prix"]["hc"]) * kwh_an)
+            r["seuil"] = ((x["hp"] - base["prix"]) * kwh_an + ecart_abo) / ((x["hp"] - x["hc"]) * kwh_an)
         out.append(r)
     return out
 
@@ -520,10 +540,12 @@ def historique(db, cfg, maintenant, cycles=()):
     jours = bilans_jours(db, maintenant)
     pleins = [j for j in jours if j[0] != jour_de(maintenant)][-60:]
     quarts = [sum(j[3][q] for j in pleins) for q in range(96)] if len(pleins) >= 7 else None
-    moyen = None
+    moyen, saison = None, saisons(index)
+    fetes = [sum(j[3][q] for j in pleins if date.fromisoformat(j[0]).weekday() >= 5) for q in range(96)] if quarts else None
+    ouvres = [a - b for a, b in zip(quarts, fetes)] if quarts else None
     if t:
         table = tarif(t["prix"])
-        moyen = sum(a * b for a, b in zip(quarts, table)) / sum(quarts) if quarts and sum(quarts) else prix_moyen(table, minuit(maintenant), minuit(maintenant, 1) - 1)
+        moyen = (table.annuel(ouvres, fetes, saison)[0] if quarts else None) or sum(table) / 96
 
     reels = {(a, b): (m, e, s) for a, b, m, e, s in db.execute("SELECT debut,fin,montant,energie,abonnement FROM factures")}
 
@@ -627,8 +649,8 @@ def historique(db, cfg, maintenant, cycles=()):
     return {
         "mois": mois, "annees": annees, "civiles": civiles, "projection": projection, "douze": douze, "repartition": bilan_annuel(mois), "hausses": hausses(annees, mois), "pics": pics,
         "profil": [sum(quarts[4 * h:4 * h + 4]) / total * par_jour for h in range(24)] if total else None,
-        "creuses": next(([h for h in range(24) if tarif(x["prix"])[4 * h] == x["prix"]["hc"]] for x in tarifs if isinstance(x["prix"], dict)), []),
-        "fournisseur": fournisseur(db), "tarifs": comparer(tarifs, kwh_an, quarts), "prix_moyen": moyen, "kwh_an": kwh_an,
+        "creuses": next(([h for h in range(24) if p.horaire(4 * h) != "hp"] for x in tarifs if (p := tarif(x["prix"])).creux or p.super), []),
+        "fournisseur": fournisseur(db), "revente": revente(db), "tarifs": comparer(tarifs, kwh_an, ouvres, fetes, saison), "saison": bool(saison), "prix_moyen": moyen, "kwh_an": kwh_an,
         "quotidien": dict(zip(("nb", "du", "au"), db.execute("SELECT count(*),min(jour),max(jour) FROM quotidien").fetchone())),
         "releves": [{"jour": j.isoformat(), "idx": i, "approx": a} for j, (i, a) in sorted(index.releves.items(), reverse=True)],
         "factures": [{"debut": a, "fin": b, "montant": m, "kwh": k, "energie": e, "abonnement": s} for a, b, m, k, e, s in

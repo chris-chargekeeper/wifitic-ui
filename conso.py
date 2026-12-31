@@ -39,7 +39,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
 from analyse import (FOND, MAISON, PARIS, RESTE, TROU, VOLT, analyser, anormal, caler, decouper, grille, identifier, lire_signaux, local, minuit,
-                     ressemble, soleil, tarif, texte, va)
+                     ressemble, soleil, texte, va)
+from tarifs import tarif
 
 import acces
 import alertes
@@ -243,6 +244,14 @@ def souscrit(compteur, nb):
     return v if 900 <= v <= 40_000 else None
 
 
+def injection(p):
+    """(W envoyés au réseau, index en Wh) quand le Linky compte l'injection ; None sans panneaux."""
+    if not isinstance(p, dict):
+        return None
+    w, index = nombre(p.get("pprod")) or 0, nombre(p.get("counter"))
+    return (w, index) if index and index > 0 and 0 <= w <= 100_000 else None
+
+
 def decoder(d):
     """Trame WifiTIC (ancien ou nouveau format) -> mesure normalisée.
 
@@ -290,7 +299,7 @@ def decoder(d):
         "exact": exact, "index": sum(index) if index and None not in index else None,
         "periode": None if periode is None else str(periode)[:40],
         "mode": {1: "historique", 2: "standard"}.get(modulation, "inconnu"),
-        "souscrit": souscrit(compteur, len(phases)),
+        "souscrit": souscrit(compteur, len(phases)), "injection": injection(d.get("production")),
     }
 
 
@@ -630,10 +639,20 @@ def a_changer(ancien, nouveau):
     return ancien["periode"] != nouveau["periode"] or any(abs(a - b) >= 20 for a, b in paires)
 
 
+RESEAU = "Linky"
+
+
+def par_linky(cfg):
+    """Le Linky compte l'injection, sauf si un capteur le fait déjà."""
+    return not any(t.get("genre") == "reseau" for t in cfg["tableaux"])
+
+
 class Journal:
     """N'écrit que les changements, et au moins une mesure par minute."""
 
-    def __init__(self, db, tableau=None):
+    def __init__(self, db, tableau=None, injection=False):
+        # Sans capteur sur l'arrivée du réseau, le Linky d'un producteur en tient lieu.
+        self.injection = Journal(db, {"nom": RESEAU, "genre": "reseau"}) if injection else None
         self.db, self.tableau, self.dernier, self.ecrit = db, tableau, None, 0
         self.genre = [tableau["genre"]] if tableau and est_flux(tableau) else []
 
@@ -644,6 +663,10 @@ class Journal:
             else:
                 (enregistrer_flux if est_flux(self.tableau) else enregistrer_tableau)(self.db, self.tableau["nom"], ts, m, *self.genre)
             self.dernier, self.ecrit = m, ts
+        if self.injection and m.get("injection"):
+            w, index = m["injection"]
+            self.injection.ajouter(ts, {"total": m["total"] - w, "w": m["total"] - w, "plus": m["index"], "moins": index, "periode": None,
+                                        "phases": [p - w / m["nb"] if i < m["nb"] else 0.0 for i, p in enumerate(m["phases"])]})
 
 
 def recevoir(cfg):
@@ -655,7 +678,7 @@ def recevoir(cfg):
     q, etat = cfg["mqtt"], {"vu": 0.0, "erreur": 0.0, "panne": "broker", "mode": None, "souscrit": None}
     sujet = q["sujet"].strip("/") + "/teleinfo"
     db = ouvrir(cfg["base"])
-    journal = Journal(db)
+    journal = Journal(db, injection=par_linky(cfg))
     capteurs = {t["sujet"].strip("/"): {"tab": t, "journal": Journal(db, t), "emdata": None, "vu": 0.0}
                 for t in cfg["tableaux"] if t.get("sujet")}
 
@@ -716,7 +739,7 @@ def recevoir(cfg):
 def collecter(cfg, tours=None):
     """Interroge le module en continu sur le réseau local."""
     db = ouvrir(cfg["base"])
-    journal, erreurs, battu, reglage = Journal(db), 0, 0, Reglage(cfg)
+    journal, erreurs, battu, reglage = Journal(db, injection=par_linky(cfg)), 0, 0, Reglage(cfg)
     for tab in cfg["tableaux"]:
         if tab.get("hote"):
             threading.Thread(target=suivre_tableau, args=(cfg, tab), daemon=True).start()
@@ -1039,9 +1062,11 @@ class Interface:
         r = self.analyse(jours, au)
         with self.base() as db:
             premier = db.execute("SELECT min(ts) FROM mesures").fetchone()[0]
+            vente = historique.revente(db)
             places = [n for n in maison.lire(db)["noeuds"] if n["genre"] == "appareil"]
         champs = ("jours", "postes", "par_jour", "variations", "climat", "constats", "bilan", "fond", "nb", "exact", "prix", "tableaux",
-                  "lieux", "absents", "energie", "pointe")
+                  "lieux", "absents", "energie", "pointe", "periodes")
+        r = {**r, "energie": r["energie"] and {**r["energie"], "vendu": r["energie"]["injecte"] * vente if vente else None}}
         return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "ranges": [n["nom"] for n in places],
                 "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
@@ -1119,6 +1144,9 @@ class Interface:
                 if x and l[0] - x[0] < TROU:
                     tabs[t] = x[1]
             permis, w = (db.execute("SELECT souscrit FROM liaison").fetchone() or (None,))[0], watts(db, l[0])
+            prix = tarif(historique.prix_actuel(db, self.cfg))
+            jour, niveau = prix.situer(db, l[0] - 600, l[0] + 1, False).situation(l[0]) if prix else ("", "")
+            forfait = prix and {"prix": prix.a(l[0]), "jour": jour, "niveau": niveau}
             flux = [{"nom": n, "genre": g, "w": w, "p": p} for n, g, w, *p in (
                 db.execute("SELECT nom,genre,w,p1,p2,p3 FROM flux WHERE nom=? ORDER BY ts DESC LIMIT 1", (n,)).fetchone()
                 for n, in db.execute("SELECT DISTINCT nom FROM flux WHERE ts>?", (l[0] - TROU,)).fetchall())]
@@ -1130,7 +1158,7 @@ class Interface:
         if len(flux) > 1 and any(f["genre"] == "reseau" for f in flux):     # le Linky ne voit que l'énergie achetée
             phases = [max(0, sum(f["p"][i] for f in flux)) for i in range(3)]
             total = max(0, sum(f["w"] for f in flux))
-        return {"ts": l[0], "total": total, "watts": w, "marge": marge, "phases": phases, "exact": exact, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "soleil": haut, "liaison": liaison}
+        return {"ts": l[0], "total": total, "watts": w, "marge": marge, "forfait": forfait, "phases": phases, "exact": exact, "tableaux": tabs, "flux": [{k: f[k] for k in ("nom", "genre", "w")} for f in flux], "heure": time.time(), "soleil": haut, "liaison": liaison}
 
     def nommer(self, d):
         with self.base() as db:
@@ -1218,6 +1246,8 @@ class Interface:
                     historique.tarif_depuis(db, self.cfg, d["cle"])
                 else:
                     historique.enregistrer_tarifs(db, d["tarifs"])
+                    if "revente" in d:
+                        historique.choisir_revente(db, d["revente"])
                     if "fournisseur" in d:
                         historique.choisir_fournisseur(db, d["fournisseur"])
                 self.signaux.clear()                # les coûts sont calculés en lisant le signal

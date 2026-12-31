@@ -34,6 +34,8 @@ Pour un démarrage automatique sur Mac, ajoute **Ma conso.command** dans Réglag
 | `python3 conso.py verifier` | Teste la liaison et chaque capteur |
 | `python3 demo.py` | Même interface avec une maison fictive à quatre tableaux, sans matériel, sur http://127.0.0.1:8791 |
 | `python3 demo.py --solaire --port 8793` | La même avec panneaux et batterie |
+| `python3 demo.py --injection --port 8795` | Des panneaux sans aucun capteur : le Linky compte seul le surplus |
+| `python3 demo.py --tempo --port 8794` | Un forfait Tempo, couleur du jour lue sur le Linky |
 | `python3 conso.py importer-releves f1 f2` | Importe l'historique du fournisseur ou d'Enedis |
 | `python3 conso.py rattraper` | Comble les interruptions tout de suite (sinon fait en arrière-plan) |
 | `python3 conso.py importer-zaptec f.csv --debut "Col A" --fin "Col B" --kwh "Col C"` | Importe les charges ; indique les noms de colonnes du fichier |
@@ -68,13 +70,15 @@ Tout se règle dans `config.json` :
 ]
 ```
 
-- **`prix`** : un nombre pour un prix unique, ou la forme ci-dessus avec les valeurs de ton contrat. L'abonnement n'est pas compté.
+- **`prix`** : un nombre pour un prix unique, ou la forme ci-dessus avec les valeurs de ton contrat. L'abonnement n'est pas compté. Le plus simple est de le régler dans la page, qui connaît tous les forfaits.
 - **`tableaux`** : un Shelly Pro 3EM en mode triphasé par tableau. `phases` indique à quelle phase du Linky correspondent ses voies A, B et C. Mets « PAC » dans le nom du tableau de la pompe à chaleur : c'est ce qui active la recherche de la résistance d'appoint. Sur un serveur, remplace `hote` par `sujet` (par exemple `tableaux/pac`), le préfixe MQTT réglé dans le Shelly, avec l'envoi des changements d'état activé et le compte `shelly`.
 - **`meteo`** : facultatif, se choisit plutôt dans Réglages. Envoie la position, arrondie à environ 10 km, à Open-Meteo. Chaque mois affiche alors sa température, et le programme dit si la météo peut expliquer une hausse.
 
 ## Panneaux solaires et batterie
 
-Un capteur Shelly Pro 3EM peut aussi mesurer ce qui produit. Ajoute `genre` à son entrée dans `tableaux` :
+Sans rien ajouter, le Linky d'un producteur compte déjà ce qui part au réseau : le surplus et sa vente apparaissent tout seuls. Il ne voit pas ce que tu utilises directement sous tes panneaux.
+
+Pour connaître aussi cette part, un capteur Shelly Pro 3EM peut mesurer ce qui produit. Ajoute `genre` à son entrée dans `tableaux` :
 
 ```json
 {"nom": "Réseau", "hote": "192.168.1.60", "genre": "reseau"},
@@ -83,7 +87,7 @@ Un capteur Shelly Pro 3EM peut aussi mesurer ce qui produit. Ajoute `genre` à s
 ```
 
 - Convention : positif quand l'énergie entre dans la maison (achat, production, décharge). `inverse` retourne une pince posée dans l'autre sens.
-- Le capteur `reseau` est nécessaire pour connaître l'injection et la vraie consommation : sans lui, rien n'est inventé.
+- Le capteur `reseau` est facultatif si le Linky compte l'injection. Sans l'un ni l'autre, rien n'est inventé.
 - Testé seulement avec des données simulées.
 
 ## L'interface
@@ -169,6 +173,8 @@ python3 conso.py importer-releves ~/Downloads/Releve-*.csv
 
 - **Relevés** : fichiers « Mes relèves » de TotalEnergies, ou saisie à la main. Seuls la date et l'index sont enregistrés.
 - **Montants** : recopie le détail d'un mois du site (énergie, abonnement, total) ; « Utiliser comme tarif » en déduit le prix du kWh.
+- **Forfaits** : prix unique, heures creuses et super creuses, week-end, Tempo, jours de pointe (Zen Flex). La période annoncée par le Linky passe avant les horaires saisis, et la couleur du jour vient de lui. Un jour rouge, le téléphone prévient quand le prix monte.
+- **Changer d'offre** : ajoute celles qui t'intéressent, le coût annuel de chacune est calculé avec tes propres heures. Pour Tempo et les jours de pointe, il faut aussi un an de relevés : ces jours tombent en hiver.
 - **Tarifs** : saisis dans la page, ils remplacent le `prix` de `config.json`. Les montants passés sont calculés au tarif actuel ; seules les factures donnent les montants réellement payés.
 - **Première année incomplète** : estimée d'après la part que les mêmes dates pèsent les années pleines, avec sa fourchette.
 - **Pics, journée type et comparaison chiffrée des heures creuses** : ils demandent les mesures du WifiTIC (7 jours au moins pour les deux derniers).

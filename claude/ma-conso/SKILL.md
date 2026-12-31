@@ -45,7 +45,7 @@ Ils viennent du serveur MCP `conso`. Selon la clé, seuls les outils de lecture 
 `historique` avec `mois: 14`, puis `bilan_appareils`. S'il y a une alerte `urgent`, commence par elle. Donne le total, l'écart avec le même mois un an plus tôt, l'effet probable de la météo, les trois premiers postes et le point à vérifier qui coûte le plus. Dix lignes au plus.
 
 ### « Cette offre est-elle meilleure ? »
-Il faut le prix du kWh et l'abonnement TTC de l'offre, et ses heures creuses. S'ils manquent, demande-les : ne les invente pas.
+Regarde d'abord `tarifs` dans `historique` : chaque offre saisie porte déjà son coût annuel (`an`), week-end, Tempo et jours de pointe compris. Pour une offre absente, il faut le prix du kWh et l'abonnement TTC, et ses heures creuses. S'ils manquent, demande-les : ne les invente pas.
 - Offre simple : `douze.kwh` × prix + 12 × abonnement, comparé à `douze.cout`, qui est calculé au tarif actuel. Si `montants` couvre une année, refais le calcul avec ce qui a été payé et donne les deux résultats.
 - Heures creuses, dans l'offre ou dans le contrat actuel : applique `profil` (kWh moyens par heure, sur la période mesurée seulement) aux plages, et donne aussi la part d'heures creuses à partir de laquelle le résultat s'inverse. Sans profil, donne seulement ce seuil.
 - Appareils à décaler (voiture, ballon, piscine) : kWh par an du poste encore en heures pleines × écart de prix, à part du calcul à habitudes constantes. Dis si tu prolonges quelques semaines sur un an.
