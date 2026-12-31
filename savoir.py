@@ -48,7 +48,7 @@ def retirer(db, id_):
 
 
 # Autres façons courantes de nommer un appareil, pour lui prêter ses horaires typiques.
-AUTRES = {"machine à café": ("café", "cafetière", "expresso", "espresso", "nespresso", "senseo", "coffee"), "grille-pain": ("toaster",),
+AUTRES = {"machine à café": ("café", "cafetière", "expresso", "espresso", "nespresso", "senseo", "coffee"), "grille-pain": ("toaster",), "défroisseur": ("défroisseuse", "steamer"), "fer à repasser": ("repassage", "centrale vapeur"), "appareil à raclette": ("raclette",), "sèche-cheveux": ("sèche cheveux",),
           "micro-ondes": ("micro-onde", "micro onde"), "lave-linge": ("machine à laver",), "sèche-linge": ("sèche linge",),
           "lave-vaisselle": ("lave vaisselle",), "plaque de cuisson": ("plaque", "induction")}
 

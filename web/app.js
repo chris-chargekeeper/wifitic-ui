@@ -88,10 +88,14 @@ function choixU(u){const ici_=l=>u.tableau?l===u.tableau:!etat.tableaux.includes
  const types={};for(const [t,p] of Object.entries(etat.types))(types[typeU(t)]??=new Set()),p.forEach(x=>types[typeU(t)].add(x));
  const possible=x=>{const g=bons.find(g=>g.nom===x);return g?phasesV(g.v)===u.phases:types[typeU(x)]?types[typeU(x)].has(n):n===1};
  const pistes=u.connu?[]:(u.pistes?.length?u.pistes:etat.groupes.find(g=>g.nom===u.nom&&!g.connu)?.pistes||[]).filter(p=>etat.types[p]||!/ ou |,/.test(p));
+ // Bouilloire et machine à café partagent un dessin sans être le même appareil : là, seul le nom compte.
+ const T_=Object.keys(etat.types),seul=p=>T_.filter(t=>typeU(t)===typeU(p)).length<2,memeN=(x,p)=>[p,nomT(p)].some(y=>y.toLowerCase()===x.toLowerCase());
  // Ce que l'on vient d'écarter pour cette utilisation ne se repropose pas.
  const non=etat.corrections.filter(k=>k.tableau===u.tableau&&k.debut>=u.debut-60&&k.debut<=u.fin).flatMap(k=>k.refus);
- const recos=[...new Set(pistes.filter(p=>!non.some(x=>typeU(x)===typeU(p))).map(p=>tous_.find(x=>typeU(x)===typeU(p)&&possible(x))||(s=>s[0].toUpperCase()+s.slice(1))(nomT(p))))];
- return {K,recos,autres:tous_.filter(x=>!recos.includes(x)&&possible(x)),loin:tous_.filter(x=>!recos.includes(x)&&!possible(x))}}
+ const recos=[...new Set(pistes.filter(p=>!non.some(x=>seul(p)?typeU(x)===typeU(p):memeN(x,p))).map(p=>tous_.find(x=>(seul(p)?typeU(x)===typeU(p):memeN(x,p))&&possible(x))||(s=>s[0].toUpperCase()+s.slice(1))(nomT(p))))];
+ // Tout le catalogue reste au choix, même ce qui n'est pas encore déclaré dans Maison.
+ const catalogue=T_.filter(t=>etat.types[t].includes(n)&&![...K.map(g=>g.nom),...etat.ranges,...recos].some(x=>seul(t)?typeU(x)===typeU(t):memeN(x,t))).map(t=>(s=>s[0].toUpperCase()+s.slice(1))(nomT(t))).sort((a,b)=>a.localeCompare(b));
+ return {K,catalogue,recos,autres:tous_.filter(x=>!recos.includes(x)&&possible(x)),loin:tous_.filter(x=>!recos.includes(x)&&!possible(x))}}
 const poserU=(u,nom)=>envoyer('api/corriger',{tableau:u.tableau,debut:u.debut,appareil:u.connu?u.nom:'',nom});
 let marcheU=[];
 // La même carte sur l'accueil et dans Appareils.
@@ -105,7 +109,7 @@ tous('.encours').forEach(E=>E.onclick=async e=>{const b=e.target.closest('[data-
 // « C'était quoi ? » : un choix en un geste, sinon une liste, sinon on ne sait pas.
 async function quoiU(u,g=null){if(!u)return;const D=$('saisie');if(!etat)try{etat=await api('api/etat?'+qp())}catch(e){return}
  const G=u.connu?null:[g,...etat.groupes].find(x=>x&&!x.connu&&x.nom===u.nom&&enseignables(x).length);
- const {K,recos,autres,loin}=choixU(u),reco=u.doute?null:recos[0],vite=u.doute?[u.nom,u.doute]:[...recos.slice(1),...autres].slice(0,6),reste=[...recos,...autres,...loin].filter(n=>n!==reco&&!vite.includes(n));
+ const {K,recos,autres,loin,catalogue}=choixU(u),reco=u.doute?null:recos[0],vite=u.doute?[u.nom,u.doute]:[...recos.slice(1),...autres].slice(0,6),reste=[...recos,...autres,...loin,...catalogue].filter(n=>n!==reco&&!vite.includes(n));
  D.innerHTML=`<div class="tetea">${picto(u.nom,u.connu,'geant')}<div><h2>${u.connu&&!u.doute?_t`Si ce n'est pas « ${X(u.nom)} », c'est quoi ?`:u.en_cours?_t`C'est quoi ?`:_t`C'était quoi ?`}</h2><p class="n">${quandU(u.debut)}, ${u.en_cours?_t`toujours en marche`:duree(u.fin-u.debut)}<br>${va(u.va)}</p>${badgeP(u.phases)}</div></div>
  ${reco?`<button type="button" class="reco" data-n="${esc(reco)}">${picto(reco,true)}<span><span class="n">${_t`Le plus probable`}</span><b>${X(reco)}</b></span><span class="ok">${_t`Oui, c'est ça`}</span></button>${G?`<button type="button" class="lien pasca" id="pasca">${_t`Ce n'est pas ça ?`}</button>`:''}`:''}
  ${vite.length?`${reco?`<p class="n sinon">${_t`Sinon, choisis :`}</p>`:''}<div class="choixu">${vite.map(n=>`<button type="button" data-n="${esc(n)}">${picto(n,true)}<span>${X(n)}</span></button>`).join('')}</div>`:''}

@@ -1081,7 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "تقيسه محطة الشحن لديك، شحنة بشحنة.",
 "Voir le détail": "عرض التفاصيل",
 "Si ce n'est pas « {0} », c'est quoi ?": "إن لم يكن «{0}»، فما هو؟",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "حصته وحده: الأجهزة الأخرى المرصودة في الوقت نفسه مستبعدة. لرؤية كل شيء، اضغط «المنزل كله»."
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "حصته وحده: الأجهزة الأخرى المرصودة في الوقت نفسه مستبعدة. لرؤية كل شيء، اضغط «المنزل كله».",
+"Défroisseur": "مكواة بخار"
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",
@@ -1122,6 +1123,12 @@
 "pompe de filtration": "مضخة ترشيح",
 "machine à café": "آلة القهوة",
 "grille-pain": "محمصة الخبز",
-"pompe de forage": "مضخة بئر"
+"pompe de forage": "مضخة بئر",
+"défroisseur": "مكواة بخار",
+"fer à repasser": "مكواة",
+"sèche-cheveux": "مجفف شعر",
+"friteuse": "قلاية",
+"appareil à raclette": "جهاز راكليت",
+"plancha": "شواية كهربائية"
 }
 }

@@ -2432,6 +2432,10 @@ class Traces(unittest.TestCase):
         }
         for nom, (va, m) in cas.items():
             self.assertEqual(self.deviner(va, m)[0][0], nom)
+        # Ceux qui servent peu sont proposés parmi d'autres.
+        for nom, va, m in (("défroisseur", 1850, lambda j: [(9.5 + j, 400)] if j % 4 == 0 else []),
+                           ("fer à repasser", 2300, lambda j: [(15 + k / 60, 20) for k in range(30)] if j % 5 == 0 else [])):
+            self.assertIn(nom, self.deviner(va, m)[0])
         self.assertEqual(self.deviner(7000, lambda j: [(20 + j % 4, 4 * H)] if j % 3 == 0 else [], 3)[0], ["borne de recharge"])
 
     def test_borne_de_recharge(self):

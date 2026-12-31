@@ -1081,7 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "तुम्हारे चार्जिंग पॉइंट से मापा गया, हर चार्ज का अलग-अलग।",
 "Voir le détail": "विवरण देखें",
 "Si ce n'est pas « {0} », c'est quoi ?": "अगर यह «{0}» नहीं है, तो क्या है?",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "सिर्फ़ इसका हिस्सा: उसी समय पहचाने गए बाकी उपकरण हटा दिए गए हैं। सब कुछ देखने के लिए «पूरा घर» दबाओ।"
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "सिर्फ़ इसका हिस्सा: उसी समय पहचाने गए बाकी उपकरण हटा दिए गए हैं। सब कुछ देखने के लिए «पूरा घर» दबाओ।",
+"Défroisseur": "कपड़ों का स्टीमर"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",
@@ -1122,6 +1123,12 @@
 "pompe de filtration": "फ़िल्टर पंप",
 "machine à café": "कॉफ़ी मशीन",
 "grille-pain": "टोस्टर",
-"pompe de forage": "बोरवेल पंप"
+"pompe de forage": "बोरवेल पंप",
+"défroisseur": "कपड़ों का स्टीमर",
+"fer à repasser": "इस्त्री",
+"sèche-cheveux": "हेयर ड्रायर",
+"friteuse": "डीप फ्रायर",
+"appareil à raclette": "रैक्लेट ग्रिल",
+"plancha": "इलेक्ट्रिक ग्रिल"
 }
 }

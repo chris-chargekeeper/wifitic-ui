@@ -1081,7 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "Misurato dalla tua stazione di ricarica, ricarica per ricarica.",
 "Voir le détail": "Vedi il dettaglio",
 "Si ce n'est pas « {0} », c'est quoi ?": "Se non è «{0}», che cos'è?",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Solo la sua parte: gli altri apparecchi rilevati nello stesso momento sono esclusi. Per vedere tutto, tocca «Tutta la casa»."
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Solo la sua parte: gli altri apparecchi rilevati nello stesso momento sono esclusi. Per vedere tutto, tocca «Tutta la casa».",
+"Défroisseur": "Vaporizzatore per abiti"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",
@@ -1122,6 +1123,12 @@
 "pompe de filtration": "pompa di filtrazione",
 "machine à café": "macchina del caffè",
 "grille-pain": "tostapane",
-"pompe de forage": "pompa del pozzo"
+"pompe de forage": "pompa del pozzo",
+"défroisseur": "vaporizzatore per abiti",
+"fer à repasser": "ferro da stiro",
+"sèche-cheveux": "asciugacapelli",
+"friteuse": "friggitrice",
+"appareil à raclette": "piastra per raclette",
+"plancha": "piastra elettrica"
 }
 }

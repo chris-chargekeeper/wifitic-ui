@@ -1081,7 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "Von deiner Ladestation gemessen, Ladung für Ladung.",
 "Voir le détail": "Details ansehen",
 "Si ce n'est pas « {0} », c'est quoi ?": "Wenn es nicht „{0}“ ist, was ist es dann?",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Nur sein Anteil: Andere gleichzeitig erkannte Geräte sind herausgerechnet. Um alles zu sehen, tippe auf „Ganzes Haus“."
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Nur sein Anteil: Andere gleichzeitig erkannte Geräte sind herausgerechnet. Um alles zu sehen, tippe auf „Ganzes Haus“.",
+"Défroisseur": "Dampfglätter"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",
@@ -1122,6 +1123,12 @@
 "pompe de filtration": "Filterpumpe",
 "machine à café": "Kaffeemaschine",
 "grille-pain": "Toaster",
-"pompe de forage": "Brunnenpumpe"
+"pompe de forage": "Brunnenpumpe",
+"défroisseur": "Dampfglätter",
+"fer à repasser": "Bügeleisen",
+"sèche-cheveux": "Haartrockner",
+"friteuse": "Fritteuse",
+"appareil à raclette": "Raclettegrill",
+"plancha": "Elektrogrill"
 }
 }

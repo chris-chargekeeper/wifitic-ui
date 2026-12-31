@@ -1081,7 +1081,8 @@
 "Mesuré par ta borne, recharge par recharge.": "Measured by your charging point, charge by charge.",
 "Voir le détail": "See details",
 "Si ce n'est pas « {0} », c'est quoi ?": "If it is not \"{0}\", what is it?",
-"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Its share only: other appliances spotted at the same time are taken out. To see everything, tap “Whole home”."
+"Sa part seule : les autres appareils repérés en même temps sont retirés. Pour tout voir, touche « Toute la maison ».": "Its share only: other appliances spotted at the same time are taken out. To see everything, tap “Whole home”.",
+"Défroisseur": "Clothes steamer"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",
@@ -1122,6 +1123,12 @@
 "pompe de filtration": "pool filter pump",
 "machine à café": "coffee machine",
 "grille-pain": "toaster",
-"pompe de forage": "borehole pump"
+"pompe de forage": "borehole pump",
+"défroisseur": "clothes steamer",
+"fer à repasser": "iron",
+"sèche-cheveux": "hair dryer",
+"friteuse": "deep fryer",
+"appareil à raclette": "raclette grill",
+"plancha": "electric griddle"
 }
 }

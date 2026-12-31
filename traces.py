@@ -33,6 +33,18 @@ PORTRAITS = {
                            l=(6, 15, 8 * M, 40 * M), jour=(0, 1, 5, 12)),
     "grille-pain": dict(phases=(1,), va=(550, 750, 1300, 1900), t=(40, 90, 4 * M, 6 * M), n=(1, 1, 2, 5),
                         l=(40, 90, 8 * M, 20 * M), jour=(0, 1, 2, 5)),
+    "défroisseur": dict(phases=(1,), va=(800, 1200, 2200, 2600), t=(20, 90, 20 * M, 45 * M), n=(1, 1, 12, 40),
+                        l=(60, 2 * M, 40 * M, 90 * M), jour=(0, 1, 1.5, 3)),
+    "fer à repasser": dict(phases=(1,), va=(900, 1300, 2600, 3100), t=(4, 8, 60, 3 * M), n=(2, 6, 60, 150),
+                           l=(4 * M, 10 * M, 60 * M, 2 * H), jour=(0, 1, 1.3, 3)),
+    "sèche-cheveux": dict(phases=(1,), va=(600, 900, 2200, 2500), t=(20, 60, 8 * M, 15 * M), n=(1, 1, 3, 8),
+                          l=(30, 90, 12 * M, 25 * M), jour=(0, 1, 2, 5)),
+    "friteuse": dict(phases=(1,), va=(800, 1200, 2300, 3300), t=(20, 60, 10 * M, 20 * M), n=(1, 3, 20, 40),
+                     l=(8 * M, 15 * M, 50 * M, 90 * M), jour=(0, 1, 1.2, 2)),
+    "appareil à raclette": dict(phases=(1,), va=(500, 800, 1500, 2000), t=(3 * M, 15 * M, 2 * H, 3 * H), n=(1, 1, 8, 30),
+                                l=(20 * M, 40 * M, 2.5 * H, 4 * H), jour=(0, 1, 1, 2)),
+    "plancha": dict(phases=(1,), va=(1000, 1600, 3600, 4500), t=(30, 2 * M, 25 * M, 60 * M), n=(1, 1, 15, 40),
+                    l=(10 * M, 20 * M, 80 * M, 2 * H), jour=(0, 1, 1.3, 2)),
     "lave-linge": dict(phases=(1,), va=(1500, 1750, 2300, 2700), t=(5 * M, 9 * M, 28 * M, 45 * M), n=(1, 1, 1.5, 4),
                        l=(5 * M, 9 * M, 35 * M, 70 * M), jour=(0, 1, 2, 4), reprise=(0, 0, 0.25, 0.6), nuit=(0, 0, 0.4, 1)),
     "lave-vaisselle": dict(phases=(1,), va=(1500, 1750, 2300, 2700), t=(4 * M, 7 * M, 22 * M, 35 * M), n=(1, 1, 1.5, 4),
@@ -59,7 +71,9 @@ PORTRAITS = {
                               l=(25 * M, 90 * M, 10 * H, 24 * H), jour=(0, 1, 1.4, 3)),
 }
 # Rien dans le signal ne dit « moteur » ou « résistance », mais ces appareils ne sont que rarement triphasés.
-RARES = {("plaque de cuisson", 3): 0.15, ("ballon d'eau chaude", 3): 0.4, ("pompe de filtration", 3): 0.5,
+# Ceux qui servent peu ne passent pas devant une bouilloire ou une plaque.
+RARES = {**{(n, 1): 0.25 for n in ("défroisseur", "fer à repasser", "sèche-cheveux", "friteuse", "appareil à raclette", "plancha")},
+         ("plaque de cuisson", 3): 0.15, ("ballon d'eau chaude", 3): 0.4, ("pompe de filtration", 3): 0.5,
          ("pompe à chaleur", 1): 0.5, ("pompe de forage", 1): 0.7}
 
 
