@@ -222,6 +222,12 @@ def vecteurs(avant, apres, exact):
     if not any(v):
         return []
     if not exact:                               # ampères entiers : on recale sur le total
+        if sum(1 for x in v if x) == 2:         # une phase qui ne bouge que d'un ampère, c'est l'arrondi du compteur, pas un appareil sur deux phases
+            surs = [x if abs(x) >= 1.5 * VOLT else 0 for x in v]
+            if any(surs):
+                v = surs
+            elif total > 0:                     # un ampère sur chacune : impossible de dire laquelle
+                return []
         k = total / sum(v)
         v = [x * k for x in v]
     return [v]
@@ -376,6 +382,10 @@ def cycles(points):
                 o.base = [max(0, x - y) for x, y in zip(cour, v)]
             ouverts.append(o)
             continue
+        if len(actives(v)) == 2 and -sum(v) < 3 * VOLT:       # arrêt partagé par l'arrondi : la phase est celle d'un appareil allumé
+            seuls = [w for o in ouverts for i in actives(o[1]) if len(actives(o[1])) == 1 and i in actives(v)
+                     and ressemble(o[1], w := [sum(v) if j == i else 0 for j in range(3)], 0.2) is not None]
+            v = seuls[-1] if seuls else v
         finis = retombes(cour) if equilibre(v) else []
         if len(finis) > 1:
             o = min(finis, key=lambda o: o[0])

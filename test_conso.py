@@ -1474,6 +1474,15 @@ class Corrections(unittest.TestCase):
         cs = analyse.cycles(iter(points))
         self.assertEqual([(c["debut"], c["variable"], c["en_cours"]) for c in cs], [(600, False, True), (3000, True, False)])
         self.assertAlmostEqual(cs[1]["fin"], 4600, delta=60)
+        # Ampères entiers : l'arrondi d'une phase voisine ne fait pas un appareil sur deux phases, une vraie plaque si.
+        for w, arrivee, depart, attendu in ((430, 1, 0, [(600, 660, (2,))]), (430, 0, 1, [(600, 660, (2,))]), (5400, 0, 0, [(600, 660, (1, 2))])):
+            points = []
+            for t in range(0, 1800, 5):
+                on = 600 <= t < 660
+                a = [7, 6 + (arrivee if on else depart if t >= 660 else 0), 8 + 2 * on] if w == 430 else [7, 6 + 12 * on, 8 + 12 * on]
+                points.append((t, 5130 + w * on, tuple(230 * x for x in a), False, 5130 + w * on))
+            self.assertEqual([(c["debut"], c["fin"], analyse.actives(c["v"])) for c in analyse.cycles(iter(points))], attendu)
+        self.assertEqual(analyse.vecteurs((5130, [1610, 1380, 1840]), (5570, [1610, 1610, 2070]), False), [])
         # Deux marches de puissance moyenne différente restent la même machine.
         a, b = ({**self.c(d, 60, w), "v": [w / 3] * 3, "variable": True} for d, w in ((0, 2100), (9000, 3000)))
         r, _ = self.ranger([a, b], {"PAC": [([700] * 3, True)]})
