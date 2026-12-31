@@ -1052,7 +1052,12 @@
 "Ses horaires": "Обычное время",
 "surtout le matin": "в основном утром",
 "Démarre en semaine": "Включается в будни",
-"Démarre d'habitude": "Обычно включается"
+"Démarre d'habitude": "Обычно включается",
+"Enregistrement impossible": "Запись невозможна",
+"Les mesures arrivent, mais la base de données ne peut pas être écrite.": "Измерения приходят, но записать их в базу данных не получается.",
+"Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "Проверь, осталось ли место на диске. Запись возобновится сама, как только это станет возможно.",
+"la recherche de communes ne répond pas, réessaie dans quelques minutes": "поиск населённых пунктов не отвечает, попробуй через несколько минут",
+"une erreur imprévue est survenue, réessaie dans un instant": "произошла непредвиденная ошибка, попробуй ещё раз чуть позже"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

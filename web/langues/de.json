@@ -1052,7 +1052,12 @@
 "Ses horaires": "Übliche Zeiten",
 "surtout le matin": "meist morgens",
 "Démarre en semaine": "Startet unter der Woche",
-"Démarre d'habitude": "Startet meist"
+"Démarre d'habitude": "Startet meist",
+"Enregistrement impossible": "Aufzeichnung nicht möglich",
+"Les mesures arrivent, mais la base de données ne peut pas être écrite.": "Die Messwerte kommen an, aber die Datenbank kann nicht beschrieben werden.",
+"Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "Prüfe, ob auf der Festplatte noch Platz ist. Die Aufzeichnung läuft von selbst weiter, sobald es geht.",
+"la recherche de communes ne répond pas, réessaie dans quelques minutes": "die Ortssuche antwortet nicht, versuche es in ein paar Minuten noch einmal",
+"une erreur imprévue est survenue, réessaie dans un instant": "ein unerwarteter Fehler ist aufgetreten, versuche es gleich noch einmal"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",

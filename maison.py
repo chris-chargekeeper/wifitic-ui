@@ -79,6 +79,7 @@ def enregistrer(db, noeuds, rev):
     capteurs = {str(n.get("nom")) for n in noeuds if mesure(str(n.get("nom")))} if isinstance(noeuds, list) else ()
     noeuds = verifier(noeuds, capteurs)
     connus = {n: t or "" for n, t in db.execute(f"SELECT nom,tableau FROM appareils WHERE {appareils.VISIBLE}")}
+    pris = {n for n, in db.execute("SELECT nom FROM appareils")}        # doublons regroupés compris
     anciens = {n["id"]: n["nom"] for n in avant["noeuds"] if n["genre"] == "appareil"}
     par_id, change = {n["id"]: n for n in noeuds}, False
     with db:
@@ -87,10 +88,11 @@ def enregistrer(db, noeuds, rev):
                 continue
             a = anciens.get(n["id"])
             if a in connus and n["nom"] not in connus:
-                if mesure(n["nom"]):
+                if n["nom"] in pris or mesure(n["nom"]):
                     raise ValueError("ce nom est déjà utilisé")
                 db.execute("UPDATE appareils SET nom=? WHERE nom=?", (n["nom"], a))
                 appareils.renommer(db, a, n["nom"])
+                pris = pris - {a} | {n["nom"]}
                 connus[n["nom"]], change = connus.pop(a), True
             t = branche(n, par_id)
             t = "" if t == MAISON else t
@@ -105,8 +107,8 @@ def suivre(db, ancien, nom, tableau):
     """Un appareil vient d'être nommé : l'arbre suit, et le range s'il connaît déjà son tableau."""
     x = lire(db)
     noeuds, nom = x["noeuds"], str(nom).strip()[:40]
-    if not noeuds or any(n["genre"] == "appareil" and n["nom"].casefold() == nom.casefold() for n in noeuds):
-        return
+    if not noeuds or any(n["genre"] == "appareil" and (n["nom"] == nom or n["nom"] != ancien and n["nom"].casefold() == nom.casefold()) for n in noeuds):
+        return                                      # « four » devenu « Four » est bien le même
     n = next((n for n in noeuds if n["genre"] == "appareil" and n["nom"] == ancien), None)
     p = next((n for n in noeuds if n["genre"] != "appareil" and (tableau or MAISON) in (n["capteur"], n["genre"] == "tableau" and n["nom"])), None)
     if n:

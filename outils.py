@@ -11,6 +11,7 @@ import hmac
 import json
 import os
 import secrets
+import traceback
 from datetime import date
 from pathlib import Path
 
@@ -180,5 +181,8 @@ def repondre(ihm, m, droit):
             texte, rate = json.dumps(arrondi(f(ihm, a)), ensure_ascii=False), False
         except (ValueError, KeyError, TypeError, AttributeError, OverflowError, OSError) as e:
             texte, rate = f"Refusé : {e}", True
+        except Exception:                           # base occupée, disque plein : le détail va au journal
+            traceback.print_exc()
+            texte, rate = "Erreur imprévue, réessaie dans un instant.", True
         return ok({"content": [{"type": "text", "text": texte}], "isError": rate})
     return erreur(-32601, "méthode inconnue")

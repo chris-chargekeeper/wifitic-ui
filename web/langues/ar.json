@@ -1052,7 +1052,12 @@
 "Ses horaires": "أوقاته المعتادة",
 "surtout le matin": "غالبًا في الصباح",
 "Démarre en semaine": "يعمل في أيام الأسبوع",
-"Démarre d'habitude": "يعمل عادةً"
+"Démarre d'habitude": "يعمل عادةً",
+"Enregistrement impossible": "التسجيل غير ممكن",
+"Les mesures arrivent, mais la base de données ne peut pas être écrite.": "القياسات تصل، لكن تتعذر الكتابة في قاعدة البيانات.",
+"Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "تحقق من وجود مساحة كافية على القرص. يستأنف التسجيل من تلقاء نفسه حالما يصبح ذلك ممكنًا.",
+"la recherche de communes ne répond pas, réessaie dans quelques minutes": "البحث عن البلدات لا يستجيب، حاول مجددًا بعد بضع دقائق",
+"une erreur imprévue est survenue, réessaie dans un instant": "حدث خطأ غير متوقع، حاول مجددًا بعد لحظات"
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",

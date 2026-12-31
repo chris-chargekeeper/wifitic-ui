@@ -1052,7 +1052,12 @@
 "Ses horaires": "Os seus horários",
 "surtout le matin": "sobretudo de manhã",
 "Démarre en semaine": "Arranca durante a semana",
-"Démarre d'habitude": "Costuma arrancar"
+"Démarre d'habitude": "Costuma arrancar",
+"Enregistrement impossible": "Gravação impossível",
+"Les mesures arrivent, mais la base de données ne peut pas être écrite.": "As medições chegam, mas não é possível escrever na base de dados.",
+"Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "Verifica se ainda há espaço no disco. A gravação recomeça sozinha assim que for possível.",
+"la recherche de communes ne répond pas, réessaie dans quelques minutes": "a pesquisa de localidades não responde, tenta de novo dentro de alguns minutos",
+"une erreur imprévue est survenue, réessaie dans un instant": "ocorreu um erro inesperado, tenta de novo daqui a pouco"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

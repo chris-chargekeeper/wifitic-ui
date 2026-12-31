@@ -603,8 +603,26 @@ def anormal(g, c):
             and c["fin"] - c["debut"] > max(1800, 3 * statistics.median(finis), 1.2 * max(finis)))
 
 
-def en_marche(db, maintenant, heures=24, habitudes=None):
-    """Ce qui tourne à cet instant, relu sur les dernières heures : (tableau, appareil ou None, utilisation). `habitudes` : {tableau: {nom: horaires}}."""
+def tourne_encore(signal, c, maintenant):
+    """Une utilisation en cours à la fin de l'analyse l'est-elle toujours ? `signal` : les mesures depuis."""
+    dernier = None
+
+    def suivre():
+        nonlocal dernier
+        for p in signal:
+            dernier = p or dernier
+            yield p
+    # Une machine à puissance variable baisse sans s'arrêter : seul un niveau très bas dit qu'elle est éteinte.
+    arret = any(m and sum(m[1]) < 0 and not c["variable"] and ressemble([-x for x in m[1]], c["v"], 0.2) is not None for m in marches(suivre()))
+    bas = 0.25 if c["variable"] else 0.7
+    return not arret and dernier is not None and maintenant - dernier[0] <= TROU and all(dernier[2][i] >= bas * c["v"][i] for i in actives(c["v"]))
+
+
+def en_marche(db, maintenant, heures=24, habitudes=None, longs=()):
+    """Ce qui tourne à cet instant, relu sur les dernières heures : (tableau, appareil ou None, utilisation). `habitudes` : {tableau: {nom: horaires}}.
+
+    `longs` : (tableau, groupe, utilisation) en cours d'après la dernière analyse, pour ce qui a démarré avant ces quelques heures.
+    """
     fin = int(maintenant) + 1
     debut = fin - heures * 3600
     noms = [n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux WHERE ts>=? AND ts<? ORDER BY tableau", (debut, fin))]
@@ -614,6 +632,11 @@ def en_marche(db, maintenant, heures=24, habitudes=None):
         signal = grille(db, debut, fin, n) if n else residu(db, debut, fin, noms) if noms else grille(db, debut, fin)
         faits = [c for c in cycles(signal) if c["en_cours"] and maintenant - c["fin"] <= TROU]
         connus = {a: v for a, v, lieu in declares if (lieu == n if n else lieu not in noms)}
+        for t, g, c in longs:
+            if t == n and c["debut"] < debut + 60 and maintenant - c["fin"] < 86400:
+                a = int(c["fin"]) - 120
+                if tourne_encore(grille(db, a, fin, n) if n else residu(db, a, fin, noms) if noms else grille(db, a, fin), c, maintenant):
+                    out.append((n, g if g["connu"] else None, {**c, "fin": fin, "kwh": c["va"] * (fin - c["debut"]) / 3.6e6}))
         out += [(n, g if g["connu"] else None, c) for g in regrouper(faits, connus, n, faites=faites, habitudes=(habitudes or {}).get(n, {})) for c in g["cycles"]]
     return sorted(out, key=lambda x: -x[2]["va"])
 

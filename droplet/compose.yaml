@@ -14,6 +14,9 @@ services:
     logging: *journal
     mem_limit: 300m
     restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]                 # ouvrir les ports 80 et 443, rien d'autre
+    security_opt: ["no-new-privileges:true"]
     ports: ["80:80", "443:443"]
     environment:
       ADRESSE: ${ADRESSE:?lance d'abord installer.sh}
@@ -27,6 +30,9 @@ services:
     logging: *journal
     mem_limit: 150m
     restart: unless-stopped
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID, KILL]     # copier le certificat, puis quitter le compte root
+    security_opt: ["no-new-privileges:true"]
     entrypoint: ["/bin/sh", "/mosquitto/broker.sh"]
     environment:
       ADRESSE: ${ADRESSE:?lance d'abord installer.sh}

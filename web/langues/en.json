@@ -1052,7 +1052,12 @@
 "Ses horaires": "Its usual times",
 "surtout le matin": "mostly in the morning",
 "Démarre en semaine": "Starts on weekdays",
-"Démarre d'habitude": "Usually starts"
+"Démarre d'habitude": "Usually starts",
+"Enregistrement impossible": "Recording impossible",
+"Les mesures arrivent, mais la base de données ne peut pas être écrite.": "Readings are coming in, but the database cannot be written to.",
+"Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "Check that there is space left on the disk. Recording resumes on its own as soon as it can.",
+"la recherche de communes ne répond pas, réessaie dans quelques minutes": "the town search is not responding, try again in a few minutes",
+"une erreur imprévue est survenue, réessaie dans un instant": "something unexpected went wrong, try again in a moment"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

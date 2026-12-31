@@ -28,6 +28,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 import urllib.error
 import urllib.request
 import webbrowser
@@ -364,7 +365,7 @@ def suivre_tableau(cfg, tab):
         try:
             journal.ajouter(debut, lire_tableau(tab))
             erreurs = 0
-        except (OSError, ValueError, sqlite3.Error) as e:
+        except Exception as e:                      # rien ne doit arrêter ce fil
             erreurs += 1
             if erreurs in (1, 10) or erreurs % 200 == 0:
                 print(f"{tab['nom']} : lecture impossible ({erreurs}) : {e}", flush=True)
@@ -575,6 +576,14 @@ def battre(db, t, vu=None, erreur=None, mode=None, permis=None):
                    (int(t), vu and int(vu), erreur, mode, permis))
 
 
+def noter(db, *a):
+    """`battre` pour les boucles de fond : une base occupée ou un disque plein un instant ne doit pas les arrêter."""
+    try:
+        battre(db, *a)
+    except Exception as e:
+        print(f"État non enregistré : {e}", flush=True)
+
+
 PANNES = {
     "injoignable": (T("WifiTIC injoignable"), T("Le boîtier ne répond pas sur le réseau."),
                     T("Vérifie qu'il est alimenté et que son voyant rouge est fixe (Wi-Fi connecté). Le guide ci-dessous retrouve sa nouvelle adresse si elle a changé.")),
@@ -584,6 +593,8 @@ PANNES = {
               T("Saisis-les à nouveau avec le guide ci-dessous.")),
     "broker": (T("Relais MQTT injoignable"), T("Le programme n'arrive pas à joindre le relais MQTT."),
                T("Le relais redémarre normalement tout seul. Si cela dure, redémarre le serveur.")),
+    "base": (T("Enregistrement impossible"), T("Les mesures arrivent, mais la base de données ne peut pas être écrite."),
+             T("Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.")),
     "silence": (T("WifiTIC muet"), T("Le relais MQTT fonctionne, mais le boîtier n'envoie rien."),
                 T("Vérifie son alimentation, son Wi-Fi et l'envoi MQTT dans sa configuration.")),
 }
@@ -707,7 +718,7 @@ def recevoir(cfg):
     def signaler():
         base = ouvrir(cfg["base"])                      # une connexion SQLite par fil d'exécution
         while True:
-            battre(base, time.time(), etat["vu"] or None, etat["panne"], etat["mode"], etat["souscrit"])
+            noter(base, time.time(), etat["vu"] or None, etat["panne"], etat["mode"], etat["souscrit"])
             time.sleep(10)
 
     def message(_c, _u, msg):
@@ -727,14 +738,16 @@ def recevoir(cfg):
         if msg.retain or t - etat["vu"] < cfg["intervalle_s"]:
             return
         try:
+            panne = "tic"
             m = decoder(json.loads(msg.payload))
+            panne = "base"
             journal.ajouter(t, m)
             etat.update(vu=t, panne=None, mode=m["mode"], souscrit=m["souscrit"])
         except Exception as e:
-            etat["panne"] = "tic"
+            etat["panne"] = panne
             if t - etat["erreur"] > 600:
                 etat["erreur"] = t
-                print(f"Trame ignorée : {e}", flush=True)
+                print(f"{'Mesure non enregistrée' if panne == 'base' else 'Trame ignorée'} : {e}", flush=True)
 
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
     client.on_connect, client.on_disconnect, client.on_message = connecte, coupe, message
@@ -754,19 +767,20 @@ def collecter(cfg, tours=None):
             threading.Thread(target=suivre_tableau, args=(cfg, tab), daemon=True).start()
     print(f"Collecte vers {cfg['base']} (Ctrl+C pour arrêter)", flush=True)
     while tours is None or tours > 0:
-        debut = time.time()
+        debut, lu = time.time(), False
         try:
             m = decoder(interroger(cfg))
-            if erreurs:
-                print("Lecture rétablie", flush=True)
-            erreurs = 0
+            lu = True
             journal.ajouter(debut, m)
             if debut - battu >= 10:
                 battre(db, debut, debut, None, m["mode"], m["souscrit"])
                 battu = debut
-        except (OSError, ValueError) as e:  # URLError hérite d'OSError
+            if erreurs:
+                print("Lecture rétablie", flush=True)
+            erreurs = 0
+        except Exception as e:                      # URLError hérite d'OSError
             refus = isinstance(e, urllib.error.HTTPError) and e.code == 401
-            battre(db, time.time(), None, "acces" if refus else "tic" if isinstance(e, ValueError) else "injoignable")
+            noter(db, time.time(), None, "base" if lu else "acces" if refus else "injoignable" if isinstance(e, (OSError, http.client.HTTPException)) else "tic")
             battu = 0
             if refus:
                 print("Le WifiTIC refuse l'identifiant ou le mot de passe : corrige-les dans l'interface.", flush=True)
@@ -774,7 +788,7 @@ def collecter(cfg, tours=None):
                     time.sleep(2)
             erreurs += 1
             if erreurs in (1, 10) or erreurs % 200 == 0:
-                print(f"{datetime.now():%d/%m %H:%M:%S} lecture impossible ({erreurs}) : {e}", flush=True)
+                print(f"{datetime.now():%d/%m %H:%M:%S} {'enregistrement' if lu else 'lecture'} impossible ({erreurs}) : {e}", flush=True)
         if tours is not None:
             tours -= 1
         attente = min(60, cfg["intervalle_s"] * (2 ** min(erreurs, 5) if erreurs else 1))
@@ -1029,8 +1043,16 @@ def usage(tableau, g, c):
             "phases": "+".join(str(i + 1) for i in actives(c["v"])), "en_cours": c["en_cours"], "doute": c["doute"], "corrige": c["corrige"]}
 
 
+JOURS_GARDES = 500                  # jours d'analyses gardés en mémoire, toutes périodes comprises
+
+
+def fraicheur(cout):
+    """Secondes pendant lesquelles une analyse sert : cinq minutes, plus si elle est longue, pour laisser respirer un petit serveur."""
+    return max(300, 20 * cout)
+
+
 class Interface:
-    """Données servies à l'interface (dossier web) ; l'analyse se refait en arrière-plan toutes les cinq minutes."""
+    """Données servies à l'interface (dossier web) ; l'analyse se refait en arrière-plan, au plus toutes les cinq minutes."""
 
     def __init__(self, cfg, demo=None):
         self.cfg, self.demo, self.cache, self.signaux = cfg, demo, {}, {}
@@ -1047,7 +1069,7 @@ class Interface:
         if r is None:
             with self.verrou:                       # une seule analyse à la fois
                 return self.cache[cle][1] if cle in self.cache else self.refaire(cle)
-        if au is None and time.time() - t > 300 and self.fil.acquire(blocking=False):
+        if au is None and time.time() - t > fraicheur(r["calcul"]) and self.fil.acquire(blocking=False):
             threading.Thread(target=self.rafraichir, args=(cle,), daemon=True).start()
         return r
 
@@ -1055,18 +1077,34 @@ class Interface:
         jours, au = cle
         maintenant = au and int(datetime.strptime(au, "%Y-%m-%d").replace(tzinfo=PARIS).timestamp()) + 86400
         maintenant = maintenant and minuit(maintenant + 7200) - 1       # +2 h : le jour peut durer 23 ou 25 h
-        for c in [c for c in self.cache if c[1]][:-3]:              # les périodes choisies à la main ne s'accumulent pas
-            self.cache.pop(c, None)
-            self.signaux.pop(c, None)
+        self.alleger(cle)
         with self.base() as db:
-            t, x = self.signaux.get(cle, (0, None))
-            if time.time() - t > 300:
-                t, x = time.time(), lire_signaux(db, jours, maintenant, tarif(historique.prix_actuel(db, self.cfg)))
-                self.signaux[cle] = t, x
+            t, x, cout = self.signaux.get(cle, (0, None, 0))
+            if time.time() - t > fraicheur(cout):
+                self.signaux.pop(cle, None)         # jamais deux signaux de la même période en mémoire
+                t, x = time.time(), None
+                x = lire_signaux(db, jours, maintenant, tarif(historique.prix_actuel(db, self.cfg)))
+                cout = time.time() - t
+                self.signaux[cle] = t, x, cout
+            debut = time.time()
             r = analyser(db, jours, maintenant, prix=historique.prix_actuel(db, self.cfg), signaux=x)
             r["pointe"] = pointe(db, r["debut"], r["fin"], r["nb"])
+            r["calcul"] = cout + time.time() - debut
         self.cache[cle] = (t, r)
         return r
+
+    def alleger(self, cle):
+        """Fait de la place pour `cle` : les périodes calculées il y a le plus longtemps sont oubliées."""
+        for d in (self.cache, self.signaux):
+            reste, vivante = JOURS_GARDES - cle[0], cle[1] is None
+            for c, _ in sorted(list(d.items()), key=lambda x: -x[1][0]):
+                if c == cle:
+                    continue
+                reste -= c[0] + 5
+                derniere = d is self.cache and c[1] is None and not vivante     # le direct a besoin d'une analyse d'aujourd'hui
+                vivante = vivante or c[1] is None
+                if reste < 0 and not derniere:
+                    d.pop(c, None)
 
     def habitudes(self):
         """Horaires appris par la plus longue analyse récente : {tableau: {nom: horaires}}."""
@@ -1143,13 +1181,15 @@ class Interface:
         La part de l'appareil est ce qui dépasse le niveau d'avant son démarrage, sur les phases qu'il utilise.
         """
         voulues = {int(x) - 1 for x in phases.split("+")}
-        if not 0 <= fin - debut <= 7 * 86400 or not voulues <= {0, 1, 2}:
+        if not 0 <= fin - debut <= 367 * 86400 or not voulues <= {0, 1, 2}:
             raise ValueError("cette utilisation a changé entre-temps, recharge la page")
         marge = max(60, min(1800, (fin - debut) // 5))
+        depuis = max(debut - marge, fin - 7 * 86400)        # une très longue utilisation : ses sept derniers jours
         nb = next((r["nb"] for r in self.recentes()), 3)
         with self.base() as db:
-            brut = list(grille(db, debut - marge, fin + marge, tableau or None))
-        avant = [p for p in brut if p and p[0] < debut - PAS][-12:] or [p for p in brut if p and p[0] > fin + PAS][:12]
+            brut = list(grille(db, depuis, fin + marge, tableau or None))
+            veille = list(grille(db, debut - marge, debut, tableau or None)) if depuis > debut - marge else brut
+        avant = [p for p in veille if p and p[0] < debut - PAS][-12:] or [p for p in brut if p and p[0] > fin + PAS][:12]
         # Un Linky en ampères entiers donne chaque phase à 1 A près, mais le total à 10 VA près.
         vrai = lambda p: list(caler(p[1], p[2], nb)) if not tableau and not p[3] else list(p[2])
         repos = [statistics.median(x) for x in zip(*([p[1], *p[2], *vrai(p)] for p in avant))] if avant else [0] * 7
@@ -1286,7 +1326,9 @@ class Interface:
     def tournent(self, db, t):
         """Appareils en marche. Relire quelques heures prend un instant : le résultat sert quinze secondes."""
         if time.time() - self.marche[0] > 15:
-            self.marche = time.time(), en_marche(db, t, habitudes=self.habitudes())
+            r = max(self.recentes(), key=lambda r: r["jours"], default={"groupes": []})
+            longs = [(g["tableau"], g, c) for g in r["groupes"] for c in g["cycles"] if c["en_cours"]]
+            self.marche = time.time(), en_marche(db, t, habitudes=self.habitudes(), longs=longs)
         return self.marche[1]
 
     def utilisation(self, tableau, debut, noms):
@@ -1446,7 +1488,11 @@ class Interface:
         nom = str(d["nom"]).strip()[:80]
         if len(nom) < 2:
             raise ValueError("écris au moins deux lettres")
-        r = lire_json(f"https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&name={quote(nom)}").get("results") or []
+        try:
+            r = lire_json(f"https://geocoding-api.open-meteo.com/v1/search?count=6&language=fr&name={quote(nom)}").get("results") or []
+        except (OSError, ValueError, http.client.HTTPException) as e:
+            print(f"Recherche de commune impossible : {e}", flush=True)
+            raise ValueError("la recherche de communes ne répond pas, réessaie dans quelques minutes") from None
         return [{"lieu": ", ".join(x[k] for k in ("name", "admin2", "country") if x.get(k)), "latitude": round(x["latitude"], 1),
                  "longitude": round(x["longitude"], 1)} for x in r]
 
@@ -1619,8 +1665,11 @@ def creer_serveur(ihm, adresse, port, protege=False):
                 return self.biscuit("")
             return self.biscuit(garde.changer(d["ancien"], d["nouveau"], origine))
 
+        def encoder(self, x):
+            return json.dumps(langues.traduire(x, self.headers.get("X-Langue"))).encode()
+
         def repondre(self, corps, code=200, genre="application/json"):
-            corps = corps if isinstance(corps, bytes) else json.dumps(langues.traduire(corps, self.headers.get("X-Langue"))).encode()
+            corps = corps if isinstance(corps, bytes) else self.encoder(corps)
             self.send_response(code)
             self.send_header("Content-Type", genre + ("" if genre.startswith("image/png") else "; charset=utf-8"))
             self.send_header("X-Content-Type-Options", "nosniff")
@@ -1641,11 +1690,16 @@ def creer_serveur(ihm, adresse, port, protege=False):
 
         def traiter(self, f):
             try:
-                self.repondre(f())
+                corps = self.encoder(f())
             except acces.Refus as e:
                 self.refus(e, e.code)
             except (ValueError, KeyError, TypeError, AttributeError, OverflowError, RecursionError) as e:
                 self.refus(e)
+            except Exception:                       # le détail va au journal, pas à l'écran
+                traceback.print_exc()
+                self.refus(ValueError("une erreur imprévue est survenue, réessaie dans un instant"), 500)
+            else:
+                self.repondre(corps)
 
         def telecharger(self):
             if ihm.demo:
@@ -1745,6 +1799,9 @@ def creer_serveur(ihm, adresse, port, protege=False):
                 r = outils.repondre(ihm, json.loads(self.rfile.read(taille)), droit)
             except (ValueError, RecursionError):
                 r = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON illisible"}}
+            except Exception:
+                traceback.print_exc()
+                r = {"jsonrpc": "2.0", "id": None, "error": {"code": -32603, "message": "erreur imprévue"}}
             if r is None:
                 self.send_response(202)
                 self.send_header("Content-Length", "0")
@@ -1798,7 +1855,7 @@ def suivre_meteo(cfg):
         try:
             with contextlib.closing(ouvrir(cfg["base"])) as db:
                 actualiser_meteo(db, cfg)
-        except (OSError, KeyError, ValueError, sqlite3.Error) as e:
+        except Exception as e:                      # rien ne doit arrêter ce fil
             print(f"Météo indisponible : {e}", flush=True)
         time.sleep(6 * 3600)
 

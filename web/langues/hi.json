@@ -1052,7 +1052,12 @@
 "Ses horaires": "इसका समय",
 "surtout le matin": "ज़्यादातर सुबह",
 "Démarre en semaine": "हफ़्ते के दिनों में चालू",
-"Démarre d'habitude": "आम तौर पर चालू"
+"Démarre d'habitude": "आम तौर पर चालू",
+"Enregistrement impossible": "रिकॉर्डिंग संभव नहीं",
+"Les mesures arrivent, mais la base de données ne peut pas être écrite.": "माप आ रहे हैं, लेकिन डेटाबेस में लिखा नहीं जा सकता।",
+"Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "देखो कि डिस्क पर जगह बची है या नहीं। संभव होते ही रिकॉर्डिंग अपने आप फिर शुरू हो जाएगी।",
+"la recherche de communes ne répond pas, réessaie dans quelques minutes": "शहर की खोज जवाब नहीं दे रही, कुछ मिनट बाद फिर कोशिश करो",
+"une erreur imprévue est survenue, réessaie dans un instant": "कोई अनपेक्षित गड़बड़ी हुई, थोड़ी देर में फिर कोशिश करो"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

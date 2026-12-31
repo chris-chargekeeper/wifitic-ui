@@ -8,6 +8,7 @@ from __future__ import annotations
 import contextlib
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import secrets
@@ -68,6 +69,17 @@ def trace(jeton):
     return hashlib.sha256(jeton.encode()).hexdigest()
 
 
+def origine(adresse):
+    """Un abonné IPv6 reçoit tout un bloc /64 : ses adresses comptent pour une seule."""
+    try:
+        ip = ipaddress.ip_address(adresse)
+    except ValueError:
+        return adresse
+    if ip.version == 6 and ip.ipv4_mapped:
+        return str(ip.ipv4_mapped)
+    return str(ip) if ip.version == 4 else str(ipaddress.ip_network((int(ip), 64), strict=False))
+
+
 class Garde:
     """Ouvre, vérifie et ferme les sessions."""
 
@@ -79,6 +91,7 @@ class Garde:
 
     def controler(self, mot, adresse):
         """Vérifie un mot de passe ; un seul calcul à la fois, pour ne pas saturer un petit serveur."""
+        adresse = origine(adresse)
         with self.verrou:
             t = time.monotonic()
             self.erreurs = {a: r for a, l in self.erreurs.items() if (r := [x for x in l if t - x < PAUSE])}

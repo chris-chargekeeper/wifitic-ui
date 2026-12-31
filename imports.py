@@ -10,6 +10,7 @@ import io
 import re
 import statistics
 import zipfile
+import zlib
 from datetime import date, datetime, timedelta
 from xml.etree import ElementTree
 
@@ -44,7 +45,7 @@ def lire_tables(octets):
             if "xl/workbook.xml" in z.namelist():
                 return lire_xlsx(z)
             return [lire_csv(z.read(n)) for n in sorted(z.namelist()) if n.lower().endswith(".csv") and not n.startswith("__MACOSX")]
-    except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, RuntimeError) as e:
+    except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, IndexError, EOFError, zlib.error, RuntimeError) as e:
         raise ValueError(T("fichier abîmé ou protégé ({0})", str(e))) from None
 
 
@@ -59,7 +60,10 @@ def lire_csv(octets):
     sep = max(";\t,", key=debut.count)
     if len(octets) > MAXI or texte.count(sep) > CASES or texte.count("\n") > CASES:
         raise ValueError("fichier trop volumineux")
-    return [[c.strip() for c in l] for l in csv.reader(texte.splitlines(), delimiter=sep)]
+    try:
+        return [[c.strip() for c in l] for l in csv.reader(texte.splitlines(), delimiter=sep)]
+    except csv.Error as e:                          # un guillemet jamais refermé, par exemple
+        raise ValueError(T("fichier abîmé ou protégé ({0})", str(e))) from None
 
 
 def lire_xlsx(z):
