@@ -407,8 +407,10 @@ def sans_paliers(faits):
 def pareil(forme, c, tol=0.15):
     """Écart entre un cycle et une signature (phases en VA, puissance variable ou non), ramené à `tol`."""
     v, variable = forme
-    if not (variable and c.get("variable")):
+    if not c.get("variable"):
         return ressemble(v, c["v"], tol)
+    if not variable:                                # une machine qui module n'est pas une pompe à puissance fixe, même à moyenne égale
+        return None
     a, b = sum(v), sum(c["v"])                      # deux marches d'une pompe à chaleur n'ont pas la même moyenne
     return tol * abs(a - b) / (0.6 * max(a, b)) if actives(v) == actives(c["v"]) and min(a, b) >= 0.4 * max(a, b) else None
 

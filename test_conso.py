@@ -1292,7 +1292,7 @@ class Corrections(unittest.TestCase):
         a, b = ({**self.c(d, 60, w), "v": [w / 3] * 3, "variable": True} for d, w in ((0, 2100), (9000, 3000)))
         r, _ = self.ranger([a, b], {"PAC": [([700] * 3, True)]})
         self.assertEqual(r, {"PAC": [0, 9000]})
-        self.assertEqual(set(self.ranger([a, b], {"PAC": [700] * 3})[0]), {"PAC", "?"})
+        self.assertEqual(set(self.ranger([a, b], {"Forage": [700] * 3})[0]), {"?"})
 
     def test_signal_d_une_utilisation(self):
         """Le détail montre la forme exacte d'une utilisation courte, même quand le Linky compte en ampères entiers."""
