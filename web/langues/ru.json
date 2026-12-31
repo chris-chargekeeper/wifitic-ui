@@ -1009,7 +1009,17 @@
 "Monophasé, phase {0}": "Однофазный, фаза {0}",
 "Phases {0}": "Фазы {0}",
 "De 0 h à minuit. {0} fois.": "С 0 ч до полуночи. Раз: {0}.",
-"Trois points pleins : triphasé. Un seul : monophasé.": "Три закрашенные точки: трёхфазный. Одна: однофазный."
+"Trois points pleins : triphasé. Un seul : monophasé.": "Три закрашенные точки: трёхфазный. Одна: однофазный.",
+"Détail": "Подробнее",
+"Utilisation précédente": "Предыдущее включение",
+"Utilisation suivante": "Следующее включение",
+"Cet appareil": "Этот прибор",
+"Coût": "Стоимость",
+"Chargement…": "Загрузка…",
+"Pas de mesures à ce moment-là.": "В это время измерений нет.",
+"Consommation pendant cette utilisation": "Потребление за это включение",
+"Tout ce que mesure le compteur à ce moment-là.": "Всё, что счётчик измеряет в это время.",
+"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "То, что добавляется при его включении. Другой прибор, работающий в то же время на той же фазе, тоже попадает сюда."
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

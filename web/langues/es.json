@@ -1009,7 +1009,17 @@
 "Monophasé, phase {0}": "Monofásico, fase {0}",
 "Phases {0}": "Fases {0}",
 "De 0 h à minuit. {0} fois.": "De 0 h a medianoche. {0} veces.",
-"Trois points pleins : triphasé. Un seul : monophasé.": "Tres puntos llenos: trifásico. Uno solo: monofásico."
+"Trois points pleins : triphasé. Un seul : monophasé.": "Tres puntos llenos: trifásico. Uno solo: monofásico.",
+"Détail": "Detalle",
+"Utilisation précédente": "Uso anterior",
+"Utilisation suivante": "Uso siguiente",
+"Cet appareil": "Este aparato",
+"Coût": "Coste",
+"Chargement…": "Cargando…",
+"Pas de mesures à ce moment-là.": "No hay medidas en ese momento.",
+"Consommation pendant cette utilisation": "Consumo durante este uso",
+"Tout ce que mesure le compteur à ce moment-là.": "Todo lo que mide el contador en ese momento.",
+"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "Lo que se añade cuando arranca. Otro aparato encendido a la vez en la misma fase se mezcla."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

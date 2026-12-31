@@ -1009,7 +1009,17 @@
 "Monophasé, phase {0}": "Monofase, fase {0}",
 "Phases {0}": "Fasi {0}",
 "De 0 h à minuit. {0} fois.": "Da 0 h a mezzanotte. {0} volte.",
-"Trois points pleins : triphasé. Un seul : monophasé.": "Tre punti pieni: trifase. Uno solo: monofase."
+"Trois points pleins : triphasé. Un seul : monophasé.": "Tre punti pieni: trifase. Uno solo: monofase.",
+"Détail": "Dettagli",
+"Utilisation précédente": "Uso precedente",
+"Utilisation suivante": "Uso successivo",
+"Cet appareil": "Questo apparecchio",
+"Coût": "Costo",
+"Chargement…": "Caricamento…",
+"Pas de mesures à ce moment-là.": "Nessuna misura in quel momento.",
+"Consommation pendant cette utilisation": "Consumo durante questo uso",
+"Tout ce que mesure le compteur à ce moment-là.": "Tutto ciò che il contatore misura in quel momento.",
+"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "Ciò che si aggiunge quando si avvia. Un altro apparecchio acceso nello stesso momento sulla stessa fase vi si mescola."
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

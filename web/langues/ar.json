@@ -1009,7 +1009,17 @@
 "Monophasé, phase {0}": "أحادي الطور، الطور {0}",
 "Phases {0}": "الأطوار {0}",
 "De 0 h à minuit. {0} fois.": "من الساعة 0 إلى منتصف الليل. عدد المرات: {0}.",
-"Trois points pleins : triphasé. Un seul : monophasé.": "ثلاث نقاط ممتلئة: ثلاثي الطور. نقطة واحدة: أحادي الطور."
+"Trois points pleins : triphasé. Un seul : monophasé.": "ثلاث نقاط ممتلئة: ثلاثي الطور. نقطة واحدة: أحادي الطور.",
+"Détail": "التفاصيل",
+"Utilisation précédente": "الاستخدام السابق",
+"Utilisation suivante": "الاستخدام التالي",
+"Cet appareil": "هذا الجهاز",
+"Coût": "التكلفة",
+"Chargement…": "جارٍ التحميل…",
+"Pas de mesures à ce moment-là.": "لا توجد قياسات في ذلك الوقت.",
+"Consommation pendant cette utilisation": "الاستهلاك خلال هذا الاستخدام",
+"Tout ce que mesure le compteur à ce moment-là.": "كل ما يقيسه العداد في ذلك الوقت.",
+"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "ما يُضاف عند تشغيله. أي جهاز آخر يعمل في الوقت نفسه على الطور نفسه يختلط به."
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",

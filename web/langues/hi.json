@@ -1009,7 +1009,17 @@
 "Monophasé, phase {0}": "एक फ़ेज़, फ़ेज़ {0}",
 "Phases {0}": "फ़ेज़ {0}",
 "De 0 h à minuit. {0} fois.": "0 बजे से आधी रात तक। {0} बार।",
-"Trois points pleins : triphasé. Un seul : monophasé.": "तीन भरे बिंदु: तीन फ़ेज़। एक: एक फ़ेज़।"
+"Trois points pleins : triphasé. Un seul : monophasé.": "तीन भरे बिंदु: तीन फ़ेज़। एक: एक फ़ेज़।",
+"Détail": "विवरण",
+"Utilisation précédente": "पिछला उपयोग",
+"Utilisation suivante": "अगला उपयोग",
+"Cet appareil": "यह उपकरण",
+"Coût": "लागत",
+"Chargement…": "लोड हो रहा है…",
+"Pas de mesures à ce moment-là.": "उस समय का कोई माप नहीं है।",
+"Consommation pendant cette utilisation": "इस उपयोग के दौरान खपत",
+"Tout ce que mesure le compteur à ce moment-là.": "उस समय मीटर जो कुछ माप रहा था।",
+"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "इसके चालू होने पर जो जुड़ता है। उसी फ़ेज़ पर उसी समय चल रहा दूसरा उपकरण इसमें मिल जाता है।"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

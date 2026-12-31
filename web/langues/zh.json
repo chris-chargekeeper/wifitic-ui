@@ -1009,7 +1009,17 @@
 "Monophasé, phase {0}": "单相，第 {0} 相",
 "Phases {0}": "第 {0} 相",
 "De 0 h à minuit. {0} fois.": "从 0 点到午夜。{0} 次。",
-"Trois points pleins : triphasé. Un seul : monophasé.": "三个实心点：三相。一个：单相。"
+"Trois points pleins : triphasé. Un seul : monophasé.": "三个实心点：三相。一个：单相。",
+"Détail": "详情",
+"Utilisation précédente": "上一次使用",
+"Utilisation suivante": "下一次使用",
+"Cet appareil": "此电器",
+"Coût": "费用",
+"Chargement…": "加载中…",
+"Pas de mesures à ce moment-là.": "当时没有测量数据。",
+"Consommation pendant cette utilisation": "本次使用期间的用电",
+"Tout ce que mesure le compteur à ce moment-là.": "电表当时测得的全部用电。",
+"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "它启动时增加的用电。同一相上同时运行的其他电器会混在其中。"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

@@ -1009,7 +1009,17 @@
 "Monophasé, phase {0}": "Einphasig, Phase {0}",
 "Phases {0}": "Phasen {0}",
 "De 0 h à minuit. {0} fois.": "Von 0 Uhr bis Mitternacht. {0}-mal.",
-"Trois points pleins : triphasé. Un seul : monophasé.": "Drei volle Punkte: dreiphasig. Einer: einphasig."
+"Trois points pleins : triphasé. Un seul : monophasé.": "Drei volle Punkte: dreiphasig. Einer: einphasig.",
+"Détail": "Details",
+"Utilisation précédente": "Vorherige Nutzung",
+"Utilisation suivante": "Nächste Nutzung",
+"Cet appareil": "Dieses Gerät",
+"Coût": "Kosten",
+"Chargement…": "Wird geladen…",
+"Pas de mesures à ce moment-là.": "Keine Messwerte zu diesem Zeitpunkt.",
+"Consommation pendant cette utilisation": "Verbrauch während dieser Nutzung",
+"Tout ce que mesure le compteur à ce moment-là.": "Alles, was der Zähler in diesem Moment misst.",
+"Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.": "Was beim Einschalten hinzukommt. Ein anderes Gerät, das gleichzeitig auf derselben Phase läuft, vermischt sich damit."
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",

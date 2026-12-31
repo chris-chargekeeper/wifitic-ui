@@ -261,23 +261,65 @@ const lieuxConnus=()=>[...new Set(['Maison',...etat.tableaux,...etat.groupes.map
 const envoyer=(u,d)=>api(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
 // Petite barre d'une carte : l'heure, ce qu'elle a consommé et, s'il y en a peu, chaque utilisation.
 const heureDe=t=>+new Date(t*1000).toLocaleTimeString('en-GB',{...TZ,hour:'2-digit'}).slice(0,2);
-function heureCarte(g,h){const v=g.heures[h],hh=x=>String(x).padStart(2,'0')+':00',L=g.usages?.length===g.nb?g.usages.filter(u=>{for(let t=u.debut;t<u.fin;t+=900)if(heureDe(t)===h)return true;return heureDe(u.fin-1)===h}):[];
- return `${hh(h)} – ${hh(h+1)}\n`+(v?_t`${en(v,v<10?1:0)} sur la période`:_t`Rien consommé à cette heure-là`)+(v?L.slice(0,4).map(u=>`\n${quandU(u.debut)} – ${u.en_cours?'…':heureU(u.fin)}`).join('')+(L.length>4?'\n…':''):'')}
+const dansHeure=(u,h)=>{for(let t=u.debut;t<u.fin;t+=900)if(heureDe(t)===h)return true;return heureDe(u.fin-1)===h};
+function heureCarte(g,h){const v=g.heures[h],hh=x=>String(x).padStart(2,'0')+':00',L=g.usages?.length===g.nb?g.usages.filter(u=>dansHeure(u,h)):[];
+ return `${hh(h)} – ${hh(h+1)}\n`+(v?_t`${en(v,v<10?1:0)} sur la période`:_t`Rien consommé à cette heure-là`)+(v?L.slice(0,4).map(u=>`\n${jourU(u.debut)}, ${hms(u.debut)} – ${u.en_cours?'…':hms(u.fin)}`).join('')+(L.length>4?'\n…':''):'')}
+// Détail d'un appareil : chaque utilisation à la seconde près, et la forme de sa consommation.
+const hms=t=>new Date(t*1000).toLocaleTimeString(LOC,{...TZ,hour:'2-digit',minute:'2-digit',second:'2-digit'});
+const jourU=t=>new Date(t*1000).toLocaleDateString(LOC,{...TZ,weekday:'short',day:'numeric',month:'short'});
+const dureeP=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,r=s%60;return h?`${h} h ${String(m).padStart(2,'0')}`:m?`${m} min${r?` ${r} s`:''}`:`${r} s`};
+let fiche=null;
+function detail(g,u){const D=$('fiche'),L=g.usages;fiche={g,k:Math.max(0,L.indexOf(u)),tout:false,vus:{}};
+ D.innerHTML=`<div class="tetea">${picto(g.nom,g.connu,'geant')}<div><h2>${X(g.nom)}</h2><p class="n">${g.connu?X(g.lieu):(g.sur?_t`Sans doute : `:_t`Peut-être : `)+g.pistes.map(X).join(', ')}</p>${badgeP(g.phases)}</div><button type="button" class="fermer croix" aria-label="${_t`Fermer`}">×</button></div>
+ <div class="navu"><button type="button" id="uavant" aria-label="${_t`Utilisation précédente`}">←</button><div id="uquand" role="status"></div><button type="button" id="uapres" aria-label="${_t`Utilisation suivante`}">→</button></div>
+ <dl id="uchiffres"></dl><div class="seg" id="uvue"><button type="button" data-v="0" aria-pressed="true">${_t`Cet appareil`}</button><button type="button" data-v="1" aria-pressed="false">${_t`Toute la maison`}</button></div>
+ <div id="ucourbe"></div><p class="n" id="ulu"></p>
+ <div class="actions"><button type="button" id="umod" class="${g.connu?'':'fort'}">${g.connu?_t`Modifier`:_t`Donner un nom`}</button><span id="ucor"></span></div>
+ <h3>${_t`Dernières utilisations`}</h3><div class="listeu">${L.map((x,i)=>`<button type="button" data-k="${i}"><span><b>${jourU(x.debut)}, ${hms(x.debut)}</b>${x.doute?`<span class="n">${nomU(x)}</span>`:''}</span><span class="n">${x.en_cours?_t`toujours en marche`:dureeP(x.fin-x.debut)}<br>${en(x.kwh,x.kwh<10?2:1)}</span></button>`).join('')}</div>`;
+ D.querySelector('.fermer').onclick=()=>D.close();$('umod').onclick=()=>{D.close();modifier(g)};
+ const aller=k=>{fiche.k=k;montrerU()};$('uavant').onclick=()=>aller(fiche.k+1);$('uapres').onclick=()=>aller(fiche.k-1);
+ tous('[data-k]',D).forEach(b=>b.onclick=()=>{aller(+b.dataset.k);D.scrollTo({top:0,behavior:'smooth'})});
+ $('uvue').onclick=e=>{const v=e.target.dataset.v;if(v){fiche.tout=v==='1';presse('uvue',v);courbeU()}};
+ D.showModal();D.scrollTop=0;montrerU()}
+async function montrerU(){const f=fiche,k=f.k,L=f.g.usages,u=L[k],D=$('fiche'),bloc=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`,p=prixkwh();
+ $('uavant').disabled=k>=L.length-1;$('uapres').disabled=!k;tous('[data-k]',D).forEach(b=>b.setAttribute('aria-current',+b.dataset.k===k));
+ const autre=!u.en_cours&&jourU(u.fin)!==jourU(u.debut)?jourU(u.fin)+', ':'';
+ $('uquand').innerHTML=`<span class="n">${new Date(u.debut*1000).toLocaleDateString(LOC,{...TZ,weekday:'long',day:'numeric',month:'long'})}</span><b>${hms(u.debut)} → ${u.en_cours?_t`toujours en marche`:autre+hms(u.fin)}</b>`;
+ $('uchiffres').innerHTML=bloc(_t`Durée`,dureeP(u.fin-u.debut))+bloc(_t`Conso`,en(u.kwh,u.kwh<10?2:1))+bloc(_t`Puissance`,va(u.va))+(p?bloc(_t`Coût`,u.kwh*p<.01?'< '+eur(.01,2):eur(u.kwh*p,2)):'');
+ $('ucor').innerHTML=boutonU(u,k);$('ucor').firstChild.onclick=()=>{D.close();quoiU(u)};
+ if(!f.vus[k]){$('ucourbe').innerHTML=`<p class="n">${_t`Chargement…`}</p>`;$('ulu').textContent='';
+  try{f.vus[k]=await api(`api/signal?debut=${u.debut}&fin=${u.fin}&tableau=${encodeURIComponent(u.tableau)}&phases=${encodeURIComponent(f.g.phases)}`)}catch(e){if(fiche===f&&f.k===k)$('ucourbe').innerHTML=`<p class="n">${esc(e.message)}</p>`;return}}
+ if(fiche===f&&f.k===k)courbeU()}
+function courbeU(){const E=$('ucourbe'),f=fiche,d=f?.vus[f.k],W=E.clientWidth;if(!d||!W)return;
+ const P=d.points.filter(Boolean);if(!P.length){E.innerHTML=`<p class="n">${_t`Pas de mesures à ce moment-là.`}</p>`;return}
+ const H=230,X0=44,q=f.tout?1:2,N=etat.nb,u=f.g.usages[f.k],T0=P[0][0],T1=Math.max(T0+60,P[P.length-1][0]+d.pas),x=t=>X0+(W-6-X0)*(t-T0)/(T1-T0),som=p=>p[q].reduce((a,b)=>a+b,0),m=Math.max(300,...P.map(som)),y=v=>H-26-(H-42)*v/m,z=t=>Math.max(X0,Math.min(W-6,x(t)));
+ let s=`<rect x="${z(u.debut)}" y="10" width="${Math.max(2,z(u.fin)-z(u.debut))}" height="${H-36}" rx="6" fill="var(--doux)"/>`+grille(m,y,X0,W-6,v=>m<1000?nb(v,0):nb(v/1000))+`<text x="${X0-7}" y="9" text-anchor="end">${m<1000?'VA':'kVA'}</text>`;
+ // En escalier : chaque mesure vaut jusqu'à la suivante, sans pente inventée.
+ const blocs=[[]];d.points.forEach(p=>p?blocs[blocs.length-1].push(p):blocs.push([]));
+ for(const b of blocs.filter(b=>b.length)){const bas=b.map(()=>0);for(let i=0;i<N;i++){if(!b.some(p=>p[q][i]))continue;const L=v=>b.flatMap((p,k)=>{const fin=k<b.length-1?b[k+1][0]:p[0]+d.pas;return [[x(p[0]),y(v(k))],[x(fin),y(v(k))]]}).map(c=>c[0].toFixed(1)+' '+c[1].toFixed(1)),haut=L(k=>bas[k]+b[k][q][i]),pied=L(k=>bas[k]);
+  s+=`<path d="M${haut.join('L')}L${pied.reverse().join('L')}Z" fill="var(${S[i]})" fill-opacity=".88"/>`;b.forEach((p,k)=>bas[k]+=p[q][i])}}
+ const D=T1-T0,pas=[15,30,60,120,300,600,900,1800,3600,7200,10800,21600,43200,86400].find(v=>D/v<=(W<420?4:7))||172800,decal=new Date(T0*1000).toLocaleTimeString('en-GB',{...TZ}).split(':').reduce((a,b)=>a*60+ +b,0);
+ for(let t=T0+(pas-decal%pas)%pas;t<T1;t+=pas)if(x(t)>X0+14&&x(t)<W-26)s+=`<line x1="${x(t)}" x2="${x(t)}" y1="${H-26}" y2="${H-21}" stroke="var(--t2)"/><text x="${x(t)}" y="${H-7}" text-anchor="middle">${pas<60?hms(t):hm(t)}</text>`;
+ s+=`<line id="ucur" y1="10" y2="${H-26}" stroke="var(--t)" stroke-dasharray="3 3" visibility="hidden"/>`;
+ E.innerHTML=graphe(W,H,_t`Consommation pendant cette utilisation`,s)+(N>1?`<p class="n legp">${[0,1,2].filter(i=>P.some(p=>p[q][i])).map(i=>`<span><i style="background:var(${S[i]})"></i>${X('Phase '+(i+1))}</span>`).join('')}</p>`:'');
+ const G=E.firstChild,repos=()=>{$('ucur').setAttribute('visibility','hidden');$('ulu').textContent=f.tout?_t`Tout ce que mesure le compteur à ce moment-là.`:_t`Ce qui s'ajoute quand il démarre. Un autre appareil allumé en même temps sur la même phase s'y mélange.`};repos();
+ G.onpointerleave=e=>{if(e.pointerType==='mouse')repos()};G.onpointerdown=G.onpointermove=e=>{const t=T0+(e.clientX-G.getBoundingClientRect().left-X0)/(W-6-X0)*D,p=P.reduce((a,b)=>Math.abs(b[0]+d.pas/2-t)<Math.abs(a[0]+d.pas/2-t)?b:a);
+  $('ucur').setAttribute('x1',x(p[0]));$('ucur').setAttribute('x2',x(p[0]));$('ucur').setAttribute('visibility','visible');const A=[0,1,2].filter(i=>p[q][i]);$('ulu').innerHTML=`<b>${hms(p[0])}${DP}${va(som(p))}</b>`+(N>1&&A.length>1?' · '+A.map(i=>`${X('Phase '+(i+1))} ${va(p[q][i])}`).join(' · '):'')}}
 function tableau(){
  const rangs=[...etat.groupes,...etat.absents.map(a=>({...a,connu:true,tableau:'',absent:true}))],bloc=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`;
  const carte=(g,i)=>{const m=g.absent?1:Math.max(...g.heures)||1;return `<article class="appareil"><div class="haut">${picto(g.nom,g.connu)}<span>${X(g.nom)}<span class="n">${g.connu?X(g.lieu):(g.sur?_t`Sans doute : `:_t`Peut-être : `)+`<b>${g.pistes.map(X).join(', ')}</b>`}</span></span></div>${g.absent?'':badgeP(g.phases)}`+
   (g.absent?`<p class="n">${_t`Pas vu sur la période, ${va(g.v.reduce((a,b)=>a+b,0))}.`}</p>`:`<dl>${bloc(_t`Conso`,en(g.kwh,g.kwh<10?1:0))}${bloc(_t`Puissance`,va(g.va))}${bloc(_t`Durée`,duree(g.duree))}</dl><svg class="heures" data-g="${i}" viewBox="0 0 240 36" preserveAspectRatio="none" role="img" aria-label="${_t`Répartition sur 24 heures`}">${g.heures.map((v,h)=>`<rect x="${h*10+1}" y="${35-33*v/m}" width="8" height="${Math.max(1.5,33*v/m)}" rx="2" fill="var(--s1)" opacity="${v?1:.25}"/>`).join('')}</svg><span class="n">${_t`De 0 h à minuit. ${g.nb} fois.`}</span>${g.connu?'':`<span class="n">${_t`Indices : `}${esc(g.indices.join(', '))}.</span>`}`)+
-  (g.connu&&g.usages?.length?`<details class="n"><summary>${_t`Dernières utilisations`}</summary><div class="usages">${g.usages.slice(0,10).map((u,k)=>`<div class="usage"><span><b>${quandU(u.debut)}</b><span class="n">${u.en_cours?_t`toujours en marche`:duree(u.fin-u.debut)}${u.doute?' · '+nomU(u):''}</span></span>${boutonU(u,i+'.'+k)}</div>`).join('')}</div></details>`:'')+
   (!g.connu&&g.usages?.length?`<p class="n vuu">${_t`Vu`}${DP}<b>${g.usages.slice(0,3).map(u=>quandU(u.debut)).join(' · ')}</b></p>`:'')+(double(g).length?`<p class="n">${_t`Regroupe ${double(g).length+1} fiches`}</p>`:'')+
-  `<button data-i="${i}" ${g.connu?'':'class="fort"'}>${g.connu?_t`Modifier`:_t`Donner un nom`}</button></article>`};
+  `<div class="duob">${g.usages?.length?`<button data-d="${i}">${_t`Détail`}</button>`:''}<button data-i="${i}" ${g.connu?'':'class="fort"'}>${g.connu?_t`Modifier`:_t`Donner un nom`}</button></div></article>`};
  // « Reconnu » est réservé à ce qui porte un nom ; le reste n'est qu'une puissance repérée dans le signal.
  const T=rangs.map((g,i)=>[g,carte(g,i)]),connus=T.filter(([g])=>g.connu),autres=T.filter(([g])=>!g.connu);
  $('appareils').innerHTML=connus.map(x=>x[1]).join('')||`<p class="n">${_t`Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.`}</p>`;
  $('inconnus').innerHTML=autres.map(x=>x[1]).join('');$('blocinconnus').hidden=!autres.length;
  tous('#appareils [data-i],#inconnus [data-i]').forEach(b=>b.onclick=()=>modifier(rangs[b.dataset.i]));
  tous('svg.heures').forEach(s=>{s.onpointerleave=e=>{if(e.pointerType==='mouse')bulle()};
-  s.onpointermove=s.onpointerdown=e=>{const b=s.getBoundingClientRect(),h=Math.max(0,Math.min(23,Math.floor((e.clientX-b.left)/b.width*24)));tous('.heures .vise').forEach(r=>r.classList.remove('vise'));s.children[h].classList.add('vise');bulle(e,heureCarte(rangs[s.dataset.g],h))}});
- tous('#appareils [data-u]').forEach(b=>b.onclick=()=>{const [i,k]=b.dataset.u.split('.');quoiU(rangs[i].usages[k])});corrigees()}
+  s.onpointermove=s.onpointerdown=e=>{const b=s.getBoundingClientRect(),h=Math.max(0,Math.min(23,Math.floor((e.clientX-b.left)/b.width*24)));tous('.heures .vise').forEach(r=>r.classList.remove('vise'));s.children[h].classList.add('vise');bulle(e,heureCarte(rangs[s.dataset.g],h))};
+  s.onclick=e=>{if(e.pointerType==='touch')return;const b=s.getBoundingClientRect(),g=rangs[s.dataset.g],u=g.usages?.find(u=>dansHeure(u,Math.floor((e.clientX-b.left)/b.width*24)));if(u){bulle();detail(g,u)}}});
+ tous('#appareils [data-d],#inconnus [data-d]').forEach(b=>b.onclick=()=>detail(rangs[b.dataset.d]));corrigees()}
 
 // Doublons : une fiche en rejoint une autre, et peut en ressortir.
 const double=g=>g.connu?etat.doublons.filter(x=>x.avec===g.nom):[],signalU=l=>etat.tableaux.includes(l)?l:'';
@@ -601,7 +643,7 @@ function page(v){if((!v||v==='A')&&vierge&&relire){location.hash='A';location.re
  if('HR'.includes(ici))chargerH();else if(ici==='M')chargerM();else if(!etat)charger();else redessiner()}
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(PAGES[v]&&v!==ici)page(v)});
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b)page(b.dataset.v)};
-let largeur=innerWidth,attente;addEventListener('resize',()=>{if(innerWidth===largeur)return;largeur=innerWidth;clearTimeout(attente);attente=setTimeout(()=>{redessiner();if(histo&&ici==='H')afficherH()},120)});
+let largeur=innerWidth,attente;addEventListener('resize',()=>{if(innerWidth===largeur)return;largeur=innerWidth;clearTimeout(attente);attente=setTimeout(()=>{redessiner();if($('fiche').open)courbeU();if(histo&&ici==='H')afficherH()},120)});
 $('theme').onclick=e=>{const v=e.target.dataset.v;if(v){try{localStorage.setItem('theme',v)}catch(x){}presse('theme',appliquerTheme())}};presse('theme',appliquerTheme());
 $('langue').innerHTML=Object.entries(LANGUES).map(([k,[n]])=>`<option value="${k}" lang="${k}" ${k===LANGUE?'selected':''}>${n}</option>`).join('');$('langue').onchange=e=>{try{localStorage.setItem('langue',e.target.value)}catch(x){}location.reload()};
 dessiner();

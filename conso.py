@@ -22,6 +22,7 @@ import re
 import shutil
 import socket
 import sqlite3
+import statistics
 import struct
 import sys
 import tempfile
@@ -38,7 +39,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
-from analyse import (FOND, MAISON, PARIS, RESTE, TROU, VOLT, actives, analyser, anormal, caler, correction, decouper,
+from analyse import (FOND, MAISON, PARIS, PAS, RESTE, TROU, VOLT, actives, analyser, anormal, caler, correction, decouper,
                      en_marche, grille, identifier, lire_signaux, local, minuit,
                      ressemble, soleil, texte, va)
 from tarifs import tarif
@@ -1020,7 +1021,7 @@ def pointe(db, debut, fin, nb):
 
 def usage(tableau, g, c):
     """Une utilisation d'appareil, telle que la page l'affiche."""
-    return {"nom": g["nom"] if g else "", "connu": bool(g and g["connu"]), "tableau": tableau, "debut": c["debut"], "fin": c["fin"], "va": c["va"],
+    return {"nom": g["nom"] if g else "", "connu": bool(g and g["connu"]), "tableau": tableau, "debut": c["debut"], "fin": c["fin"], "va": c["va"], "kwh": c["kwh"],
             "phases": "+".join(str(i + 1) for i in actives(c["v"])), "en_cours": c["en_cours"], "doute": c["doute"], "corrige": c["corrige"]}
 
 
@@ -1121,6 +1122,50 @@ class Interface:
         points = [[debut + k * pas, [round(v / x[0][3]) for v in x[0][:3]], [round(sum(y[:3]) / y[3]) if y[3] else 0 for y in x[1:]]]
                   for k, x in sorted(sommes.items()) if x[0][3]]
         return {"debut": debut, "fin": fin, "pas": pas, "trous": trous, "cycles": cycles, "points": points}
+
+    def signal(self, debut, fin, tableau="", phases="1+2+3"):
+        """Mesures autour d'une utilisation : [instant, VA par phase, part de l'appareil par phase], None aux interruptions.
+
+        La part de l'appareil est ce qui dépasse le niveau d'avant son démarrage, sur les phases qu'il utilise.
+        """
+        voulues = {int(x) - 1 for x in phases.split("+")}
+        if not 0 <= fin - debut <= 7 * 86400 or not voulues <= {0, 1, 2}:
+            raise ValueError("cette utilisation a changé entre-temps, recharge la page")
+        marge = max(60, min(1800, (fin - debut) // 5))
+        nb = next((r["nb"] for r in self.recentes()), 3)
+        with self.base() as db:
+            brut = list(grille(db, debut - marge, fin + marge, tableau or None))
+        avant = [p for p in brut if p and p[0] < debut - PAS][-12:] or [p for p in brut if p and p[0] > fin + PAS][:12]
+        # Un Linky en ampères entiers donne chaque phase à 1 A près, mais le total à 10 VA près.
+        vrai = lambda p: list(caler(p[1], p[2], nb)) if not tableau and not p[3] else list(p[2])
+        repos = [statistics.median(x) for x in zip(*([p[1], *p[2], *vrai(p)] for p in avant))] if avant else [0] * 7
+        seule = next(iter(voulues)) if len(voulues) == 1 and not tableau else None
+        points, decal, suite = [], [0, 0, 0], []
+        for p in brut:
+            if p is None:
+                points.append(None)
+                continue
+            v = vrai(p)
+            part = [v[i] - repos[4 + i] if i in voulues else 0 for i in range(3)]
+            if seule is not None and not p[3]:
+                ecart = p[2][seule] - repos[1 + seule]
+                part[seule] = min(ecart + VOLT, max(ecart - VOLT, p[1] - repos[0]))
+            brute, part = part, [max(0, x + d) for x, d in zip(part, decal)]
+            if debut + PAS < p[0] < fin - 2 * PAS:
+                niveau = [statistics.median(x) for x in zip(*suite)] if suite else part
+                if sum(part) < 0.15 * sum(niveau):     # il tourne encore : c'est un autre appareil qui vient de s'arrêter
+                    decal, part = [n - x for n, x in zip(niveau, brute)], niveau
+                suite = [*suite[-11:], part]
+            points.append([p[0], v, part])
+        n = max(1, -(-len(points) // 700))              # une longue utilisation est lissée pour rester légère
+        if n > 1:
+            groupes, points = [points[i:i + n] for i in range(0, len(points), n)], []
+            for g in groupes:
+                bons = [p for p in g if p]
+                points += [[bons[0][0], *([sum(x) / len(bons) for x in zip(*(p[k] for p in bons))] for k in (1, 2))]] if bons else []
+                points += [None] if None in g else []
+        return {"debut": debut, "fin": fin, "pas": n * PAS,
+                "points": [p and [p[0], [round(x) for x in p[1]], [round(x) for x in p[2]]] for p in points]}
 
     def liaison(self, db):
         t = time.time()
@@ -1647,6 +1692,8 @@ def creer_serveur(ihm, adresse, port, protege=False):
                 self.traiter(lambda: ihm.maison(*periode()))
             elif u.path == "/api/jour":
                 self.traiter(lambda: ihm.jour(q["date"], *periode()))
+            elif u.path == "/api/signal":
+                self.traiter(lambda: ihm.signal(int(q["debut"]), int(q["fin"]), q.get("tableau", ""), q.get("phases", "1+2+3")))
             elif u.path == "/api/acces":
                 self.repondre({"protege": garde is not None})
             elif u.path == "/api/cles":

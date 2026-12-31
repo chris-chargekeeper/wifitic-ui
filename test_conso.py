@@ -1293,6 +1293,34 @@ class Corrections(unittest.TestCase):
         self.assertEqual(r, {"PAC": [0, 9000]})
         self.assertEqual(set(self.ranger([a, b], {"PAC": [700] * 3})[0]), {"PAC", "?"})
 
+    def test_signal_d_une_utilisation(self):
+        """Le détail montre la forme exacte d'une utilisation courte, même quand le Linky compte en ampères entiers."""
+        t0 = 1_800_000_000
+        with self.db:
+            for t in range(t0 - 300, t0 + 400, 5):
+                w = 1260 if t0 <= t < t0 + 40 else 0
+                ph = (320 + w, 300, 700)
+                self.db.execute("INSERT INTO mesures(ts,total,p1,p2,p3,exact) VALUES(?,?,?,?,?,0)", (t, sum(ph), *(p // 230 * 230 for p in ph)))
+        ihm = conso.Interface(self.cfg)
+        r = ihm.signal(t0, t0 + 40, "", "1")
+        self.assertEqual((r["pas"], r["points"][0][0], [p[0] for p in r["points"] if p[2][0] > 100]), (5, t0 - 60, list(range(t0, t0 + 40, 5))))
+        self.assertEqual({p[2][0] for p in r["points"]}, {0, 1260})
+        self.assertEqual({(p[2][1], p[2][2]) for p in r["points"]}, {(0, 0)})
+        # Un four qui s'arrête pendant ce temps ne fait pas disparaître l'appareil.
+        with self.db:
+            self.db.execute("DELETE FROM mesures")
+            for t in range(t0 - 300, t0 + 1500, 5):
+                ph = (320 + 2500 * (t < t0 + 300) + 1260 * (t0 <= t < t0 + 900), 300, 700)
+                self.db.execute("INSERT INTO mesures(ts,total,p1,p2,p3,exact) VALUES(?,?,?,?,?,1)", (t, sum(ph), *ph))
+        parts = {p[0]: p[2][0] for p in ihm.signal(t0, t0 + 900, "", "1")["points"]}
+        self.assertEqual({parts[t] for t in range(t0, t0 + 890, 5)}, {1260})
+        self.assertEqual(parts[t0 + 950], 0)
+        self.assertLess(len(ihm.signal(t0 - 6 * 86400, t0, "", "1+2+3")["points"]), 800)
+        self.assertEqual(ihm.signal(t0 - 9000, t0 - 8000)["points"], [])
+        for x in ((t0, t0 - 1), (0, t0), (t0, t0 + 1, "", "4")):
+            with self.assertRaises(ValueError):
+                ihm.signal(*x)
+
     def test_doublons(self):
         """« C'est le même appareil » : une seule fiche, puis chacun retrouve la sienne."""
         fin = int(time.time()) // 5 * 5
