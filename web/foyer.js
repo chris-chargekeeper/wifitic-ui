@@ -77,4 +77,4 @@ const pieces=()=>[['piece',_t`Cuisine`,app(_t`Four`,_t`Plaque de cuisson`,_t`Fri
 const MODELES={
  appartement:[_t`Appartement`,_t`Un tableau, quatre pièces`,()=>plante([['tableau','Maison',[...pieces(),...app(_t`Lave-linge`,_t`Ballon d'eau chaude`)]]])],
  maison:[_t`Maison`,_t`Pièces, garage et jardin`,()=>plante([['tableau','Maison',[...pieces(),...app(_t`Lave-linge`,_t`Ballon d'eau chaude`,_t`Chauffage`),['piece',_t`Garage`],['secteur',_t`Jardin`]]]])],
- piscine:[_t`Maison avec piscine`,_t`Tableaux séparés pour la piscine et la voiture`,()=>plante([['tableau','Maison',[...pieces(),...app(_t`Lave-linge`,_t`Pompe à chaleur`),['secteur',_t`Jardin`]]],['tableau',_t`Piscine`,app(_t`Filtration`,_t`PAC piscine`)],['tableau',_t`Garage`,app('Voiture')]])]};
+ piscine:[_t`Maison avec piscine`,_t`Tableaux séparés pour la piscine et la voiture`,()=>plante([['tableau','Maison',[...pieces(),...app(_t`Lave-linge`,_t`Pompe à chaleur`),['secteur',_t`Jardin`]]],['tableau',_t`Piscine`,app(_t`Filtration`,_t`PAC piscine`)],['tableau',_t`Garage`,app(_t`Borne de recharge`)]])]};

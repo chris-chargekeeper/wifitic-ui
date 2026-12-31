@@ -7,6 +7,7 @@ import json
 import re
 
 import appareils
+import savoir
 from analyse import FOND, MAISON, RESTE
 from langues import T
 
@@ -173,7 +174,8 @@ def repartir(noeuds, r):
             i = capteurs.get(nom)
         else:
             i = noms.get(nom)
-            if genre == "sessions":
+            if genre == "sessions":                 # les recharges importées vont à la borne, quel que soit son nom
+                i = i or next((j for n, j in noms.items() if savoir.type_de(n) == "borne de recharge"), None)
                 pleins[nom] = kwh
         if i:
             poser(i, kwh, cout, nom if nom in pleins else None)

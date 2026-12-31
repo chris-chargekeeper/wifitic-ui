@@ -54,7 +54,8 @@ AUTRES = {"machine à café": ("café", "cafetière", "expresso", "espresso", "n
 
 
 def mots(type_):
-    return {type_, *UNIQUES.get(type_, ()), *AUTRES.get(type_, ()), *(dico(l)["noms"].get(type_, type_) for l in LANGUES)}
+    return {type_, *UNIQUES.get(type_, ()), *AUTRES.get(type_, ()), *(dico(l)["noms"].get(type_, type_) for l in LANGUES),
+            *(dico(l)["phrases"].get(type_[0].upper() + type_[1:], type_) for l in LANGUES)}      # nom proposé par les modèles de maison
 
 
 @functools.lru_cache(512)

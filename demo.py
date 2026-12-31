@@ -165,7 +165,7 @@ N = lambda i, parent, genre, nom, capteur=None: {"id": i, "parent": parent, "gen
 ARBRE = [N("m", None, "tableau", "Maison"), N("pac", None, "tableau", PAC, PAC), N("pis", None, "tableau", PISCINE, PISCINE), N("g", None, "tableau", "Garage"),
          N("cui", "m", "piece", "Cuisine"), N("ch", "m", "piece", "Chambre"), N("j", "m", "secteur", "Jardin"),
          N("f", "cui", "appareil", "Four"), N("fr", "cui", "appareil", "Frigo"), N("cl", "ch", "appareil", "Clim"),
-         N("fo", "j", "appareil", "Forage"), N("fi", "pis", "appareil", "Filtration"), N("v", "g", "appareil", "Voiture")]
+         N("fo", "j", "appareil", "Forage"), N("fi", "pis", "appareil", "Filtration"), N("v", "g", "appareil", "Borne de recharge")]
 
 
 def generer(db, maintenant, solaire=False):

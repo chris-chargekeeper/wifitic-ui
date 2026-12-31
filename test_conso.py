@@ -1063,6 +1063,10 @@ class MaMaison(unittest.TestCase):
         x, n = verifier(self.arbre)
         self.assertEqual([round(n[k]["kwh"], 6) for k in ("Maison", "Cuisine", "Bassin", "Filtration", "Voiture")], [10, 10, 50, 40, 30])
         self.assertEqual([n[k]["mesure"] for k in ("Maison", "Bassin", "Filtration", "Voiture")], [False, True, False, True])
+        for borne in ("Borne de recharge", "Charging point", "Zaptec"):         # l'appareil peut porter le nom de la borne
+            m, n2 = verifier([{**a, "nom": borne} if a["id"] == "v" else a for a in self.arbre])
+            self.assertEqual((n2[borne]["kwh"], n2[borne]["mesure"]), (30, True))
+            self.assertNotIn("Voiture", [y["nom"] for y in m["ranger"]])
         self.assertEqual((n["Four"]["connu"], n["Cafe"]["connu"]), (True, False))
         self.assertEqual({y["nom"]: y["kwh"] for y in x["ranger"]}, {"Clim": 5, "Forage": 0})
         # Un appareil rangé hors de son tableau mesuré emporte sa part, sans être compté deux fois.
