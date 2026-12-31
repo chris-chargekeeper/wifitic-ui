@@ -6,6 +6,7 @@ et enfin ce qui reste non identifié. Leur somme est toujours le total du compte
 """
 from __future__ import annotations
 
+import bisect
 import copy
 import math
 import statistics
@@ -553,7 +554,7 @@ def resumer(g, depuis, faits=(), deduits=None, exclus=()):
     heures = [0.0] * 24
     for c in cs:
         for t, part in decouper(max(depuis, c["debut"]), c["fin"], heure=True):
-            heures[local(t).hour] += c["va"] * part / 3.6e6
+            heures[local(t).hour] += c["va"] * c.get("r", 1) * part / 3.6e6
     d = statistics.median(durees)
     non, oui = savoir.ecarter(faits, deduits or {}, g["v"], g["tableau"], len(actives(g["v"])), lambda a, b: ressemble(a, b, 0.15) is not None)
     non |= {t for t, n in exclus if n == len(actives(g["v"]))}
@@ -886,6 +887,71 @@ def jour_de(ts):
     return local(ts).date().isoformat()
 
 
+# ---------------------------------------------------------------- puissance réelle
+
+def reels(db, faits):
+    """Puissance réelle de chaque utilisation, en W dans `w`, lue sur l'index du Linky juste avant, pendant et juste après.
+
+    Le signal est en VA, la facture en Wh. Une voiture paie presque tout ce qu'elle prend, des veilles la moitié :
+    un seul rapport pour toute la maison ferait payer aux unes ce que consomme l'autre.
+    """
+    limites, autour = sorted({t for c in faits for t in (c["debut"], c["fin"])}), 600
+    faits = sorted(faits, key=lambda c: c["debut"])
+    debuts = [c["debut"] for c in faits]
+
+    def pente(a, b):
+        """(W, erreur en W) entre deux instants, ou None : l'index avance de 1 Wh à la fois."""
+        if b - a < 15:
+            return None
+        x = db.execute("SELECT ts,idx FROM mesures WHERE ts>=? AND ts<=? AND idx IS NOT NULL ORDER BY ts LIMIT 1", (a, b)).fetchone()
+        y = db.execute("SELECT ts,idx FROM mesures WHERE ts>=? AND ts<=? AND idx IS NOT NULL ORDER BY ts DESC LIMIT 1", (a, b)).fetchone()
+        if not x or y[0] - x[0] < max(15, 0.5 * (b - a)) or y[1] < x[1]:
+            return None
+        return (y[1] - x[1]) * 3600 / (y[0] - x[0]), 3600 / (y[0] - x[0])
+
+    def avant(t, mini=0):                           # de la dernière marche d'un autre appareil jusqu'à t
+        i = bisect.bisect_left(limites, t)
+        return pente(max(mini, t - autour, limites[i - 1] if i else 0) + PAS, t - PAS)
+
+    def apres(t, maxi=float("inf")):
+        i = bisect.bisect_right(limites, t)
+        return pente(t + PAS, min(maxi, t + autour, limites[i] if i < len(limites) else maxi) - PAS)
+
+    for c in faits:
+        a, b, c["w"] = c["debut"], c["fin"], None
+        bords = [(avant(a), apres(a, b))] + ([(apres(b), avant(b, a))] if c["complet"] else [])
+        if c.get("variable"):                       # sa puissance change : toute la marche compte, moins ce qui a tourné en même temps
+            hors = [x[0] for x in bords if x[0]]
+            tout = pente(a, b)
+            if hors and tout:
+                autres = sum((min(b, o["fin"]) - o["debut"]) * o["va"] for o in faits[bisect.bisect_right(debuts, a):bisect.bisect_left(debuts, b)]) / (b - a)
+                notes = [(tout[0] - autres - statistics.mean(x[0] for x in hors), tout[1] + max(x[1] for x in hors))]
+            else:
+                notes = []
+        else:
+            notes = [(y[0] - x[0], x[1] + y[1]) for x, y in bords if x and y]
+        notes = [(w, e) for w, e in notes if e <= 0.25 * c["va"]]
+        if notes:
+            w = sum(w / e ** 2 for w, e in notes) / sum(1 / e ** 2 for _, e in notes)
+            if 0.2 * c["va"] <= w <= 1.5 * c["va"]:         # au-delà, autre chose a bougé en même temps
+                c["w"] = w
+
+
+def peser(g):
+    """Rapport entre puissance réelle et VA d'un appareil, d'après toutes ses utilisations mesurées ; `r` manque sinon."""
+    notes = sorted((c["w"] / c["va"], min(3600, c["fin"] - c["debut"])) for c in g["cycles"] if c.get("w"))
+    if not notes:
+        return
+    moitie, somme = sum(p for _, p in notes) / 2, 0
+    for milieu, p in notes:
+        somme += p
+        if somme >= moitie:
+            break
+    for c in g["cycles"]:
+        c["r"] = min(1.25, c["w"] / c["va"] if g.get("variable") and c.get("w") else milieu)
+        c["kwh"] = c["va"] * c["r"] * (c["fin"] - c["debut"]) / 3.6e6
+
+
 # ---------------------------------------------------------------- analyse
 
 def lire_signaux(db, jours, maintenant, table):
@@ -908,6 +974,8 @@ def lire_signaux(db, jours, maintenant, table):
     else:
         faits = cycles(linky.suivre(grille(db, debut, fin)))
         maison = linky
+        if not sources(db, debut, fin):             # l'index doit compter toute la maison, et elle seule
+            reels(db, faits)
     return {"debut": debut, "fin": fin, "noms": noms, "linky": linky, "maison": maison, "tabs": tabs, "cycles": faits}
 
 
@@ -958,6 +1026,7 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     limites = {a: tabs[lieu]["premier"] for a, (_, lieu) in declares.items() if a in vus}
     groupes += regrouper(faits, {a: v for a, (v, _) in declares.items()}, "", limites, faites)
     for g in groupes:
+        peser(g)
         g["lieu"] = g["tableau"] or (declares[g["nom"]][1] if g["connu"] else MAISON)
         g["ailleurs"] = (g["connu"] and not g["tableau"] and g["lieu"] in noms and g["nom"] not in vus
                          and any(c["debut"] > tabs[g["lieu"]]["premier"] for c in g["cycles"]))
@@ -971,27 +1040,33 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     # 3. Répartition jour par jour ; la somme des postes est le total du compteur.
     totaux = par_index(db, debut, fin)
     flux = par_flux(db, debut, fin, table)
-    reels = bool(sources(db, debut, fin))
+    solaire = bool(sources(db, debut, fin))
     genres = {g for g, in db.execute("SELECT DISTINCT genre FROM flux WHERE ts>=? AND ts<?", (courant, fin))}
     vides = {j: statistics.quantiles(x, n=10)[0] for j, x in maison.nuits.items() if len(x) >= 720}
     fond_ref = statistics.median(vides.values()) if vides else 0
     brut = defaultdict(lambda: defaultdict(float))      # estimations en VA des appareils de la maison
     bprix = defaultdict(lambda: defaultdict(float))
+    pese = defaultdict(lambda: [0.0, 0.0])          # part de ces VA dont la puissance réelle est mesurée : [VA, W], en kWh par jour
     for g in groupes:
         if g["tableau"] or (g["nom"] == VOITURE and sessions):
             continue
         for c in g["cycles"]:
             for t, s in decouper(c["debut"], c["fin"]):
-                k = c["va"] * s / 3.6e6
-                brut[g["nom"]][jour_de(t)] += k
-                bprix[g["nom"]][jour_de(t)] += k * prix_moyen(table, t, t + s)
+                k, j = c["va"] * s / 3.6e6, jour_de(t)
+                if "r" in c:
+                    pese[j][0] += k
+                    k *= c["r"]
+                    pese[j][1] += k
+                n = g["nom"], "r" in c
+                brut[n][j] += k
+                bprix[n][j] += k * prix_moyen(table, t, t + s)
     temps = dict(db.execute("SELECT jour,t FROM temperatures"))
     journees = []
     for j in sorted(linky.kwh):
         moyen = linky.cout[j] / linky.kwh[j] if linky.kwh[j] else 0
         total = achete = totaux.get(j, linky.kwh[j])
         ratio, x = 1, flux.get(j, {})
-        if reels and "achete" in x:                 # une part de la consommation n'est pas achetée
+        if solaire and "achete" in x:                 # une part de la consommation n'est pas achetée
             achete = totaux.get(j, x["achete"])
             total = max(0, achete + x.get("produit", 0) + x.get("decharge", 0) - x.get("charge", 0) - x.get("injecte", 0))
             paye = x["cout"] * (achete / x["achete"] if x["achete"] else 1)
@@ -1011,12 +1086,19 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
         cout[VOITURE][j] *= ratio
         # Le signal est en VA, le compteur en Wh : on recale les estimations sur le compteur.
         facteur = min(1.05, max(0.4, reste / maison.kwh[j])) if maison.kwh[j] else 1
+        flou = maison.kwh[j] - pese[j][0]
+        if pese[j][0] and flou > 0.05:              # ce qui est mesuré est juste : le recalage ne porte que sur le reste
+            facteur = min(1.05, max(0.3, (reste - pese[j][1]) / flou))
         if kwh[VOITURE][j] > reste:
             cout[VOITURE][j] *= reste / kwh[VOITURE][j]
             kwh[VOITURE][j] = reste
         cout[VOITURE][j] = min(cout[VOITURE][j], reste_cout)
         reste, reste_cout = reste - kwh[VOITURE][j], reste_cout - cout[VOITURE][j]
-        estimes = {n: (d[j] * facteur, bprix[n][j] * facteur * ratio) for n, d in brut.items() if d[j]}
+        estimes = {}
+        for (n, vrai), d in brut.items():
+            if d[j]:
+                e, x = 1 if vrai else facteur, estimes.get(n, (0, 0))
+                estimes[n] = x[0] + d[j] * e, x[1] + bprix[n, vrai][j] * e * ratio
         f = min(vides.get(j, fond_ref), 1.3 * fond_ref) * maison.vus[j] / 3.6e6 * facteur
         estimes[FOND] = (f, f * ratio * (statistics.mean(table) if table else 0))
         somme = sum(k for k, _ in estimes.values())
@@ -1167,7 +1249,7 @@ def constats(r, table, kwh, cout, sessions):
                 ajouter(T("Appareil qui ne s'arrête pas"),
                         T("{0} ({1}) tourne depuis {2}, contre {3} d'habitude. Coût indiqué s'il ne s'arrête plus.", avec_piste(g), va(g["va"]),
                           duree(c["fin"] - c["debut"]), duree(statistics.median(finis))),
-                        g["va"] / 1000 * 24 * 30 * prix if prix else None, True,
+                        g["va"] * g["cycles"][-1].get("r", 1) / 1000 * 24 * 30 * prix if prix else None, True,
                         T("Regarde pourquoi {0} ne s'arrête plus", g["nom"] if g["connu"] else T("un appareil non identifié")), g["nom"] if g["connu"] else g["piste"] or g["nom"])
         if est_pac(g["tableau"]) and g["va"] >= 4000 and len(js):
             k = sum(c["kwh"] for c in g["cycles"] if c["fin"] > r["debut"])

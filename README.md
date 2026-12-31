@@ -195,7 +195,8 @@ python3 conso.py importer-releves ~/Downloads/Releve-*.csv
 1. Le total de chaque jour vient de l'index du Linky.
 2. On en retire les tableaux mesurés, puis les charges de la voiture.
 3. Dans ce qui reste, on reconnaît les appareils à leurs démarrages et arrêts, et on isole la consommation permanente de la nuit.
-4. Le solde est affiché comme « Non identifié ». La somme des postes est toujours le total du compteur.
+4. La puissance réelle de chaque appareil est lue sur l'index du Linky, juste avant et pendant sa marche : le signal est en VA, la facture en kWh, et le rapport change d'un appareil à l'autre.
+5. Le solde est affiché comme « Non identifié ». La somme des postes est toujours le total du compteur.
 
 ## Installation sur un serveur
 

@@ -2411,6 +2411,35 @@ class Traces(unittest.TestCase):
         self.assertIn("borne de recharge", essai(5 * 60, True, (2400, 2300, 2300), True)["pistes"])
         self.assertEqual(essai(20, True, (900, 900, 900), True)["pistes"], ["pompe à chaleur"])
 
+    def test_puissance_reelle(self):
+        """Une voiture paie presque tout ce qu'elle prend, des veilles la moitié : chacun garde ses kWh, et la somme reste le compteur."""
+        jour, usages = conso.minuit(J0, 1), []
+        usages += [(jour + 14 * H, 3 * H, (1200, 1200, 1200), 4100)]                                  # la voiture
+        usages += [(jour + h * H, 900, (0, 1500, 0), 900) for h in (8, 10, 12)]                        # un moteur
+        def essai(avec_index):
+            db, idx, lignes = conso.ouvrir(":memory:"), 0.0, []
+            self.addCleanup(db.close)
+            for t in range(jour, jour + 24 * H, 5):
+                on = [(v, w) for a, d, v, w in usages if a <= t < a + d]
+                p = [400 + sum(v[i] for v, _ in on) for i in range(3)]
+                idx += (600 + sum(w for _, w in on)) * 5 / 3600
+                lignes.append((t, sum(p), *p, 1, int(idx) if avec_index else None))
+            with db:
+                db.executemany("INSERT INTO mesures(ts,total,p1,p2,p3,exact,idx) VALUES(?,?,?,?,?,?,?)", lignes)
+            conso.nommer(db, "Borne", (1200, 1200, 1200))
+            conso.nommer(db, "Pompe", (0, 1500, 0))
+            r = analyse.analyser(db, 1, jour + 24 * H - 1, prix=0.2)
+            return idx / 1000, {p["nom"]: p for p in r["postes"]}, {g["nom"]: g for g in r["groupes"]}
+        total, p, g = essai(True)
+        self.assertAlmostEqual(p["Borne"]["kwh"], 12.3, delta=0.3)
+        self.assertAlmostEqual(p["Borne"]["cout"], 2.46, delta=0.06)
+        self.assertAlmostEqual(g["Borne"]["kwh"], 12.3, delta=0.3)
+        self.assertAlmostEqual(p["Pompe"]["kwh"], 0.675, delta=0.05)
+        self.assertAlmostEqual(p[analyse.FOND]["kwh"], 14.4, delta=0.5)
+        self.assertAlmostEqual(sum(x["kwh"] for x in p.values()), total, delta=0.1)
+        _, p, g = essai(False)                      # sans index, le signal seul : l'estimation d'avant
+        self.assertAlmostEqual(g["Borne"]["kwh"], 10.8, delta=0.2)
+
     def test_ancien_nom_de_la_borne(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
