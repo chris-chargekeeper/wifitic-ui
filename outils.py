@@ -112,7 +112,7 @@ def nommer(ihm, a):
     g = next((g for g in ihm.etat(21)["groupes"] if g["nom"] == a["appareil"]), None)
     if not g:
         raise ValueError("appareil inconnu : reprends le nom exact donné par bilan_appareils")
-    return ihm.nommer({"ancien": g["nom"] if g["connu"] else None, "nom": a["nouveau_nom"], "v": g["v"],
+    return ihm.nommer({"ancien": g["nom"] if g["connu"] else None, "nom": a["nouveau_nom"], "v": g["v"], "variable": g["variable"],
                        "tableau": a.get("tableau") or g["lieu"]})
 
 

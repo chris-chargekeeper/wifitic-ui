@@ -20,6 +20,7 @@ import urllib.request
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import appareils
 from analyse import MAISON, caler, fr, grille, marches, residu, ressemble, va
 from historique import prix_actuel
 from langues import LANGUES, T, traduire
@@ -297,10 +298,11 @@ def reconnaitre(db, tableau, v, groupes=()):
     """Noms donnés par l'utilisateur qui correspondent, sinon une piste tirée des démarrages passés."""
     mesures = {n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux")}
     notes = []
-    for nom, a, b, c, lieu in db.execute("SELECT nom,p1,p2,p3,tableau FROM appareils"):
-        ici = (lieu or MAISON) == tableau if tableau else lieu not in mesures
-        if ici and (e := ressemble([a, b, c], v, 0.15)) is not None:
-            notes.append((e, nom))
+    for nom, x in appareils.lire(db).items():
+        ici = (x["lieu"] or MAISON) == tableau if tableau else x["lieu"] not in mesures
+        proches = [e for f, _ in x["formes"] if (e := ressemble(f, v, 0.15)) is not None] if ici else []
+        if proches:
+            notes.append((min(proches), nom))
     if notes:
         return [n for _, n in sorted(notes)[:2]], None
     pistes = [(e, g["piste"]) for g in groupes if not g["connu"] and g["tableau"] == tableau and g["nb"] >= 2

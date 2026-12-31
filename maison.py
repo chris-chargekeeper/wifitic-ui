@@ -6,7 +6,7 @@ Chaque kWh est rangé à un seul endroit : la somme de l'arbre et du non répart
 import json
 import re
 
-import corrections
+import appareils
 from analyse import FOND, MAISON, RESTE
 from langues import T
 
@@ -78,7 +78,7 @@ def enregistrer(db, noeuds, rev):
     mesure = lambda n: db.execute("SELECT 1 FROM tableaux WHERE tableau=? LIMIT 1", (n,)).fetchone()
     capteurs = {str(n.get("nom")) for n in noeuds if mesure(str(n.get("nom")))} if isinstance(noeuds, list) else ()
     noeuds = verifier(noeuds, capteurs)
-    connus = {n: t or "" for n, t in db.execute("SELECT nom,tableau FROM appareils")}
+    connus = {n: t or "" for n, t in db.execute(f"SELECT nom,tableau FROM appareils WHERE {appareils.VISIBLE}")}
     anciens = {n["id"]: n["nom"] for n in avant["noeuds"] if n["genre"] == "appareil"}
     par_id, change = {n["id"]: n for n in noeuds}, False
     with db:
@@ -90,7 +90,7 @@ def enregistrer(db, noeuds, rev):
                 if mesure(n["nom"]):
                     raise ValueError("ce nom est déjà utilisé")
                 db.execute("UPDATE appareils SET nom=? WHERE nom=?", (n["nom"], a))
-                corrections.renommer(db, a, n["nom"])
+                appareils.renommer(db, a, n["nom"])
                 connus[n["nom"]], change = connus.pop(a), True
             t = branche(n, par_id)
             t = "" if t == MAISON else t
@@ -120,12 +120,24 @@ def suivre(db, ancien, nom, tableau):
         ecrire(db, noeuds, x["rev"] + 1)
 
 
+def remettre(db, noeud, nom, tableau):
+    """Rend à un appareil sa place d'avant, ou à défaut celle de son tableau."""
+    x = lire(db)
+    ids = {n["id"] for n in x["noeuds"]}
+    if noeud and noeud["parent"] in ids | {None} and len(ids) < MAXI:
+        i = noeud["id"] if noeud["id"] not in ids else next(f"n{k}" for k in range(1, MAXI + 2) if f"n{k}" not in ids)
+        ecrire(db, [*x["noeuds"], {**noeud, "id": i, "nom": nom}], x["rev"] + 1)
+    else:
+        suivre(db, None, nom, tableau)
+
+
 def retirer(db, nom):
-    """Enlève un appareil de l'arbre, s'il y est encore."""
+    """Enlève un appareil de l'arbre, s'il y est encore, et le rend."""
     x = lire(db)
     noeuds = [n for n in x["noeuds"] if n["genre"] != "appareil" or n["nom"] != nom]
     if len(noeuds) < len(x["noeuds"]):
         ecrire(db, noeuds, x["rev"] + 1)
+    return next((n for n in x["noeuds"] if n["genre"] == "appareil" and n["nom"] == nom), None)
 
 
 def repartir(noeuds, r):

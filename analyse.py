@@ -13,6 +13,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import appareils
 import corrections
 import traces
 from langues import Chiffre, T
@@ -23,6 +24,7 @@ VOLT = 230
 PAS = 5             # s, grille d'analyse
 TROU = 90           # s sans mesure : on considère la collecte interrompue
 SEUIL = 300         # VA, plus petite marche retenue
+SUITE = 900         # s, délai au plus entre deux paliers de la même machine
 CHAUFFE = 18        # °C, température extérieure sous laquelle on chauffe
 FOND, RESTE, VOITURE = "Consommation permanente", "Non identifié", "Voiture"
 MAISON = "Maison"   # tableau par défaut d'un appareil
@@ -272,48 +274,100 @@ def ressemble(a, b, tol):
     return ecart / max(pa, pb) if ecart <= max(120, tol * max(pa, pb)) else None
 
 
-def cycles(points):
-    """Associe chaque arrêt au démarrage qui lui ressemble."""
-    ouverts, faits, dernier, bas = [], [], None, {}
+def equilibre(v):
+    """Marche partagée entre les trois phases, comme celle d'un moteur triphasé."""
+    return len(actives(v)) == 3 and min(abs(x) for x in v) >= 0.4 * max(abs(x) for x in v)
 
-    def fermer(o, t, v=None, complet=True):
+
+def cycles(points):
+    """Associe chaque arrêt au démarrage qui lui ressemble.
+
+    Une pompe à chaleur triphasée change de puissance en marche : ses paliers, partis d'un même niveau et retombés
+    ensemble, ne font qu'une utilisation, marquée « variable », à sa puissance moyenne.
+    """
+    ouverts, faits, dernier, cour = [], [], None, None
+
+    class Ouvert(tuple):                            # (début, marche) ; triphasé : aussi son niveau de départ et ce qui passe au-dessus
+        base, somme, nb, manque = None, 0, 0, None
+
+    def fermer(o, t, v=None, complet=True, variable=False):
         moy = [(x - y) / 2 for x, y in zip(o[1], v)] if v else o[1]
-        faits.append({"debut": o[0], "fin": t, "v": moy, "va": sum(moy), "complet": complet,
+        if variable and o.nb:
+            moy = [o.somme / o.nb] * 3
+        faits.append({"debut": o[0], "fin": t, "v": moy, "va": sum(moy), "complet": complet, "variable": variable,
                       "en_cours": False, "kwh": sum(moy) * (t - o[0]) / 3.6e6})
 
+    def retombes(q):
+        """Machines triphasées revenues au niveau d'avant leur démarrage, sur deux phases au moins : l'autre a pu servir ailleurs."""
+        return [o for o in ouverts if o.base and sum(x <= b + max(150, 0.15 * v) for x, b, v in zip(q, o.base, o[1])) >= 2]
+
+    def fermer_reste(t):
+        """Fin du signal : les paliers démarrés à la suite sont ceux d'une seule machine."""
+        prec = tete = None
+        for o in sorted(ouverts, key=lambda o: o[0]):
+            if o.base and prec is not None and o[0] - prec <= SUITE:
+                tete["variable"], prec = True, o[0]
+                continue
+            fermer(o, t, complet=False)
+            faits[-1]["ouvert"] = o
+            if o.base:
+                tete, prec = faits[-1], o[0]
+        for c in faits:
+            o = c.pop("ouvert", None)
+            if o and c["variable"] and o.nb:
+                c["v"] = [o.somme / o.nb] * 3
+                c["va"] = sum(c["v"])
+                c["kwh"] = c["va"] * (t - c["debut"]) / 3.6e6
+
     def suivre():
-        nonlocal dernier
+        nonlocal dernier, cour
         for p in points:
             if p is not None:
-                dernier = p[0]
+                dernier, cour = p[0], p[2] if p[3] else caler(p[1], p[2])      # ampères entiers : le total dit le reste
+                for o in ouverts:
+                    if o.base:                      # la phase la moins chargée ignore ce qui tourne sur une seule
+                        o.somme += max(0, min(x - b for x, b in zip(cour, o.base)))
+                        o.nb += 1
                 if ouverts and p[0] % 30 == 0:
                     controler(p)
             yield p
 
     def controler(p):
         """Ferme un appareil dont l'arrêt a été manqué : le signal est passé sous sa puissance."""
+        finis = retombes(cour)
         for o in ouverts[:]:
-            if any(x > 0 and p[2][i] < 0.7 * x for i, x in enumerate(o[1])):
-                n, t = bas.get(id(o), (0, p[0]))
-                bas[id(o)] = n + 1, t
-                if n >= 3:
-                    ouverts.remove(o)
+            if o in finis if o.base else any(x > 0 and p[2][i] < 0.7 * x for i, x in enumerate(o[1])):
+                n, t = o.manque or (0, p[0])
+                o.manque = n + 1, t
+                if n >= 3 and o in ouverts:
+                    paliers = [x for x in finis if x is not o] if o.base else []
+                    ouverts[:] = [x for x in ouverts if x is not o and x not in paliers]
                     if t - o[0] >= 60:
-                        fermer(o, t, complet=False)
+                        fermer(o, t, complet=False, variable=bool(paliers))
             else:
-                bas.pop(id(o), None)
+                o.manque = None
 
     for m in marches(suivre()):
         if m is None:
-            for o in ouverts:
-                fermer(o, dernier, complet=False)
+            fermer_reste(dernier)
             ouverts = []
             continue
         t, v = m
         if sum(v) > 0:
-            ouverts.append((t, v))
+            o = Ouvert((t, v))
+            if equilibre(v):
+                o.base = [max(0, x - y) for x, y in zip(cour, v)]
+            ouverts.append(o)
             continue
-        notes = [(e, -o[0], o) for o in ouverts if (e := ressemble(o[1], v, 0.2)) is not None]
+        finis = retombes(cour) if equilibre(v) else []
+        if len(finis) > 1:
+            o = min(finis, key=lambda o: o[0])
+            for x in finis:
+                ouverts.remove(x)
+            fermer(o, t, variable=True)
+            continue
+        # Un palier qui baisse n'est pas un arrêt : une machine triphasée doit être retombée, ou s'arrêter juste comme elle a démarré.
+        notes = [(e, -o[0], o) for o in ouverts if (e := ressemble(o[1], v, 0.2)) is not None and (not o.base or o in finis or e < 0.08)]
         if notes:
             o = min(notes)[2]
             ouverts.remove(o)
@@ -327,11 +381,35 @@ def cycles(points):
                     ouverts.remove(o)
                     fermer(o, t)
                 break
-    for o in ouverts:
-        if dernier - o[0] >= 60:
-            fermer(o, dernier, complet=False)
-            faits[-1]["en_cours"] = True
-    return sorted(faits, key=lambda c: c["debut"])
+        else:
+            if finis:                               # partie doucement, coupée à une autre puissance
+                ouverts.remove(finis[0])
+                fermer(finis[0], t, variable=True)
+    ouverts = [o for o in ouverts if dernier - o[0] >= 60]
+    n = len(faits)
+    fermer_reste(dernier)
+    for c in faits[n:]:
+        c["en_cours"] = True
+    return sorted(sans_paliers(faits), key=lambda c: c["debut"])
+
+
+def sans_paliers(faits):
+    """Retire les allers-retours de puissance d'une machine en marche, sauf si un autre appareil démarre ainsi de son côté."""
+    machines = [c for c in faits if c["variable"]]
+    if not machines:
+        return faits
+    dedans = {id(c) for c in faits if equilibre(c["v"]) and any(m is not c and m["debut"] < c["debut"] and c["fin"] <= m["fin"] for m in machines)}
+    seuls = [c for c in faits if id(c) not in dedans and not c["variable"]]
+    return [c for c in faits if id(c) not in dedans or any(ressemble(s["v"], c["v"], 0.15) is not None for s in seuls)]
+
+
+def pareil(forme, c, tol=0.15):
+    """Écart entre un cycle et une signature (phases en VA, puissance variable ou non), ramené à `tol`."""
+    v, variable = forme
+    if not (variable and c.get("variable")):
+        return ressemble(v, c["v"], tol)
+    a, b = sum(v), sum(c["v"])                      # deux marches d'une pompe à chaleur n'ont pas la même moyenne
+    return tol * abs(a - b) / (0.6 * max(a, b)) if actives(v) == actives(c["v"]) and min(a, b) >= 0.4 * max(a, b) else None
 
 
 def correction(c, faites):
@@ -341,9 +419,9 @@ def correction(c, faites):
     return faites[min(notes)[1]] if notes else None
 
 
-def distance(c, v, durees):
+def distance(c, forme, durees):
     """Écart de puissance et de durée (de tant à tant) avec un exemple : 0 pour un jumeau, 1 à la limite de la puissance ou pour une durée double."""
-    e = ressemble(v, c["v"], 0.15)
+    e = pareil(forme, c)
     if e is None:
         return None
     d = c["fin"] - c["debut"]
@@ -361,8 +439,8 @@ class Lecons:
         self.issus = {(k["nom"], n) for k in faites if k["nom"] for n in k["refus"]}     # nommés en corrigeant un autre
         self.de = {id(c): k for c in faits if (k := correction(c, faites))}
         vues = {(k["tableau"], k["debut"]) for k in self.de.values()}
-        exemples = [(self.de[id(c)], c["v"], c["fin"] - c["debut"]) for c in faits if id(c) in self.de and c["complet"]]
-        exemples += [(k, k["v"], k["fin"] - k["debut"]) for k in faites if k["fin"] and (k["tableau"], k["debut"]) not in vues]
+        exemples = [(self.de[id(c)], (c["v"], c.get("variable")), c["fin"] - c["debut"]) for c in faits if id(c) in self.de and c["complet"]]
+        exemples += [(k, (k["v"], False), k["fin"] - k["debut"]) for k in faites if k["fin"] and (k["tableau"], k["debut"]) not in vues]
         for k, v, d in exemples:
             if k["nom"]:
                 self.oui[k["nom"]].append((v, (d, d)))
@@ -372,15 +450,18 @@ class Lecons:
         # Un appareil bien connu ne se vide pas pour une seule correction : si trop d'utilisations ressemblent
         # à celle qui est refusée, rien ne les distingue et la leçon ne vaut que pour elle.
         self.non = {n: L for n, L in self.non.items() if n in connus
-                    and sum(self.jumeau(c, L) and ressemble(connus[n], c["v"], 0.15) is not None for c in libres) <= 3 * len(L)}
+                    and sum(self.jumeau(c, L) and self.proche(n, c) is not None for c in libres) <= 3 * len(L)}
         self.duree = {}
-        for n, v in connus.items():
+        for n in connus:
             ds = [d for _, (d, _) in self.oui.get(n, ())] or [
-                c["fin"] - c["debut"] for c in libres if ressemble(v, c["v"], 0.15) is not None
+                c["fin"] - c["debut"] for c in libres if self.proche(n, c) is not None
                 and not any(self.jumeau(c, L) for m, L in self.oui.items()
                             if m != n and (n in self.non or (m, n) not in self.issus))]
             ds.sort()                               # ses durées habituelles, sans les plus rares
             self.duree[n] = (ds[len(ds) // 10], ds[-1 - len(ds) // 10]) if ds else None
+
+    def proche(self, n, c):
+        return min((e for f in self.connus[n] if (e := pareil(f, c)) is not None), default=None)
 
     def jumeau(self, c, exemples):
         return c["complet"] and any((d := distance(c, *x)) is not None and d < self.JUMEAU for x in exemples)
@@ -388,13 +469,13 @@ class Lecons:
     def candidats(self, c):
         """(écart, nom) des appareils possibles, du plus proche au plus lointain."""
         k, notes = self.de.get(id(c)), []
-        for n, v in self.connus.items():
+        for n, formes in self.connus.items():
             if k and n in k["refus"]:
                 continue
             exemples = self.oui.get(n, [])
             if not k and self.jumeau(c, self.non.get(n, ())) and not self.jumeau(c, exemples):
                 continue
-            ds = [d for x in [(v, self.duree[n]), *exemples] if (d := distance(c, *x)) is not None]
+            ds = [d for x in [*((f, self.duree[n]) for f in formes), *exemples] if (d := distance(c, *x)) is not None]
             if ds:
                 notes.append((min(ds), n))
         notes.sort(key=lambda x: x[0])
@@ -409,10 +490,12 @@ def regrouper(faits, connus, tableau="", limites=None, faites=()):
     """Range les cycles sous un appareil nommé, sinon par signature.
 
     `limites` : instant à partir duquel un appareil n'est plus cherché dans ce signal.
+    `connus` : nom -> signature, ou toutes ses formes [(signature, variable)] quand des doublons sont regroupés.
     `faites` : corrections de l'utilisateur ; elles l'emportent, et apprennent à ne pas refaire la même erreur.
     """
     limites = limites or {}
-    groupes = {nom: {"nom": nom, "v": v, "cycles": [], "connu": True} for nom, v in connus.items()}
+    connus = {n: f if isinstance(f[0], tuple) else [(f, False)] for n, f in connus.items()}
+    groupes = {nom: {"nom": nom, "v": f[0][0], "cycles": [], "connu": True} for nom, f in connus.items()}
     lecons, libres = Lecons(faits, connus, [k for k in faites if k["tableau"] == tableau]), []
     for c in faits:
         k = lecons.de.get(id(c))
@@ -423,12 +506,12 @@ def regrouper(faits, connus, tableau="", limites=None, faites=()):
         (groupes[nom]["cycles"] if nom else libres).append({**c, "doute": autre, "corrige": bool(k)})
     amas = []
     for c in sorted(libres, key=lambda c: c["va"]):
-        g = next((g for g in reversed(amas) if ressemble(g["v"], c["v"], 0.15) is not None), None)
+        g = next((g for g in reversed(amas) if g["variable"] == bool(c.get("variable")) and pareil((g["v"], g["variable"]), c) is not None), None)
         if g is None:
-            amas.append(g := {"nom": "", "v": c["v"], "cycles": [], "connu": False})
+            amas.append(g := {"nom": "", "v": c["v"], "cycles": [], "connu": False, "variable": bool(c.get("variable"))})
         g["cycles"].append(c)
         g["v"] = [statistics.median(x["v"][i] for x in g["cycles"]) for i in range(3)]
-    return [{**g, "tableau": tableau} for g in [*groupes.values(), *amas] if g["cycles"]]
+    return [{"variable": any(c.get("variable") for c in g["cycles"]), **g, "tableau": tableau} for g in [*groupes.values(), *amas] if g["cycles"]]
 
 
 def resumer(g, depuis):
@@ -445,9 +528,12 @@ def resumer(g, depuis):
     pistes, sur, i = traces.deviner(g["v"], g["cycles"], local)
     if est_pac(g["tableau"]) or est_piscine(g["tableau"]):      # le tableau en dit plus que la trace
         pistes, sur = [piste(g["v"], d, g["tableau"])], False
+    elif g["variable"] and len(actives(g["v"])) == 3:
+        pistes, sur = ["pompe à chaleur"], False
     pistes = pistes or [piste(g["v"], d)]
+    indices = traces.expliquer(i, duree) + ([T("change de puissance en marche")] if g["variable"] else [])
     return {**g, "va": sum(g["v"]), "kwh": sum(heures), "nb": len(cs), "heures": heures, "duree": d,
-            "piste": pistes[0], "pistes": pistes, "sur": sur, "indices": traces.expliquer(i, duree), "phases": "+".join(str(i + 1) for i in actives(g["v"]))}
+            "piste": pistes[0], "pistes": pistes, "sur": sur, "indices": indices, "phases": "+".join(str(i + 1) for i in actives(g["v"]))}
 
 
 # Un tableau garde le nom choisi par l'utilisateur, dans sa langue.
@@ -491,8 +577,8 @@ def en_marche(db, maintenant, heures=24):
     fin = int(maintenant) + 1
     debut = fin - heures * 3600
     noms = [n for n, in db.execute("SELECT DISTINCT tableau FROM tableaux WHERE ts>=? AND ts<? ORDER BY tableau", (debut, fin))]
-    declares = [(nom, v, lieu or MAISON) for nom, *v, lieu in db.execute("SELECT nom,p1,p2,p3,tableau FROM appareils")]
-    faites, out = corrections.lire(db), []
+    declares = [(nom, x["formes"], x["lieu"] or MAISON) for nom, x in appareils.lire(db).items()]
+    faites, out = appareils.corrigees(db), []
     for n in ["", *noms]:
         signal = grille(db, debut, fin, n) if n else residu(db, debut, fin, noms) if noms else grille(db, debut, fin)
         faits = [c for c in cycles(signal) if c["en_cours"] and maintenant - c["fin"] <= TROU]
@@ -782,8 +868,8 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     courant = minuit(fin, -jours)
     maison = copy.deepcopy(x["maison"])             # les totaux du Linky sont complétés plus bas
     linky = maison if x["maison"] is x["linky"] else copy.deepcopy(x["linky"])
-    declares = {nom: ([a, b, c], lieu or MAISON) for nom, a, b, c, lieu in db.execute("SELECT nom,p1,p2,p3,tableau FROM appareils")}
-    groupes, faites = [], corrections.lire(db)
+    declares = {nom: (x["formes"], x["lieu"] or MAISON) for nom, x in appareils.lire(db).items()}
+    groupes, faites = [], appareils.corrigees(db)
     for n in noms:
         groupes += regrouper(tabs[n]["cycles"], {a: v for a, (v, lieu) in declares.items() if lieu == n}, n, faites=faites)
 
@@ -905,7 +991,7 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     r["constats"] = constats(r, table, kwh, cout, sessions)
     r["lieux"] = par_lieu(r["postes"], affiches, noms)
     presents = {g["nom"] for g in affiches}
-    r["absents"] = [{"nom": n, "v": v, "lieu": lieu} for n, (v, lieu) in declares.items() if n not in presents]
+    r["absents"] = [{"nom": n, "v": f[0][0], "lieu": lieu} for n, (f, lieu) in declares.items() if n not in presents]
     r["alertes"] = [c["texte"] for c in r["constats"] if c["urgent"]]
     r["bilan"] = bilan(r)
     return r

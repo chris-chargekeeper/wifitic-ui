@@ -45,6 +45,7 @@ from tarifs import tarif
 
 import acces
 import alertes
+import appareils
 import corrections
 import historique
 import imports
@@ -418,7 +419,7 @@ def ouvrir(chemin):
             trou INTEGER, source TEXT);
         CREATE TABLE IF NOT EXISTS liaison(id INTEGER PRIMARY KEY CHECK(id=1), essai INTEGER, vu INTEGER, erreur TEXT, mode TEXT);
     """)
-    historique.ajouter_colonne(db, "appareils", "tableau", "TEXT DEFAULT ''")
+    appareils.creer_colonnes(db, historique.ajouter_colonne)
     historique.ajouter_colonne(db, "liaison", "souscrit", "REAL")
     historique.creer_tables(db)
     corrections.creer_tables(db)
@@ -956,8 +957,11 @@ def veiller(cfg, meteo=True):
 
 # ---------------------------------------------------------------- noms et sessions
 
-def nommer(db, nom, v, tableau="", ancien=None):
-    """Enregistre la signature d'un appareil et le tableau où il est branché (vide : celui de la maison)."""
+def nommer(db, nom, v, tableau="", ancien=None, variable=None):
+    """Enregistre la signature d'un appareil et le tableau où il est branché (vide : celui de la maison).
+
+    `variable` : sa puissance change en marche ; None garde ce qu'on savait.
+    """
     nom, v, tableau = str(nom).strip()[:40], [float(x) for x in v], str(tableau or "").strip()[:40]
     if not nom or len(v) != 3 or not all(0 <= x < 1e5 for x in v) or not any(v):
         raise ValueError("nom ou signature manquant")
@@ -968,9 +972,10 @@ def nommer(db, nom, v, tableau="", ancien=None):
         raise ValueError("ce nom est déjà utilisé")
     with db:
         if ancien:
-            corrections.renommer(db, ancien, nom)
-        db.execute("DELETE FROM appareils WHERE nom=?", (ancien,))
-        db.execute("INSERT INTO appareils(nom,p1,p2,p3,tableau) VALUES(?,?,?,?,?)", (nom, *v, tableau))
+            appareils.renommer(db, ancien, nom)
+        if not db.execute("UPDATE appareils SET nom=?,p1=?,p2=?,p3=?,tableau=?,variable=coalesce(?,variable) WHERE nom=?",
+                          (nom, *v, tableau, variable, ancien)).rowcount:
+            db.execute("INSERT INTO appareils(nom,p1,p2,p3,tableau,variable) VALUES(?,?,?,?,?,?)", (nom, *v, tableau, int(variable or 0)))
 
 
 def date_csv(s):
@@ -1076,15 +1081,15 @@ class Interface:
             vente = historique.revente(db)
             noeuds = {n["id"]: n for n in maison.lire(db)["noeuds"]}
             places = [n for n in noeuds.values() if n["genre"] == "appareil"]
-            faites = corrections.lire(db)[:30]
+            faites, doubles = appareils.corrigees(db)[:30], appareils.doublons(db)
         champs = ("jours", "postes", "par_jour", "variations", "climat", "constats", "bilan", "fond", "nb", "exact", "prix", "tableaux",
                   "lieux", "absents", "energie", "pointe", "periodes")
         r = {**r, "energie": r["energie"] and {**r["energie"], "vendu": r["energie"]["injecte"] * vente if vente else None}}
-        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "corrections": faites, "ranges": [n["nom"] for n in places],
+        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "corrections": faites, "doublons": doubles, "ranges": [n["nom"] for n in places],
                 "places": {n["nom"]: maison.branche(n, noeuds) for n in places},
                 "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
-                "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "pistes", "sur", "indices", "v")}
+                "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "pistes", "sur", "indices", "v", "variable")}
                             | {"usages": [usage(g["tableau"], g, c) for c in sorted(g["cycles"], key=lambda c: -c["debut"])[:30] if c["fin"] > r["debut"]]}
                             for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:30]]}
 
@@ -1178,7 +1183,7 @@ class Interface:
 
     def nommer(self, d):
         with self.base() as db:
-            nommer(db, d["nom"], d["v"], d.get("tableau"), d.get("ancien"))
+            nommer(db, d["nom"], d["v"], d.get("tableau"), d.get("ancien"), None if d.get("variable") is None else int(bool(d["variable"])))
             maison.suivre(db, d.get("ancien"), d["nom"], str(d.get("tableau") or "").strip()[:40])
         return self.oublier_analyse()
 
@@ -1245,15 +1250,12 @@ class Interface:
             c = self.utilisation(tableau, debut, affiche)
             if not c:
                 raise ValueError("cette utilisation a changé entre-temps, recharge la page")
-            connus = {n: lieu or MAISON for n, lieu in db.execute("SELECT nom,tableau FROM appareils")}
+            connus = {n: x["lieu"] or MAISON for n, x in appareils.lire(db).items()}
             nom, cree = next((n for n in connus if n.casefold() == nom.casefold()), nom), 0
             if nom in connus:
-                lieu = connus[nom]
-                mesure = db.execute("SELECT 1 FROM tableaux WHERE tableau=? LIMIT 1", (lieu,)).fetchone()
-                if lieu != tableau if tableau else mesure:
-                    raise ValueError(T("« {0} » est branché sur un autre tableau", nom))
+                self.meme_signal(db, nom, connus[nom], tableau)
             elif nom:
-                nommer(db, nom, c["v"], tableau)
+                nommer(db, nom, c["v"], tableau, variable=int(c["variable"]))
                 rev = maison.lire(db)["rev"]
                 maison.suivre(db, None, nom, tableau)
                 cree = 1 + (maison.lire(db)["rev"] != rev)
@@ -1267,6 +1269,41 @@ class Interface:
         return self.oublier_analyse()
 
     @staticmethod
+    def meme_signal(db, nom, lieu, tableau):
+        """Un appareil d'un tableau équipé d'un capteur ne se cherche que dans le signal de ce capteur."""
+        mesure = db.execute("SELECT 1 FROM tableaux WHERE tableau=? LIMIT 1", (lieu,)).fetchone()
+        if (lieu if mesure else "") != tableau:
+            raise ValueError(T("« {0} » est branché sur un autre tableau", nom))
+
+    def fusionner(self, d):
+        """« C'est le même appareil » : `nom` (ou la signature `v` d'un inconnu) rejoint `avec`. `separer` défait."""
+        with self.base() as db:
+            if d.get("separer"):
+                with db:
+                    seul = appareils.separer(db, str(d["separer"]))
+                if seul:
+                    with db:
+                        maison.remettre(db, seul[1], str(d["separer"]), seul[0])
+                return self.oublier_analyse()
+            connus, avec, nom = appareils.lire(db), str(d["avec"]), d.get("nom")
+            if avec not in connus or nom and nom not in connus or nom == avec:
+                raise ValueError("cet appareil a changé entre-temps, recharge la page")
+            lieu = connus[avec]["lieu"] or MAISON
+            if nom:
+                sien = connus[nom]["lieu"] or MAISON
+                self.meme_signal(db, avec, lieu, sien if db.execute("SELECT 1 FROM tableaux WHERE tableau=? LIMIT 1", (sien,)).fetchone() else "")
+                with db:
+                    appareils.absorber(db, nom, avec, maison.retirer(db, nom))
+            else:
+                v = [float(x) for x in d["v"]]
+                if len(v) != 3 or not all(0 <= x < 1e5 for x in v) or not any(v):
+                    raise ValueError("nom ou signature manquant")
+                self.meme_signal(db, avec, lieu, str(d.get("tableau") or ""))
+                with db:
+                    appareils.absorber_inconnu(db, avec, v, bool(d.get("variable")))
+        return self.oublier_analyse()
+
+    @staticmethod
     def defaire(db, tableau, debut):
         """Retire une correction, et l'appareil qui n'était né que d'elle."""
         if seul := corrections.retirer(db, tableau, debut):
@@ -1276,8 +1313,7 @@ class Interface:
 
     def oublier(self, d):
         with self.base() as db, db:
-            db.execute("DELETE FROM appareils WHERE nom=?", (d["nom"],))
-            corrections.renommer(db, d["nom"], "")
+            appareils.oublier(db, d["nom"])
         return self.oublier_analyse()
 
     def identifier(self, d):
@@ -1668,7 +1704,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
                     return self.refus("fichier vide ou de plus de 30 Mo")
                 octets, choix = self.rfile.read(taille), {k: v[0] for k, v in parse_qs(u.query).items()}
                 return self.traiter(lambda: ihm.importer(octets, choix or None))
-            actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/corriger": ihm.corriger, "/api/identifier": ihm.identifier,
+            actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/corriger": ihm.corriger, "/api/fusionner": ihm.fusionner, "/api/identifier": ihm.identifier,
                        "/api/saisir": ihm.saisir, "/api/cle": ihm.changer_cle,
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
                        "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes, "/api/maison": ihm.ranger}

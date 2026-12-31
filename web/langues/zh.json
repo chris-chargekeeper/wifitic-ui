@@ -988,7 +988,22 @@
 "Pas {0}": "不是{0}",
 "Dernières utilisations": "最近使用",
 "cette utilisation a changé entre-temps, recharge la page": "这次使用记录已发生变化，请刷新页面",
-"« {0} » est branché sur un autre tableau": "“{0}”接在另一个配电箱上"
+"« {0} » est branché sur un autre tableau": "“{0}”接在另一个配电箱上",
+"Vu": "出现时间",
+"Regroupe {0} fiches": "合并了 {0} 张卡片",
+"Un doute ?": "不确定？",
+"Pas sûr de ce que c'est ?": "不确定这是什么？",
+"Allume puis éteins l'appareil : en deux minutes, tu sais si c'est bien lui.": "打开再关闭电器：两分钟就能知道是不是它。",
+"Lancer l'identification": "开始识别",
+"C'est le même appareil que…": "它和这个是同一电器…",
+"Les deux fiches n'en feront plus qu'une. Tu pourras les séparer.": "两张卡片将合并为一张，之后可以再分开。",
+"Fiches regroupées ici": "合并在此的卡片",
+"Séparer": "分开",
+"C'est bien lui : même signal que sur sa fiche.": "就是它：信号与卡片上的一致。",
+"Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "与卡片不符：卡片显示 {0}，{1}。保存即可更正。",
+"cet appareil a changé entre-temps, recharge la page": "该电器已发生变化，请刷新页面",
+"cet appareil n'est plus regroupé, recharge la page": "该电器已不再合并，请刷新页面",
+"change de puissance en marche": "运行时功率会变化"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

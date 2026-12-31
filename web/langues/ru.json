@@ -988,7 +988,22 @@
 "Pas {0}": "Не {0}",
 "Dernières utilisations": "Последние включения",
 "cette utilisation a changé entre-temps, recharge la page": "это включение тем временем изменилось, обнови страницу",
-"« {0} » est branché sur un autre tableau": "«{0}» подключён к другому щитку"
+"« {0} » est branché sur un autre tableau": "«{0}» подключён к другому щитку",
+"Vu": "Замечен",
+"Regroupe {0} fiches": "Объединяет карточки: {0}",
+"Un doute ?": "Есть сомнения?",
+"Pas sûr de ce que c'est ?": "Не знаешь, что это?",
+"Allume puis éteins l'appareil : en deux minutes, tu sais si c'est bien lui.": "Включи и выключи прибор: через две минуты узнаешь, он ли это.",
+"Lancer l'identification": "Начать определение",
+"C'est le même appareil que…": "Это тот же прибор, что и…",
+"Les deux fiches n'en feront plus qu'une. Tu pourras les séparer.": "Две карточки станут одной. Потом их можно разделить.",
+"Fiches regroupées ici": "Объединённые карточки",
+"Séparer": "Разделить",
+"C'est bien lui : même signal que sur sa fiche.": "Это он: сигнал тот же, что в карточке.",
+"Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "Это не совпадает с карточкой: там указано {0}, {1}. Сохрани, чтобы исправить.",
+"cet appareil a changé entre-temps, recharge la page": "этот прибор тем временем изменился, обнови страницу",
+"cet appareil n'est plus regroupé, recharge la page": "этот прибор больше не объединён, обнови страницу",
+"change de puissance en marche": "меняет мощность во время работы"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

@@ -988,7 +988,22 @@
 "Pas {0}": "Not {0}",
 "Dernières utilisations": "Latest uses",
 "cette utilisation a changé entre-temps, recharge la page": "this use has changed in the meantime, reload the page",
-"« {0} » est branché sur un autre tableau": "“{0}” is connected to another panel"
+"« {0} » est branché sur un autre tableau": "“{0}” is connected to another panel",
+"Vu": "Seen",
+"Regroupe {0} fiches": "Combines {0} cards",
+"Un doute ?": "Not sure?",
+"Pas sûr de ce que c'est ?": "Not sure what it is?",
+"Allume puis éteins l'appareil : en deux minutes, tu sais si c'est bien lui.": "Turn the appliance on, then off: in two minutes you'll know whether it's the right one.",
+"Lancer l'identification": "Start identification",
+"C'est le même appareil que…": "It's the same appliance as…",
+"Les deux fiches n'en feront plus qu'une. Tu pourras les séparer.": "The two cards will become one. You can separate them later.",
+"Fiches regroupées ici": "Cards combined here",
+"Séparer": "Separate",
+"C'est bien lui : même signal que sur sa fiche.": "That's the one: same signal as on its card.",
+"Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "This doesn't match its card, which says {0}, {1}. Save to correct it.",
+"cet appareil a changé entre-temps, recharge la page": "this appliance has changed in the meantime, reload the page",
+"cet appareil n'est plus regroupé, recharge la page": "this appliance is no longer combined, reload the page",
+"change de puissance en marche": "changes power while running"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

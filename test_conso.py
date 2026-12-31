@@ -1264,6 +1264,76 @@ class Corrections(unittest.TestCase):
             ihm.corriger({"tableau": "", "debut": k["debut"], "annuler": True})
         self.assertEqual((nb(), ihm.etat(2)["corrections"]), ({"Lave-vaisselle": 3}, []))
 
+    def test_machine_a_puissance_variable(self):
+        """Une pompe à chaleur monte par paliers puis s'arrête d'un coup : une seule utilisation, même avec un four et une pompe autour."""
+        for exact in (True, False):
+            points = []
+            for t in range(0, 7200, 5):
+                ph = [230 + (t // 5 % 3) * 8] * 3
+                if 1200 <= t < 4200:
+                    n = 650 if t < 1500 else 1000 if t < 2400 else 700 if t < 3000 else 1050
+                    ph = [p + n for p in ph]
+                if 5400 <= t < 5450 or 2600 <= t < 2650:
+                    ph = [p + 600 for p in ph]                      # la pompe, seule puis pendant la machine
+                if 2000 <= t < 3500:
+                    ph[2] += 2600
+                points.append((t, sum(ph), tuple(ph if exact else [p // 230 * 230 for p in ph]), exact, sum(ph)))
+            cs = analyse.cycles(iter(points))
+            m = [c for c in cs if c["variable"]]
+            self.assertEqual([(c["debut"], c["fin"], c["en_cours"]) for c in m], [(1200, 4200, False)], exact)
+            self.assertAlmostEqual(m[0]["va"], 3 * 900, delta=300)
+            four = [c for c in cs if analyse.actives(c["v"]) == (2,)]
+            self.assertEqual([(c["debut"], c["fin"]) for c in four], [(2000, 3500)])
+            self.assertEqual([c["debut"] for c in cs if c["fin"] - c["debut"] == 50 and c["debut"] > 5000], [5400])
+            en_route = analyse.cycles(iter([p for p in points if p[0] < 1800]))
+            self.assertEqual([(c["debut"], c["en_cours"]) for c in en_route], [(1200, True)])
+        # Deux marches de puissance moyenne différente restent la même machine.
+        a, b = ({**self.c(d, 60, w), "v": [w / 3] * 3, "variable": True} for d, w in ((0, 2100), (9000, 3000)))
+        r, _ = self.ranger([a, b], {"PAC": [([700] * 3, True)]})
+        self.assertEqual(r, {"PAC": [0, 9000]})
+        self.assertEqual(set(self.ranger([a, b], {"PAC": [700] * 3})[0]), {"PAC", "?"})
+
+    def test_doublons(self):
+        """« C'est le même appareil » : une seule fiche, puis chacun retrouve la sienne."""
+        fin = int(time.time()) // 5 * 5
+        self.remplir(fin)
+        with self.db:
+            self.db.execute("UPDATE mesures SET total=total-700, p3=p3-700 WHERE ts BETWEEN ? AND ?", (fin - 3 * H, fin - 3 * H + 1199))
+            foyer.ecrire(self.db, [{"id": "n1", "parent": None, "genre": "tableau", "nom": "Maison", "capteur": None},
+                                   {"id": "n2", "parent": "n1", "genre": "piece", "nom": "Cuisine", "capteur": None},
+                                   {"id": "n3", "parent": "n2", "genre": "appareil", "nom": "Bouilloire", "capteur": None}], 1)
+        conso.nommer(self.db, "Four", [0, 0, 2000])
+        ihm = conso.Interface(self.cfg)
+        nb = lambda: {(g["nom"] if g["connu"] else "?"): g["nb"] for g in ihm.etat(2)["groupes"]}
+        self.assertEqual(nb(), {"Four": 2, "?": 1})
+        g = next(g for g in ihm.etat(2)["groupes"] if not g["connu"])
+        ihm.fusionner({"v": g["v"], "tableau": "", "avec": "Four"})
+        self.assertEqual(nb(), {"Four": 3})
+        d = ihm.etat(2)["doublons"]
+        self.assertEqual([(x["avec"], x["anonyme"]) for x in d], [("Four", True)])
+        ihm.fusionner({"separer": d[0]["nom"]})
+        self.assertEqual((nb(), ihm.etat(2)["doublons"]), ({"Four": 2, "?": 1}, []))
+        # Deux appareils nommés : la maison n'en montre plus qu'un, puis le remet dans sa pièce.
+        avant = foyer.lire(self.db)["noeuds"]
+        ihm.nommer({"nom": "Bouilloire", "v": g["v"]})
+        ihm.fusionner({"nom": "Bouilloire", "avec": "Four"})
+        self.assertEqual((nb(), ihm.etat(2)["absents"]), ({"Four": 3}, []))
+        self.assertNotIn("Bouilloire", [n["nom"] for n in foyer.lire(self.db)["noeuds"]])
+        ihm.nommer({"nom": "Grand four", "ancien": "Four", "v": [0, 0, 2000]})
+        self.assertEqual(nb(), {"Grand four": 3})
+        self.assertEqual(alertes.reconnaitre(self.db, "", g["v"])[0], ["Grand four"])
+        ihm.fusionner({"separer": "Bouilloire"})
+        self.assertEqual(nb(), {"Grand four": 2, "Bouilloire": 1})
+        places = lambda L: [(n["nom"], n["parent"]) for n in L if n["nom"] != "Grand four"]
+        self.assertEqual(places(foyer.lire(self.db)["noeuds"]), places(avant))
+        # Oublier l'appareil principal rend sa liberté au doublon nommé.
+        ihm.fusionner({"nom": "Bouilloire", "avec": "Grand four"})
+        ihm.oublier({"nom": "Grand four"})
+        self.assertEqual(nb(), {"Bouilloire": 1, "?": 2})
+        for x in ({"avec": "Absent", "nom": "Bouilloire"}, {"avec": "Bouilloire", "nom": "Bouilloire"}, {"avec": "Bouilloire", "v": [0, 0, 0]}, {"separer": "Bouilloire"}):
+            with self.assertRaises(ValueError):
+                ihm.fusionner(x)
+
     def test_refus_clairs(self):
         fin = int(time.time()) // 5 * 5
         self.remplir(fin)

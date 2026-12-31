@@ -988,7 +988,22 @@
 "Pas {0}": "No era {0}",
 "Dernières utilisations": "Últimos usos",
 "cette utilisation a changé entre-temps, recharge la page": "este uso ha cambiado entretanto, recarga la página",
-"« {0} » est branché sur un autre tableau": "«{0}» está conectado a otro cuadro"
+"« {0} » est branché sur un autre tableau": "«{0}» está conectado a otro cuadro",
+"Vu": "Visto",
+"Regroupe {0} fiches": "Agrupa {0} fichas",
+"Un doute ?": "¿Dudas?",
+"Pas sûr de ce que c'est ?": "¿No sabes qué es?",
+"Allume puis éteins l'appareil : en deux minutes, tu sais si c'est bien lui.": "Enciende y apaga el aparato: en dos minutos sabrás si es ese.",
+"Lancer l'identification": "Iniciar la identificación",
+"C'est le même appareil que…": "Es el mismo aparato que…",
+"Les deux fiches n'en feront plus qu'une. Tu pourras les séparer.": "Las dos fichas serán una sola. Podrás separarlas.",
+"Fiches regroupées ici": "Fichas agrupadas aquí",
+"Séparer": "Separar",
+"C'est bien lui : même signal que sur sa fiche.": "Es ese: la misma señal que en su ficha.",
+"Ce n'est pas ce que dit sa fiche : elle indique {0}, {1}. Enregistre pour la corriger.": "No coincide con su ficha, que indica {0}, {1}. Guarda para corregirla.",
+"cet appareil a changé entre-temps, recharge la page": "este aparato ha cambiado entretanto, recarga la página",
+"cet appareil n'est plus regroupé, recharge la page": "este aparato ya no está agrupado, recarga la página",
+"change de puissance en marche": "cambia de potencia en marcha"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",
