@@ -1057,7 +1057,15 @@
 "Les mesures arrivent, mais la base de données ne peut pas être écrite.": "Die Messwerte kommen an, aber die Datenbank kann nicht beschrieben werden.",
 "Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "Prüfe, ob auf der Festplatte noch Platz ist. Die Aufzeichnung läuft von selbst weiter, sobald es geht.",
 "la recherche de communes ne répond pas, réessaie dans quelques minutes": "die Ortssuche antwortet nicht, versuche es in ein paar Minuten noch einmal",
-"une erreur imprévue est survenue, réessaie dans un instant": "ein unerwarteter Fehler ist aufgetreten, versuche es gleich noch einmal"
+"une erreur imprévue est survenue, réessaie dans un instant": "ein unerwarteter Fehler ist aufgetreten, versuche es gleich noch einmal",
+"Ce qu'il te coûte": "Was es dich kostet",
+"Par an": "Pro Jahr",
+"Au prix de ton contrat, hors abonnement, si tu continues à ce rythme. Un appareil surtout utilisé l'hiver ou l'été n'a pas le même coût toute l'année.": "Zu den Preisen deines Vertrags, ohne Grundpreis, wenn du so weitermachst. Ein Gerät, das vor allem im Winter oder Sommer läuft, kostet nicht das ganze Jahr gleich viel.",
+"Au prix de ton contrat, hors abonnement. Le coût par mois et par an s'affichera après une semaine de mesures.": "Zu den Preisen deines Vertrags, ohne Grundpreis. Die Kosten pro Monat und Jahr erscheinen nach einer Woche Messungen.",
+"<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> pro Monat, <b>{1}</b> pro Jahr",
+"depuis le {0}": "seit {0}",
+"« {0} » est le premier poste : {1} % du coût.": "„{0}“ ist der größte Posten: {1} % der Kosten.",
+"en marche depuis {0}": "läuft seit {0}"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",
@@ -1078,9 +1086,9 @@
 "filtration": "Poolfilter",
 "PAC piscine": "Pool-Wärmepumpe",
 "plancha ou traitement": "Plancha oder Wasserpflege",
-"charge de voiture": "Autoladung",
+"borne de recharge": "Ladestation",
 "moteur triphasé, comme un forage": "Drehstrommotor, z. B. Brunnenpumpe",
-"charge de voiture ou gros chauffage": "Autoladung oder große Heizung",
+"borne de recharge ou gros chauffage": "Ladestation oder große Heizung",
 "chauffage, clim ou ballon": "Heizung, Klima oder Boiler",
 "pompe ou clim": "Pumpe oder Klima",
 "four, plaque ou machine": "Backofen, Kochfeld oder Maschine",

@@ -1057,7 +1057,15 @@
 "Les mesures arrivent, mais la base de données ne peut pas être écrite.": "As medições chegam, mas não é possível escrever na base de dados.",
 "Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "Verifica se ainda há espaço no disco. A gravação recomeça sozinha assim que for possível.",
 "la recherche de communes ne répond pas, réessaie dans quelques minutes": "a pesquisa de localidades não responde, tenta de novo dentro de alguns minutos",
-"une erreur imprévue est survenue, réessaie dans un instant": "ocorreu um erro inesperado, tenta de novo daqui a pouco"
+"une erreur imprévue est survenue, réessaie dans un instant": "ocorreu um erro inesperado, tenta de novo daqui a pouco",
+"Ce qu'il te coûte": "Quanto te custa",
+"Par an": "Por ano",
+"Au prix de ton contrat, hors abonnement, si tu continues à ce rythme. Un appareil surtout utilisé l'hiver ou l'été n'a pas le même coût toute l'année.": "Ao preço do teu contrato, sem a parte fixa, se continuares a este ritmo. Um aparelho usado sobretudo no inverno ou no verão não custa o mesmo o ano todo.",
+"Au prix de ton contrat, hors abonnement. Le coût par mois et par an s'affichera après une semaine de mesures.": "Ao preço do teu contrato, sem a parte fixa. O custo por mês e por ano aparecerá após uma semana de medições.",
+"<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> por mês, <b>{1}</b> por ano",
+"depuis le {0}": "desde {0}",
+"« {0} » est le premier poste : {1} % du coût.": "«{0}» é a primeira parcela: {1} % do custo.",
+"en marche depuis {0}": "ligado há {0}"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",
@@ -1078,9 +1086,9 @@
 "filtration": "filtragem",
 "PAC piscine": "bomba de calor da piscina",
 "plancha ou traitement": "plancha ou tratamento",
-"charge de voiture": "carregamento do carro",
+"borne de recharge": "carregador do carro",
 "moteur triphasé, comme un forage": "motor trifásico, como um furo",
-"charge de voiture ou gros chauffage": "carregamento do carro ou aquecimento potente",
+"borne de recharge ou gros chauffage": "carregador do carro ou aquecimento potente",
 "chauffage, clim ou ballon": "aquecimento, AC ou termoacumulador",
 "pompe ou clim": "bomba ou AC",
 "four, plaque ou machine": "forno, placa ou máquina",

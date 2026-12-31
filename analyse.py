@@ -28,6 +28,7 @@ TROU = 90           # s sans mesure : on considère la collecte interrompue
 SEUIL = 300         # VA, plus petite marche retenue
 SUITE = 900         # s, délai au plus entre deux paliers de la même machine
 CHAUFFE = 18        # °C, température extérieure sous laquelle on chauffe
+RECUL = 8           # jours de mesures, premier et dernier compris, avant de parler d'un coût par mois
 FOND, RESTE, VOITURE = "Consommation permanente", "Non identifié", "Voiture"
 MAISON = "Maison"   # tableau par défaut d'un appareil
 
@@ -560,7 +561,9 @@ def resumer(g, depuis, faits=(), deduits=None, exclus=()):
     if est_pac(g["tableau"]) or est_piscine(g["tableau"]):      # le tableau en dit plus que la trace
         pistes, sur = [piste(g["v"], d, g["tableau"])], False
     elif g["variable"] and len(actives(g["v"])) == 3 and "pompe à chaleur" not in non:
-        pistes, sur = ["pompe à chaleur"], False
+        # Une borne pilotée change aussi de puissance selon le reste de la maison.
+        pistes = [p for p in pistes if p in ("pompe à chaleur", "borne de recharge")] or ["pompe à chaleur"]
+        sur = sur and pistes == ["borne de recharge"]
     pistes = pistes or ([] if non else [piste(g["v"], d)])      # une famille vague pourrait nommer ce qui vient d'être écarté
     indices = traces.expliquer(i, duree) + ([T("change de puissance en marche")] if g["variable"] else [])
     return {**g, "va": sum(g["v"]), "kwh": sum(heures), "nb": len(cs), "heures": heures, "duree": d,
@@ -588,9 +591,9 @@ def piste(v, duree, tableau=""):
     if est_piscine(tableau):
         return "filtration" if va < 1500 and duree >= 3600 else "PAC piscine" if duree >= 3600 else "plancha ou traitement"
     if len(ph) == 3:
-        return "charge de voiture" if va >= 6000 and duree >= 1800 else "moteur triphasé, comme un forage"
+        return "borne de recharge" if va >= 3000 and duree >= 1800 else "moteur triphasé, comme un forage"
     if va >= 3000 and duree >= 3600:
-        return "charge de voiture ou gros chauffage"
+        return "borne de recharge ou gros chauffage"
     if duree >= 3600:
         return "chauffage, clim ou ballon" if va >= 1000 else "pompe ou clim"
     return "four, plaque ou machine" if va >= 1500 else "pompe ou petit électroménager"
@@ -1231,8 +1234,8 @@ def bilan(r):
         return []
     p = vrais[0]
     part = fr(p["part"] * 100, 0)
-    out = [T("« {0} » est le premier poste : {1} % du coût, soit {2} € par mois à ce rythme.",
-             avec_piste(p), part, fr(p["cout"] / max(1, len(r["jours"])) * 30, 0)) if r["prix"]
+    out = [(T("« {0} » est le premier poste : {1} % du coût, soit {2} € par mois à ce rythme.", avec_piste(p), part, fr(p["cout"] / len(r["jours"]) * 30, 0))
+            if len(r["jours"]) >= RECUL else T("« {0} » est le premier poste : {1} % du coût.", avec_piste(p), part)) if r["prix"]
            else T("« {0} » est le premier poste : {1} % de la consommation.", avec_piste(p), part)]
     if r["variations"]:
         v = r["variations"]["postes"][0]

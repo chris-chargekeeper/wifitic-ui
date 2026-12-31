@@ -1057,7 +1057,15 @@
 "Les mesures arrivent, mais la base de données ne peut pas être écrite.": "Измерения приходят, но записать их в базу данных не получается.",
 "Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "Проверь, осталось ли место на диске. Запись возобновится сама, как только это станет возможно.",
 "la recherche de communes ne répond pas, réessaie dans quelques minutes": "поиск населённых пунктов не отвечает, попробуй через несколько минут",
-"une erreur imprévue est survenue, réessaie dans un instant": "произошла непредвиденная ошибка, попробуй ещё раз чуть позже"
+"une erreur imprévue est survenue, réessaie dans un instant": "произошла непредвиденная ошибка, попробуй ещё раз чуть позже",
+"Ce qu'il te coûte": "Во что он тебе обходится",
+"Par an": "В год",
+"Au prix de ton contrat, hors abonnement, si tu continues à ce rythme. Un appareil surtout utilisé l'hiver ou l'été n'a pas le même coût toute l'année.": "По ценам твоего договора, без абонентской платы, если продолжать в том же темпе. Прибор, который работает в основном зимой или летом, стоит неодинаково в течение года.",
+"Au prix de ton contrat, hors abonnement. Le coût par mois et par an s'affichera après une semaine de mesures.": "По ценам твоего договора, без абонентской платы. Стоимость в месяц и в год появится через неделю измерений.",
+"<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> в месяц, <b>{1}</b> в год",
+"depuis le {0}": "с {0}",
+"« {0} » est le premier poste : {1} % du coût.": "«{0}» на первом месте: {1} % расходов.",
+"en marche depuis {0}": "работает уже {0}"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",
@@ -1078,9 +1086,9 @@
 "filtration": "фильтрация",
 "PAC piscine": "тепловой насос бассейна",
 "plancha ou traitement": "планча или обработка воды",
-"charge de voiture": "зарядка машины",
+"borne de recharge": "зарядная станция",
 "moteur triphasé, comme un forage": "трёхфазный двигатель, например скважинный насос",
-"charge de voiture ou gros chauffage": "зарядка машины или мощный обогрев",
+"borne de recharge ou gros chauffage": "зарядная станция или мощный обогрев",
 "chauffage, clim ou ballon": "отопление, кондиционер или водонагреватель",
 "pompe ou clim": "насос или кондиционер",
 "four, plaque ou machine": "духовка, плита или техника",

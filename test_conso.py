@@ -733,22 +733,6 @@ class Attaques(unittest.TestCase):
             codes.append(r.exception.code)
         self.assertEqual(codes, [403] * 5 + [429] * 2)
 
-    def test_essais_comptes_par_abonne(self):
-        for a, b in (("2a01:e0a:1:2::1", "2a01:e0a:1:2:ffff::9"), ("::ffff:9.9.9.9", "9.9.9.9")):
-            self.assertEqual(acces.origine(a), acces.origine(b))
-        self.assertNotEqual(acces.origine("2a01:e0a:1:2::1"), acces.origine("2a01:e0a:1:3::1"))
-        self.assertNotEqual(acces.origine("9.9.9.9"), acces.origine("9.9.9.8"))
-        self.assertEqual(acces.origine("?"), "?")
-        with patch.object(acces, "TOURS", 1000):
-            acces.definir(self.cfg, Acces.MOT)
-        garde = acces.Garde(self.cfg)
-        codes = []
-        for k in range(1, 8):
-            with self.assertRaises(acces.Refus) as r:
-                garde.controler("faux", f"2a01:e0a:1:2::{k}")
-            codes.append(r.exception.code)
-        self.assertEqual(codes, [403] * 5 + [429] * 2)
-
     def test_trames_hostiles(self):
         for v in ("NaN", "1e999", "-Infinity", "9" * 400):
             with self.assertRaises(ValueError):
@@ -927,139 +911,6 @@ class Solidite(unittest.TestCase):
         x["noeuds"][2]["nom"], x["noeuds"][1]["nom"] = "Four", "Plaque"     # l'un libère le nom que l'autre prend
         foyer.enregistrer(self.db, x["noeuds"], x["rev"])
         self.assertEqual(set(conso.appareils.lire(self.db)), {"Plaque", "Four"})
-
-
-class Solidite(unittest.TestCase):
-    """Une panne passagère ne doit ni arrêter un fil, ni couper la page, ni remplir la mémoire."""
-
-    def setUp(self):
-        d = tempfile.TemporaryDirectory()
-        self.addCleanup(d.cleanup)
-        self.cfg = {**conso.DEFAUT, "base": str(Path(d.name) / "s.db"), "hote": "192.168.1.9", "intervalle_s": 0}
-        self.db = conso.ouvrir(self.cfg["base"])
-        self.addCleanup(self.db.close)
-        self.ihm = conso.Interface(self.cfg)
-        muet = contextlib.redirect_stdout(io.StringIO())
-        muet.__enter__()
-        self.addCleanup(muet.__exit__, None, None, None)
-
-    def allume(self, heures):
-        """1 500 VA sans arrêt depuis tant d'heures, sur la phase 1."""
-        t = int(time.time()) // 5 * 5
-        L = [(x, 300 + v, 100 + v, 100, 100) for x in range(t - heures * H - 86400, t, 30) for v in [1500 * (x >= t - heures * H)]]
-        with self.db:
-            self.db.executemany("INSERT INTO mesures(ts,total,p1,p2,p3,exact) VALUES(?,?,?,?,?,1)", L)
-        return t
-
-    def panne(self):
-        return self.db.execute("SELECT erreur FROM liaison").fetchone()[0]
-
-    def test_base_occupee_un_instant(self):
-        occupee, trame = sqlite3.OperationalError("database is locked"), {"Etat": "ok", "phases": [{"app": 500}]}
-        with patch.object(conso, "interroger", return_value=trame), patch.object(conso.Reglage, "attendre"):
-            with patch.object(conso, "enregistrer", side_effect=occupee):
-                conso.collecter(self.cfg, 1)
-            self.assertEqual(self.panne(), "base")
-            with patch.object(conso, "enregistrer", side_effect=occupee), patch.object(conso, "battre", side_effect=occupee):
-                conso.collecter(self.cfg, 2)                # l'état non plus ne peut pas s'écrire : la boucle continue
-            conso.collecter(self.cfg, 1)
-        self.assertIsNone(self.panne())
-        self.assertEqual(self.db.execute("SELECT count(*) FROM mesures").fetchone()[0], 1)
-        for e, attendu in ((http.client.IncompleteRead(b""), "injoignable"), (TypeError("x"), "tic"), (TimeoutError(), "injoignable")):
-            with patch.object(conso, "interroger", side_effect=e), patch.object(conso.Reglage, "attendre"):
-                conso.collecter(self.cfg, 1)
-            self.assertEqual(self.panne(), attendu)
-        self.assertEqual(conso.etat_liaison((1000, 500, "base"), 1000)[1], "Enregistrement impossible")
-
-    def test_erreur_imprevue(self):
-        srv = conso.creer_serveur(self.ihm, "127.0.0.1", 0)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        self.addCleanup(srv.server_close)
-        self.addCleanup(srv.shutdown)
-
-        def envoyer(chemin, corps, genre="application/json", **e):
-            c = http.client.HTTPConnection("127.0.0.1", srv.server_port, timeout=20)
-            self.addCleanup(c.close)
-            c.request("POST", chemin, corps, {"Content-Type": genre, **e})
-            r = c.getresponse()
-            return r.status, r.read().decode()
-        code, texte = envoyer("/api/importer", b'Date;kWh\n01/01/2026;"' + b"x" * 140_000, "application/octet-stream")
-        self.assertEqual(code, 400)
-        self.assertIn("abîmé", texte)
-        with contextlib.redirect_stderr(io.StringIO()) as journal:
-            code, texte = envoyer("/api/oublier", '{"nom":{"a":1}}', **{"X-Langue": "en"})
-            self.assertEqual((code, "unexpected" in texte), (500, True))
-            cle = outils.changer_cle(self.cfg, "lecture")
-            for f, attendu in (({"name": "etat_wifitic"}, "Erreur imprévue"), ([1], "erreur imprévue")):
-                with patch.object(self.ihm, "direct", side_effect=sqlite3.OperationalError("disk I/O error")):
-                    code, texte = envoyer("/mcp", json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": f}), Authorization="Bearer " + cle)
-                self.assertEqual(code, 200)
-                self.assertIn(attendu, json.dumps(json.loads(texte), ensure_ascii=False))
-                self.assertNotIn("disk", texte)
-        self.assertIn("disk I/O error", journal.getvalue())
-        with patch.object(conso, "lire_json", side_effect=OSError):
-            self.assertEqual(envoyer("/api/lieux", '{"nom":"Lyon"}')[0], 400)
-
-    def test_classeur_abime(self):
-        f = io.BytesIO()
-        with zipfile.ZipFile(f, "w") as z:
-            z.writestr("xl/workbook.xml", "<a/>")
-            z.writestr("xl/worksheets/s.xml", '<a><row><c r="A1" t="s"><v>7</v></c></row></a>')
-        with self.assertRaisesRegex(ValueError, "abîmé"):
-            imports.lire_tables(f.getvalue())
-
-    def test_memoire_bornee(self):
-        self.allume(1)
-        with patch.object(conso, "lire_signaux", return_value={}), patch.object(conso, "analyser", side_effect=lambda db, j, *a, **k: {
-                "jours": j, "debut": 0, "fin": 1, "nb": 1, "groupes": []}), patch.object(conso, "pointe"):
-            for j in range(1, 100):
-                self.ihm.analyse(j)
-                self.ihm.oublier_analyse() if j % 7 == 0 else None
-            for d in (self.ihm.cache, self.ihm.signaux):
-                self.assertLessEqual(sum(j for j, _ in d), conso.JOURS_GARDES)
-                self.assertIn((99, None), d)
-            for a in range(2000, 2010):
-                self.ihm.analyse(366, f"{a}-12-31")
-            self.assertEqual(len(self.ihm.cache), 2)        # la dernière, et une qui va jusqu'à aujourd'hui pour le direct
-            self.assertEqual(len(self.ihm.recentes()), 1)
-
-    def test_longue_analyse_moins_souvent(self):
-        self.assertEqual((conso.fraicheur(2), conso.fraicheur(80)), (300, 1600))
-
-    def test_allume_depuis_longtemps(self):
-        t = self.allume(200)
-        self.assertEqual(self.ihm.direct()["marche"], [])           # pas encore d'analyse : on ne l'invente pas
-        g = self.ihm.etat(30)["groupes"][0]
-        self.ihm.marche = 0, []
-        m, = self.ihm.direct()["marche"]
-        self.assertEqual((m["debut"], round(m["va"])), (t - 200 * H, 1500))
-        s = self.ihm.signal(m["debut"], g["usages"][0]["fin"], "", g["phases"])["points"]
-        self.assertAlmostEqual((s[-1][0] - s[0][0]) / 86400, 7, delta=0.1)
-        self.assertTrue(all(abs(p[2][0] - 1500) < 20 for p in s[:-5]))
-        with self.db:                                               # il s'arrête après l'analyse
-            self.db.executemany("INSERT OR REPLACE INTO mesures(ts,total,p1,p2,p3,exact) VALUES(?,300,100,100,100,1)", [(x,) for x in range(t - 40, t + 1, 5)])
-        self.ihm.marche = 0, []
-        self.assertEqual(self.ihm.direct()["marche"], [])
-
-    def test_changer_la_casse_ou_reprendre_un_nom(self):
-        N = lambda i, p, g, n: {"id": i, "parent": p, "genre": g, "nom": n, "capteur": None}
-        conso.nommer(self.db, "four", (0, 0, 2600))
-        conso.nommer(self.db, "Clim", (800, 0, 0))
-        conso.nommer(self.db, "Clim salon", (1200, 0, 0))
-        maison.enregistrer(self.db, [N("m", None, "tableau", "Maison"), N("f", "m", "appareil", "four"), N("c", "m", "appareil", "Clim")], 0)
-        self.ihm.nommer({"ancien": "four", "nom": "Four", "v": [0, 0, 2600]})
-        x = maison.lire(self.db)
-        self.assertEqual([n["nom"] for n in x["noeuds"]], ["Maison", "Four", "Clim"])
-        self.ihm.nommer({"ancien": "Four", "nom": "Four", "v": [0, 0, 2500]})
-        self.assertEqual(maison.lire(self.db)["rev"], x["rev"])     # rien n'a changé dans l'arbre
-        self.ihm.fusionner({"nom": "Clim salon", "avec": "Clim"})
-        x = maison.lire(self.db)
-        x["noeuds"][2]["nom"] = "Clim salon"
-        with self.assertRaisesRegex(ValueError, "déjà utilisé"):
-            maison.enregistrer(self.db, x["noeuds"], x["rev"])
-        x["noeuds"][2]["nom"], x["noeuds"][1]["nom"] = "Four", "Plaque"     # l'un libère le nom que l'autre prend
-        maison.enregistrer(self.db, x["noeuds"], x["rev"])
-        self.assertEqual(set(appareils.lire(self.db)), {"Plaque", "Four"})
 
 
 class Acces(unittest.TestCase):
@@ -2331,7 +2182,7 @@ class Couts(unittest.TestCase):
         p = {x["piste"]: x for x in r["postes"]}
         self.assertAlmostEqual(p["ballon d'eau chaude"]["cout"], 9 * 2.2 * 3 * 0.10, delta=0.3)     # 2 h à 5 h : creuses
         self.assertAlmostEqual(p["pompe de filtration"]["cout"], 9 * 0.9 * 6 * 0.20, delta=0.5)                  # 10 h à 16 h : pleines
-        self.assertEqual(r["variations"]["postes"][0]["nom"], next(x["nom"] for x in r["postes"] if "voiture" in (x["piste"] or "")))
+        self.assertEqual(r["variations"]["postes"][0]["nom"], next(x["nom"] for x in r["postes"] if "borne de recharge" in (x["piste"] or "")))
 
     def test_four_pendant_une_charge(self):
         db = conso.ouvrir(":memory:")
@@ -2524,7 +2375,30 @@ class Traces(unittest.TestCase):
         }
         for nom, (va, m) in cas.items():
             self.assertEqual(self.deviner(va, m)[0][0], nom)
-        self.assertEqual(self.deviner(7000, lambda j: [(20 + j % 4, 4 * H)] if j % 3 == 0 else [], 3)[0], ["charge de voiture"])
+        self.assertEqual(self.deviner(7000, lambda j: [(20 + j % 4, 4 * H)] if j % 3 == 0 else [], 3)[0], ["borne de recharge"])
+
+    def test_borne_de_recharge(self):
+        """Une charge lente en triphasé est proposée dès le début, sans attendre la fin ; un forage ou une pompe à chaleur restent ce qu'ils sont."""
+        def essai(minutes, fini, v=(1370, 1142, 1142), variable=False):
+            c = {"debut": J0, "fin": J0 + int(minutes * 60), "v": list(v), "va": sum(v), "complet": fini, "en_cours": not fini, "variable": variable}
+            return analyse.resumer({"nom": "G1", "v": list(v), "cycles": [c], "connu": False, "variable": variable, "tableau": ""}, J0 - H)
+        for minutes, fini in ((2, False), (20, False), (90, False), (6 * 60, True)):
+            self.assertIn("borne de recharge", essai(minutes, fini)["pistes"], minutes)
+        for minutes, fini in ((20, False), (6 * 60, True)):
+            self.assertEqual(essai(minutes, fini)["piste"], "borne de recharge", minutes)
+        self.assertIn("en marche depuis 20 min", essai(20, False)["indices"])
+        self.assertNotIn("borne de recharge", essai(3, True, (560, 560, 600))["pistes"])
+        self.assertNotIn("borne de recharge", essai(20, True, (1000, 1000, 1000))["pistes"])
+        self.assertIn("borne de recharge", essai(5 * 60, True, (2400, 2300, 2300), True)["pistes"])
+        self.assertEqual(essai(20, True, (900, 900, 900), True)["pistes"], ["pompe à chaleur"])
+
+    def test_ancien_nom_de_la_borne(self):
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        savoir.creer_table(db)
+        db.execute("INSERT INTO savoir(type,genre,fait) VALUES('charge de voiture','absent',1)")
+        savoir.creer_table(db)
+        self.assertEqual([x["type"] for x in savoir.lire(db)], ["borne de recharge"])
 
     def test_prudence(self):
         """Une seule utilisation ne suffit jamais pour être affirmatif."""

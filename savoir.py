@@ -12,12 +12,14 @@ from langues import LANGUES, dico
 
 # Appareils qu'on n'a presque jamais en deux exemplaires : celui qui porte ce nom dit si c'est du triphasé.
 UNIQUES = {"pompe de forage": ("forage",), "ballon d'eau chaude": ("ballon", "chauffe-eau"), "pompe de filtration": ("filtration",),
-           "plaque de cuisson": ("plaque",), "charge de voiture": ("voiture", "borne")}
+           "plaque de cuisson": ("plaque",), "borne de recharge": ("voiture", "borne", "wallbox", "zaptec", "tesla")}
 
 
 def creer_table(db):
     db.execute("""CREATE TABLE IF NOT EXISTS savoir(id INTEGER PRIMARY KEY, type TEXT, genre TEXT, signature TEXT DEFAULT '',
         tableau TEXT DEFAULT '', fait INTEGER)""")
+    if db.execute("SELECT 1 FROM savoir WHERE type='charge de voiture'").fetchone():     # ancien nom de ce type
+        db.execute("UPDATE savoir SET type='borne de recharge' WHERE type='charge de voiture'")
 
 
 def lire(db):

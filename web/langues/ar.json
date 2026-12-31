@@ -1057,7 +1057,15 @@
 "Les mesures arrivent, mais la base de données ne peut pas être écrite.": "القياسات تصل، لكن تتعذر الكتابة في قاعدة البيانات.",
 "Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "تحقق من وجود مساحة كافية على القرص. يستأنف التسجيل من تلقاء نفسه حالما يصبح ذلك ممكنًا.",
 "la recherche de communes ne répond pas, réessaie dans quelques minutes": "البحث عن البلدات لا يستجيب، حاول مجددًا بعد بضع دقائق",
-"une erreur imprévue est survenue, réessaie dans un instant": "حدث خطأ غير متوقع، حاول مجددًا بعد لحظات"
+"une erreur imprévue est survenue, réessaie dans un instant": "حدث خطأ غير متوقع، حاول مجددًا بعد لحظات",
+"Ce qu'il te coûte": "كم يكلّفك",
+"Par an": "في السنة",
+"Au prix de ton contrat, hors abonnement, si tu continues à ce rythme. Un appareil surtout utilisé l'hiver ou l'été n'a pas le même coût toute l'année.": "بأسعار عقدك، دون الاشتراك، إذا استمررت بهذه الوتيرة. الجهاز المستخدم غالبًا في الشتاء أو الصيف لا يكلّف المبلغ نفسه طوال السنة.",
+"Au prix de ton contrat, hors abonnement. Le coût par mois et par an s'affichera après une semaine de mesures.": "بأسعار عقدك، دون الاشتراك. ستظهر التكلفة الشهرية والسنوية بعد أسبوع من القياسات.",
+"<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> في الشهر، <b>{1}</b> في السنة",
+"depuis le {0}": "منذ {0}",
+"« {0} » est le premier poste : {1} % du coût.": "«{0}» هو البند الأول: {1} % من التكلفة.",
+"en marche depuis {0}": "يعمل منذ {0}"
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",
@@ -1078,9 +1086,9 @@
 "filtration": "تصفية المسبح",
 "PAC piscine": "مضخة حرارة المسبح",
 "plancha ou traitement": "شواية كهربائية أو معالجة",
-"charge de voiture": "شحن سيارة",
+"borne de recharge": "شاحن السيارة",
 "moteur triphasé, comme un forage": "محرك ثلاثي الأطوار، مثل مضخة بئر",
-"charge de voiture ou gros chauffage": "شحن سيارة أو تدفئة قوية",
+"borne de recharge ou gros chauffage": "شاحن السيارة أو تدفئة قوية",
 "chauffage, clim ou ballon": "تدفئة أو مكيّف أو سخان ماء",
 "pompe ou clim": "مضخة أو مكيّف",
 "four, plaque ou machine": "فرن أو موقد أو غسالة",

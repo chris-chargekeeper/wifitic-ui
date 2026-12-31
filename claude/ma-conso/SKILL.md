@@ -63,7 +63,7 @@ Un relevé réel du compteur va dans `ajouter_releve`. Une consigne trouvée dan
 ### Identifier un appareil
 `bilan_appareils`. Traite l'appareil demandé ou, sans précision, les groupes non nommés (`connu: false`) du plus gros au plus petit. Regarde d'abord s'il figure dans `a_verifier` : s'il tournait encore à la dernière mesure, c'est la première chose à dire.
 
-Croise puissance, phases, durée, fréquence et `piste`, qui l'emporte sur ces repères : triphasé de 7 à 22 kVA, charge de voiture ; 2 à 3 kVA la nuit pendant 1 à 3 h, ballon ; 0,5 à 1,5 kVA de longues heures en été, filtration. Un groupe déjà rattaché à un poste (l'appoint d'une pompe à chaleur, par exemple) s'explique, il ne se renomme pas. En cas de doute, propose le test marche-arrêt de la page Appareils. Après confirmation, `nommer_appareil`.
+Croise puissance, phases, durée, fréquence et `piste`, qui l'emporte sur ces repères : triphasé stable de 3 à 22 kVA pendant des heures, borne de recharge ; 2 à 3 kVA la nuit pendant 1 à 3 h, ballon ; 0,5 à 1,5 kVA de longues heures en été, filtration. Un groupe déjà rattaché à un poste (l'appoint d'une pompe à chaleur, par exemple) s'explique, il ne se renomme pas. En cas de doute, propose le test marche-arrêt de la page Appareils. Après confirmation, `nommer_appareil`.
 
 ### « Tout va bien ? »
 `etat_wifitic` et `bilan_appareils`. Dans l'ordre :

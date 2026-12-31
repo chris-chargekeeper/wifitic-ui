@@ -1057,7 +1057,15 @@
 "Les mesures arrivent, mais la base de données ne peut pas être écrite.": "测量数据正常到达，但无法写入数据库。",
 "Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "请检查磁盘是否还有空间。一旦可行，记录会自动恢复。",
 "la recherche de communes ne répond pas, réessaie dans quelques minutes": "城镇搜索没有响应，请几分钟后再试",
-"une erreur imprévue est survenue, réessaie dans un instant": "发生意外错误，请稍后再试"
+"une erreur imprévue est survenue, réessaie dans un instant": "发生意外错误，请稍后再试",
+"Ce qu'il te coûte": "它花你多少钱",
+"Par an": "每年",
+"Au prix de ton contrat, hors abonnement, si tu continues à ce rythme. Un appareil surtout utilisé l'hiver ou l'été n'a pas le même coût toute l'année.": "按你的合同电价计算，不含月租费，假设保持这个用量。主要在冬天或夏天使用的电器，全年花费并不相同。",
+"Au prix de ton contrat, hors abonnement. Le coût par mois et par an s'affichera après une semaine de mesures.": "按你的合同电价计算，不含月租费。测量满一周后会显示每月和每年的花费。",
+"<b>{0}</b> par mois, <b>{1}</b> par an": "每月 <b>{0}</b>，每年 <b>{1}</b>",
+"depuis le {0}": "自 {0} 起",
+"« {0} » est le premier poste : {1} % du coût.": "“{0}”是第一大项：占费用的 {1}%。",
+"en marche depuis {0}": "已运行 {0}"
 },
 "noms": {
 "Consommation permanente": "常开耗电",
@@ -1078,9 +1086,9 @@
 "filtration": "过滤泵",
 "PAC piscine": "泳池热泵",
 "plancha ou traitement": "铁板烤炉或水处理",
-"charge de voiture": "汽车充电",
+"borne de recharge": "汽车充电桩",
 "moteur triphasé, comme un forage": "三相电机，如井泵",
-"charge de voiture ou gros chauffage": "汽车充电或大功率取暖",
+"borne de recharge ou gros chauffage": "汽车充电桩或大功率取暖",
 "chauffage, clim ou ballon": "取暖、空调或热水器",
 "pompe ou clim": "水泵或空调",
 "four, plaque ou machine": "烤箱、灶台或家电",

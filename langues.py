@@ -15,8 +15,8 @@ POINT = {"en", "zh", "hi", "ar"}                    # séparateur décimal
 # Noms fixes : ils servent d'identifiants dans la base, seul leur affichage est traduit.
 NOMS = ("Consommation permanente", "Non identifié", "Voiture", "Appareils de la maison", "Maison", "Reste de la maison",
         "Solaire", "Batterie", "Réseau", "Base", "Heures creuses", "Tarif actuel", "pompe à chaleur", "résistance d'appoint",
-        "compresseur ou eau chaude", "filtration", "PAC piscine", "plancha ou traitement", "charge de voiture",
-        "moteur triphasé, comme un forage", "charge de voiture ou gros chauffage", "chauffage, clim ou ballon", "pompe ou clim",
+        "compresseur ou eau chaude", "filtration", "PAC piscine", "plancha ou traitement", "borne de recharge",
+        "moteur triphasé, comme un forage", "borne de recharge ou gros chauffage", "chauffage, clim ou ballon", "pompe ou clim",
         "four, plaque ou machine", "pompe ou petit électroménager", "four", "plaque de cuisson", "bouilloire", "micro-ondes",
         "lave-linge", "lave-vaisselle", "sèche-linge", "ballon d'eau chaude", "radiateur", "climatisation", "pompe de filtration",
         "pompe de forage", "machine à café", "grille-pain")

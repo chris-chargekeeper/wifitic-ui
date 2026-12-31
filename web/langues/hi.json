@@ -1057,7 +1057,15 @@
 "Les mesures arrivent, mais la base de données ne peut pas être écrite.": "माप आ रहे हैं, लेकिन डेटाबेस में लिखा नहीं जा सकता।",
 "Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "देखो कि डिस्क पर जगह बची है या नहीं। संभव होते ही रिकॉर्डिंग अपने आप फिर शुरू हो जाएगी।",
 "la recherche de communes ne répond pas, réessaie dans quelques minutes": "शहर की खोज जवाब नहीं दे रही, कुछ मिनट बाद फिर कोशिश करो",
-"une erreur imprévue est survenue, réessaie dans un instant": "कोई अनपेक्षित गड़बड़ी हुई, थोड़ी देर में फिर कोशिश करो"
+"une erreur imprévue est survenue, réessaie dans un instant": "कोई अनपेक्षित गड़बड़ी हुई, थोड़ी देर में फिर कोशिश करो",
+"Ce qu'il te coûte": "इसका खर्च",
+"Par an": "प्रति वर्ष",
+"Au prix de ton contrat, hors abonnement, si tu continues à ce rythme. Un appareil surtout utilisé l'hiver ou l'été n'a pas le même coût toute l'année.": "तुम्हारे अनुबंध की दर पर, स्थायी शुल्क के बिना, अगर यही रफ़्तार रहे। जो उपकरण ज़्यादातर सर्दी या गर्मी में चलता है, उसका खर्च पूरे साल एक जैसा नहीं रहता।",
+"Au prix de ton contrat, hors abonnement. Le coût par mois et par an s'affichera après une semaine de mesures.": "तुम्हारे अनुबंध की दर पर, स्थायी शुल्क के बिना। महीने और साल का खर्च एक हफ़्ते के मापन के बाद दिखेगा।",
+"<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> प्रति माह, <b>{1}</b> प्रति वर्ष",
+"depuis le {0}": "{0} से",
+"« {0} » est le premier poste : {1} % du coût.": "“{0}” सबसे बड़ा मद है: खर्च का {1} %।",
+"en marche depuis {0}": "{0} से चालू"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",
@@ -1078,9 +1086,9 @@
 "filtration": "फ़िल्ट्रेशन",
 "PAC piscine": "पूल का हीट पंप",
 "plancha ou traitement": "प्लान्चा या वॉटर ट्रीटमेंट",
-"charge de voiture": "कार चार्जिंग",
+"borne de recharge": "कार चार्जर",
 "moteur triphasé, comme un forage": "थ्री-फ़ेज़ मोटर, जैसे बोरवेल",
-"charge de voiture ou gros chauffage": "कार चार्जिंग या भारी हीटिंग",
+"borne de recharge ou gros chauffage": "कार चार्जर या भारी हीटिंग",
 "chauffage, clim ou ballon": "हीटिंग, AC या गीज़र",
 "pompe ou clim": "पंप या AC",
 "four, plaque ou machine": "ओवन, हॉब या मशीन",

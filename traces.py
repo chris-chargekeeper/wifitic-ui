@@ -55,7 +55,7 @@ PORTRAITS = {
                             reprise=(0, 0, 0.6, 0.95)),
     "pompe à chaleur": dict(phases=(1, 3), va=(700, 1500, 7000, 12000), t=(5 * M, 12 * M, 5 * H, 24 * H), n=(1, 1, 5, 20),
                             l=(8 * M, 15 * M, 10 * H, 48 * H), jour=(1, 4, 20, 50), fixe=(0, 0, 0.7, 1)),
-    "charge de voiture": dict(phases=(1, 3), va=(1400, 3000, 11500, 23000), t=(25 * M, 90 * M, 10 * H, 24 * H), n=(1, 1, 1.5, 4),
+    "borne de recharge": dict(phases=(1, 3), va=(1400, 3000, 11500, 23000), t=(25 * M, 90 * M, 10 * H, 24 * H), n=(1, 1, 1.5, 4),
                               l=(25 * M, 90 * M, 10 * H, 24 * H), jour=(0, 1, 1.4, 3)),
 }
 # Rien dans le signal ne dit « moteur » ou « résistance », mais ces appareils ne sont que rarement triphasés.
@@ -91,6 +91,10 @@ def indices(v, cs, locale=datetime.fromtimestamp):
     i = {"va": abs(sum(v)), "phases": sum(abs(x) >= 0.25 * fort for x in v), "nb": len(S),
          "t": statistics.median(c["fin"] - c["debut"] for c in cs), "n": statistics.median(len(s) for s in S),
          "l": statistics.median(s[-1]["fin"] - s[0]["debut"] for s in S)}
+    # Rien de terminé : la durée vue n'est qu'un début, elle ne dit pas « courte utilisation ».
+    i["debut"] = not any(c["complet"] for c in cs)
+    i["marche"] = i["debut"] and any(c.get("en_cours") for c in cs)
+    i["stable"] = i["phases"] == 3 and i["t"] >= 15 * M and not any(c.get("variable") for c in cs)
     i["heures"] = d = [locale(s[0]["debut"]) for s in S]
     if len(S) >= 3:
         h = [x.hour + x.minute / 60 for x in d]
@@ -113,7 +117,9 @@ def classer(i, non=(), oui=()):
         note = 1.0 if nom in oui else RARES.get((nom, i["phases"]), 1.0)
         for k, bornes in p.items():
             if k != "phases" and k in i:
-                note *= accord(i[k], bornes)
+                note *= accord(max(i[k], bornes[1]) if k in ("t", "l") and i.get("debut") else i[k], bornes)
+        if nom == "pompe à chaleur" and i.get("stable"):
+            note *= 0.6                             # la plupart modulent leur puissance, une borne la tient
         nom = nom.strip()
         note *= horaires.credit(nom, i.get("heures"))
         notes[nom] = max(note, notes.get(nom, 0))
@@ -140,7 +146,7 @@ def expliquer(i, duree):
     out = [T("{0} phases", i["phases"]) if i["phases"] > 1 else T("une seule phase")]
     if i["n"] >= 2:
         out.append(T("se coupe et redémarre {0} fois par utilisation", round(i["n"])))
-    out.append(T("utilisation de {0}", duree(i["l"])))
+    out.append(T("en marche depuis {0}", duree(i["l"])) if i.get("marche") else T("utilisation de {0}", duree(i["l"])))
     if i.get("reprise", 0) >= 0.4:
         out.append(T("chauffe en plusieurs fois"))
     if i.get("fixe", 0) >= 0.985:

@@ -1057,7 +1057,15 @@
 "Les mesures arrivent, mais la base de données ne peut pas être écrite.": "Readings are coming in, but the database cannot be written to.",
 "Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "Check that there is space left on the disk. Recording resumes on its own as soon as it can.",
 "la recherche de communes ne répond pas, réessaie dans quelques minutes": "the town search is not responding, try again in a few minutes",
-"une erreur imprévue est survenue, réessaie dans un instant": "something unexpected went wrong, try again in a moment"
+"une erreur imprévue est survenue, réessaie dans un instant": "something unexpected went wrong, try again in a moment",
+"Ce qu'il te coûte": "What it costs you",
+"Par an": "Per year",
+"Au prix de ton contrat, hors abonnement, si tu continues à ce rythme. Un appareil surtout utilisé l'hiver ou l'été n'a pas le même coût toute l'année.": "At your contract's prices, excluding standing charge, if you carry on at this rate. An appliance used mostly in winter or summer does not cost the same all year.",
+"Au prix de ton contrat, hors abonnement. Le coût par mois et par an s'affichera après une semaine de mesures.": "At your contract's prices, excluding standing charge. The cost per month and per year will appear after a week of readings.",
+"<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> a month, <b>{1}</b> a year",
+"depuis le {0}": "since {0}",
+"« {0} » est le premier poste : {1} % du coût.": "‘{0}’ is the top item: {1}% of the cost.",
+"en marche depuis {0}": "running for {0}"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",
@@ -1078,9 +1086,9 @@
 "filtration": "pool filter",
 "PAC piscine": "pool heat pump",
 "plancha ou traitement": "griddle or water treatment",
-"charge de voiture": "car charging",
+"borne de recharge": "EV charger",
 "moteur triphasé, comme un forage": "three-phase motor, such as a borehole pump",
-"charge de voiture ou gros chauffage": "car charging or heavy heating",
+"borne de recharge ou gros chauffage": "EV charger or heavy heating",
 "chauffage, clim ou ballon": "heating, air con or water heater",
 "pompe ou clim": "pump or air con",
 "four, plaque ou machine": "oven, hob or machine",

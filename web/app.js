@@ -1,6 +1,7 @@
 const $=i=>document.getElementById(i), tous=(q,e=document)=>e.querySelectorAll(q), presse=(id,v)=>tous('button',$(id)).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v)), S=['--s1','--s2','--s3'];
 const FOND='Consommation permanente',RESTE='Non identifié',VOITURE='Voiture',APP='Appareils de la maison';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const RECUL=8;    // jours de mesures avant de parler d'un coût par mois
 const DP=LANGUE==='fr'?' : ':': ', Q=LANGUE==='fr'?' ?':'?', X=n=>esc(nomT(n)), brut=v=>v===nomT('Maison')?'Maison':v, nb=(x,n=1)=>Number(x).toLocaleString(LOC,{minimumFractionDigits:n,maximumFractionDigits:n});
 const va=x=>x>=1000?nb(x/1000)+' kVA':Math.round(x)+' VA';
 // Énergie : une unité adaptée à la valeur, ou à la plus grande du graphique ou du tableau (m).
@@ -164,7 +165,7 @@ function tuiles(L,total,fin){$('attente').hidden=true;
  $('bande').innerHTML=L.length>1?`<p class="n">${fin}</p><div class="segments" role="img" aria-label="${esc(L.map(p=>nomT(p.nom)+' '+nb(100*p.part,0)+' %').join(', '))}">${L.map((p,i)=>`<span data-i="${i}" style="flex-grow:${Math.max(.004,p.part)};--c:var(${p.c})">${p.part>.09?picto(p.sujet||p.nom,!p.flou,'petit'):''}</span>`).join('')}</div>`:'';
  tous('.segments>span').forEach(e=>{const p=L[e.dataset.i];survol(e,`${nomT(p.nom)}\n${p.prix.replace(/<[^>]+>/g,'')}, ${nb(100*p.part,0)} %`)})}
 function gourmands(){const px=etat.prix,n=Math.max(1,etat.jours.length),L=etat.postes.map(p=>{const m=30/n,d=p.avant!=null&&p.jour!=null?p.jour-p.avant:null;
-  return {nom:p.nom,flou:p.genre==='à nommer'||p.genre==='reste',part:p.part,c:couleur(p.nom),prix:px?_t`${eur(p.cout*m)} <small>par mois</small>`:_t`${en(p.kwh*m,0)} <small>par mois</small>`,sous:`${nb(100*p.part,0)} % ${px?_t`de la facture`:_t`de la conso`}${d==null||Math.abs(d)<.1?'':d>0?_t`, en hausse`:_t`, en baisse`}`}});
+  return {nom:p.nom,flou:p.genre==='à nommer'||p.genre==='reste',part:p.part,c:couleur(p.nom),prix:n<RECUL?`${px?eur(p.cout,2):en(p.kwh,1)} <small>${depuisU()}</small>`:px?_t`${eur(p.cout*m)} <small>par mois</small>`:_t`${en(p.kwh*m,0)} <small>par mois</small>`,sous:`${nb(100*p.part,0)} % ${px?_t`de la facture`:_t`de la conso`}${d==null||Math.abs(d)<.1?'':d>0?_t`, en hausse`:_t`, en baisse`}`}});
  const p=etat.jours.filter(j=>!j.partiel),moy=k=>p.reduce((s,j)=>s+j[k],0)/p.length;
  if(p.length){const passe=!/^jours/.test(periode.q),tot=etat.jours.reduce((s,j)=>s+j[px?'cout':'kwh'],0),v=x=>px?eur(x):en(x,0),mois=v(moy(px?'cout':'kwh')*30),court=etat.premier>etat.du?_t` Mesures depuis le ${dl(etat.premier)}.`:'';
   $('surtitre').textContent=passe?periode.nom:px?_t`À ce rythme, un mois te coûte`:_t`À ce rythme, un mois consomme`;$('coutmois').textContent=passe?v(tot):mois;
@@ -305,12 +306,13 @@ const hms=t=>new Date(t*1000).toLocaleTimeString(LOC,{...TZ,hour:'2-digit',minut
 const jourU=t=>new Date(t*1000).toLocaleDateString(LOC,{...TZ,weekday:'short',day:'numeric',month:'short'});
 const dureeP=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s/60)%60,r=s%60;return h?`${h} h ${String(m).padStart(2,'0')}`:m?`${m} min${r?` ${r} s`:''}`:`${r} s`};
 let fiche=null;
-function detail(g,u){const D=$('fiche'),L=g.usages;fiche={g,k:Math.max(0,L.indexOf(u)),tout:false,vus:{}};
+function detail(g,u){const D=$('fiche'),L=g.usages,k=coutU(g),bloc=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`;fiche={g,k:Math.max(0,L.indexOf(u)),tout:false,vus:{}};
  D.innerHTML=`<div class="tetea">${picto(g.nom,g.connu,'geant')}<div><h2>${X(g.nom)}</h2><p class="n">${g.connu?X(g.lieu):g.pistes.length?(g.sur?_t`Sans doute : `:_t`Peut-être : `)+g.pistes.map(X).join(', '):_t`Pas encore d'idée`}</p>${badgeP(g.phases)}${enseignables(g).length?`<button type="button" class="lien pasca" id="pasca">${_t`Ce n'est pas ça ?`}</button>`:''}</div><button type="button" class="fermer croix" aria-label="${_t`Fermer`}">×</button></div>
  <div class="navu"><button type="button" id="uavant" aria-label="${_t`Utilisation précédente`}">←</button><div id="uquand" role="status"></div><button type="button" id="uapres" aria-label="${_t`Utilisation suivante`}">→</button></div>
  <dl id="uchiffres"></dl><div class="seg" id="uvue"><button type="button" data-v="0" aria-pressed="true">${_t`Cet appareil`}</button><button type="button" data-v="1" aria-pressed="false">${_t`Toute la maison`}</button></div>
  <div id="ucourbe"></div><p class="n" id="ulu"></p>
  <div class="actions"><button type="button" id="umod" class="${g.connu?'':'fort'}">${g.connu?_t`Modifier`:_t`Donner un nom`}</button><span id="ucor"></span></div>
+ ${k?`<h3>${_t`Ce qu'il te coûte`}</h3><dl class="chiffresu">${k.mois?bloc(_t`Par mois`,k.mois)+bloc(_t`Par an`,k.an)+bloc(esc(periode.nom),k.c):bloc(depuisU(),k.c)}</dl><p class="n">${k.mois?_t`Au prix de ton contrat, hors abonnement, si tu continues à ce rythme. Un appareil surtout utilisé l'hiver ou l'été n'a pas le même coût toute l'année.`:_t`Au prix de ton contrat, hors abonnement. Le coût par mois et par an s'affichera après une semaine de mesures.`}</p>`:''}
  ${g.connu&&g.habitude?`<h3>${_t`Ses horaires`}</h3><p class="n">${horairesU(g.habitude)}</p>`:''}<h3>${_t`Dernières utilisations`}</h3><div class="listeu">${L.map((x,i)=>`<button type="button" data-k="${i}"><span><b>${jourU(x.debut)}, ${hms(x.debut)}</b>${x.doute?`<span class="n">${nomU(x)}</span>`:''}</span><span class="n">${x.en_cours?_t`toujours en marche`:dureeP(x.fin-x.debut)}<br>${en(x.kwh,x.kwh<10?2:1)}</span></button>`).join('')}</div>`;
  D.querySelector('.fermer').onclick=()=>D.close();$('umod').onclick=()=>{D.close();modifier(g)};if($('pasca'))$('pasca').onclick=()=>{D.close();ecarter(g)};
  const aller=k=>{fiche.k=k;montrerU()};$('uavant').onclick=()=>aller(fiche.k+1);$('uapres').onclick=()=>aller(fiche.k-1);
@@ -345,6 +347,7 @@ function tableau(){
  const rangs=[...etat.groupes,...etat.absents.map(a=>({...a,connu:true,tableau:'',absent:true}))],bloc=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`;
  const carte=(g,i)=>{const m=g.absent?1:Math.max(...g.heures)||1;return `<article class="appareil"><div class="haut">${picto(g.nom,g.connu)}<span>${X(g.nom)}<span class="n">${g.connu?X(g.lieu):g.pistes.length?(g.sur?_t`Sans doute : `:_t`Peut-être : `)+`<b>${g.pistes.map(X).join(', ')}</b>`:_t`Pas encore d'idée`}${enseignables(g).length?`<button type="button" class="lien pasca" data-e="${i}">${_t`Ce n'est pas ça ?`}</button>`:''}</span></span></div>${g.absent?'':badgeP(g.phases)}`+
   (g.absent?`<p class="n">${_t`Pas vu sur la période, ${va(g.v.reduce((a,b)=>a+b,0))}.`}</p>`:`<dl>${bloc(_t`Conso`,en(g.kwh,g.kwh<10?1:0))}${bloc(_t`Puissance`,va(g.va))}${bloc(_t`Durée`,duree(g.duree))}</dl><svg class="heures" data-g="${i}" viewBox="0 0 240 36" preserveAspectRatio="none" role="img" aria-label="${_t`Répartition sur 24 heures`}">${g.heures.map((v,h)=>`<rect x="${h*10+1}" y="${35-33*v/m}" width="8" height="${Math.max(1.5,33*v/m)}" rx="2" fill="var(--s1)" opacity="${v?1:.25}"/>`).join('')}</svg><span class="n">${_t`De 0 h à minuit. ${g.nb} fois.`}</span>${g.connu?'':`<span class="n">${_t`Indices : `}${esc(g.indices.join(', '))}.</span>`}`)+
+  (k=>k?`<p class="n vuu">${k.mois?_t`<b>${k.mois}</b> par mois, <b>${k.an}</b> par an`:`<b>${k.c}</b> ${depuisU()}`}</p>`:'')(coutU(g))+
   (!g.connu&&g.usages?.length?`<p class="n vuu">${_t`Vu`}${DP}<b>${g.usages.slice(0,3).map(u=>quandU(u.debut)).join(' · ')}</b></p>`:'')+(double(g).length?`<p class="n">${_t`Regroupe ${double(g).length+1} fiches`}</p>`:'')+
   `<div class="duob">${g.usages?.length?`<button data-d="${i}">${_t`Détail`}</button>`:''}<button data-i="${i}" ${g.connu?'':'class="fort"'}>${g.connu?_t`Modifier`:_t`Donner un nom`}</button></div></article>`};
  // « Reconnu » est réservé à ce qui porte un nom ; le reste n'est qu'une puissance repérée dans le signal.
@@ -378,6 +381,11 @@ function modifier(g){const D=$('saisie'),autres=[...etat.groupes.filter(x=>x.con
 // La trace défile en direct pour que l'on voie soi-même la marche apparaître.
 let essai=0;
 const prixkwh=()=>{const k=etat.postes.reduce((s,p)=>s+p.kwh,0);return etat.prix&&k?etat.postes.reduce((s,p)=>s+p.cout,0)/k:0};
+// Ce que coûte un appareil, heure par heure au prix du contrat. Un mois et une année ne se déduisent qu'après une semaine de mesures.
+function coutU(g){const n=etat.jours.length;if(!etat.prix||g.absent||!n)return null;
+ const p=g.tableau?null:etat.postes.find(p=>p.nom===g.nom),c=p?p.cout:g.kwh*prixkwh(),e=x=>x&&x<.01?'< '+eur(.01,2):eur(x,x<10?2:0);
+ return {c:e(c),...n<RECUL?{}:{mois:e(c/n*30),an:e(c/n*365)}}}
+const depuisU=()=>!/^jours/.test(periode.q)?esc(periode.nom):_t`depuis le ${dl(etat.premier>etat.du?etat.premier:etat.du)}`;
 const TRACE=100;    // s visibles
 function dessinTrace(E,P,bas,t){const W=480,H=150,B=H-8,vus=P.filter(p=>p[0]>t-TRACE-70);if(!vus.length){E.innerHTML='';return}
  // L'échelle suit ce qui est visible : sinon une ampoule disparaît dans le total de la maison.

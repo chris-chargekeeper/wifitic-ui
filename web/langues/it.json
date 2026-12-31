@@ -1057,7 +1057,15 @@
 "Les mesures arrivent, mais la base de données ne peut pas être écrite.": "Le misure arrivano, ma non è possibile scrivere nel database.",
 "Vérifie qu'il reste de la place sur le disque. L'enregistrement reprend tout seul dès que c'est possible.": "Controlla che ci sia ancora spazio sul disco. La registrazione riprende da sola appena possibile.",
 "la recherche de communes ne répond pas, réessaie dans quelques minutes": "la ricerca dei comuni non risponde, riprova tra qualche minuto",
-"une erreur imprévue est survenue, réessaie dans un instant": "si è verificato un errore imprevisto, riprova tra un attimo"
+"une erreur imprévue est survenue, réessaie dans un instant": "si è verificato un errore imprevisto, riprova tra un attimo",
+"Ce qu'il te coûte": "Quanto ti costa",
+"Par an": "All'anno",
+"Au prix de ton contrat, hors abonnement, si tu continues à ce rythme. Un appareil surtout utilisé l'hiver ou l'été n'a pas le même coût toute l'année.": "Al prezzo del tuo contratto, quota fissa esclusa, se continui a questo ritmo. Un apparecchio usato soprattutto d'inverno o d'estate non costa uguale tutto l'anno.",
+"Au prix de ton contrat, hors abonnement. Le coût par mois et par an s'affichera après une semaine de mesures.": "Al prezzo del tuo contratto, quota fissa esclusa. Il costo al mese e all'anno apparirà dopo una settimana di misure.",
+"<b>{0}</b> par mois, <b>{1}</b> par an": "<b>{0}</b> al mese, <b>{1}</b> all'anno",
+"depuis le {0}": "dal {0}",
+"« {0} » est le premier poste : {1} % du coût.": "«{0}» è la prima voce: {1} % del costo.",
+"en marche depuis {0}": "in funzione da {0}"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",
@@ -1078,9 +1086,9 @@
 "filtration": "filtrazione",
 "PAC piscine": "PdC piscina",
 "plancha ou traitement": "piastra o trattamento",
-"charge de voiture": "ricarica auto",
+"borne de recharge": "colonnina di ricarica",
 "moteur triphasé, comme un forage": "motore trifase, come un pozzo",
-"charge de voiture ou gros chauffage": "ricarica auto o riscaldamento potente",
+"borne de recharge ou gros chauffage": "colonnina di ricarica o riscaldamento potente",
 "chauffage, clim ou ballon": "riscaldamento, clima o boiler",
 "pompe ou clim": "pompa o clima",
 "four, plaque ou machine": "forno, piano cottura o elettrodomestico",
