@@ -1226,22 +1226,37 @@ class Interface:
                 else:
                     suite = [*suite[-11:], part]
             points.append([p[0], v, part])
-        if not change and fin - debut >= 600:
+        # Un appareil ne change jamais de phases : chacune garde sa part du début à la fin, et il ne prend rien quand il ne tourne pas.
+        encore = bool(lui and lui.get("en_cours"))
+        ses = lui["v"] if lui and any(p and p[3] for p in brut) else [1] * 3       # ampères entiers : l'écart entre ses phases n'est que l'arrondi
+        parts = [ses[i] / sum(ses[k] for k in voulues) if i in voulues else 0 for i in range(3)]
+        plateau = not change and fin - debut >= 600
+        for p in points:
+            if p and (p[0] < debut or p[0] >= fin and not encore):
+                p[2] = [0, 0, 0]
+            elif p and len(voulues) > 1 and not plateau:
+                sommes = [p[2][i] / parts[i] for i in voulues]
+                milieu = statistics.median(sommes)
+                total = sum(p[2]) if max(abs(x - milieu) * parts[i] for x, i in zip(sommes, voulues)) <= 1.2 * VOLT else milieu    # sinon, une phase porte autre chose
+                p[2] = [total * x for x in parts]
+        if plateau:
             # Puissance fixe : un plateau, ou un palier qui dure et touche toutes ses phases à la fois. Un pic bref, ou sur une seule phase, vient d'ailleurs.
-            siens, bons = actives(lui["v"]), [p for p in points if p and p[0] > debut and (p[0] < fin - 2 * PAS or lui.get("en_cours"))]
+            siens, bons, v = actives(lui["v"]), [p for p in points if p and p[0] >= debut and (p[0] < fin or encore)], [sum(lui["v"]) * x for x in parts]
             ecarts, pas, tenu = [], max(1, len(bons) // 700), 0
             for p in bons:
-                e = [p[2][i] - lui["v"][i] for i in siens]
+                e = [p[2][i] - v[i] for i in siens]
                 ecarts.append(min(e) if min(e) > 0 else max(e) if max(e) < 0 else 0)
             for k in range(0, len(bons), pas):
                 e = statistics.median(ecarts[max(0, k - 24):k + 25])       # deux minutes de part et d'autre
                 if len(siens) == 1 or abs(e - tenu) > 0.65 * VOLT:         # une borne change d'ampère en ampère : moins, c'est l'arrondi du compteur
                     tenu = e
                 for p in bons[k:k + pas]:
-                    p[2] = [max(0, lui["v"][i] + tenu) if i in siens else 0 for i in range(3)]
+                    p[2] = [max(0, v[i] + tenu) if i in siens else 0 for i in range(3)]
         n = max(1, -(-len(points) // 700))              # une longue utilisation est lissée pour rester légère
         if n > 1:
-            groupes, points = [points[i:i + n] for i in range(0, len(points), n)], []
+            bords = {next((k for k, p in enumerate(points) if p and p[0] >= t), 0) for t in (debut, fin)}      # sans mêler l'avant, le pendant et l'après
+            coupes = sorted({0, len(points), *bords, *(k for a in {0, *bords} for k in range(a, min([b for b in bords if b > a], default=len(points)), n))})
+            groupes, points = [points[a:b] for a, b in zip(coupes, coupes[1:])], []
             for g in groupes:
                 bons = [p for p in g if p]
                 points += [[bons[0][0], *([sum(x) / len(bons) for x in zip(*(p[k] for p in bons))] for k in (1, 2))]] if bons else []

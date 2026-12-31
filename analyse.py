@@ -370,6 +370,7 @@ def cycles(points):
             else:
                 o.manque = None
 
+    masque = None, None                              # (instant, VA par phase) d'un arrêt caché par un démarrage
     for m in marches(suivre()):
         if m is None:
             fermer_reste(dernier)
@@ -377,11 +378,21 @@ def cycles(points):
             continue
         t, v = m
         if sum(v) > 0:
+            if masque[0] == t:
+                v = [x + y if x > 0 else x for x, y in zip(v, masque[1])]
             o = Ouvert((t, v))
             if equilibre(v):
                 o.base = [max(0, x - y) for x, y in zip(cour, v)]
             ouverts.append(o)
             continue
+        if sum(v) < 0 and len(actives(v)) == 2:
+            # Une machine triphasée s'arrête toujours sur ses trois phases : s'il en manque une, un autre appareil y a démarré au même instant.
+            o = next((o for o in reversed(ouverts) if o.base and (x := sum(o[1][i] for i in actives(v)))
+                      and 0.5 * x <= -sum(v) <= 1.5 * x and sum(cour[i] - o.base[i] for i in actives(v)) <= 0.5 * x), None)
+            if o:
+                masque = t, [0 if i in actives(v) else x for i, x in enumerate(o[1])]
+                fermer(o, t, [-x for x in o[1]])
+                continue
         if len(actives(v)) == 2 and -sum(v) < 3 * VOLT:       # arrêt partagé par l'arrondi : la phase est celle d'un appareil allumé
             seuls = [w for o in ouverts for i in actives(o[1]) if len(actives(o[1])) == 1 and i in actives(v)
                      and ressemble(o[1], w := [sum(v) if j == i else 0 for j in range(3)], 0.2) is not None]

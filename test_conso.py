@@ -1474,6 +1474,13 @@ class Corrections(unittest.TestCase):
         cs = analyse.cycles(iter(points))
         self.assertEqual([(c["debut"], c["variable"], c["en_cours"]) for c in cs], [(600, False, True), (3000, True, False)])
         self.assertAlmostEqual(cs[1]["fin"], 4600, delta=60)
+        # Une pompe triphasée qui s'arrête quand un autre appareil démarre sur l'une de ses phases : l'arrêt compte quand même.
+        points = []
+        for t in range(0, 1800, 5):
+            on, cafe = 600 <= t < 660, 660 <= t < 700
+            a = [1 + 2 * on + 5 * cafe, 1 + 2 * on, 1 + 2 * on]
+            points.append((t, 860 + 1700 * on + 1250 * cafe, tuple(230 * x for x in a), False, 0))
+        self.assertEqual([(c["debut"], c["fin"], analyse.actives(c["v"])) for c in analyse.cycles(iter(points))], [(600, 660, (0, 1, 2)), (660, 700, (0,))])
         # Ampères entiers : l'arrondi d'une phase voisine ne fait pas un appareil sur deux phases, une vraie plaque si.
         for w, arrivee, depart, attendu in ((430, 1, 0, [(600, 660, (2,))]), (430, 0, 1, [(600, 660, (2,))]), (5400, 0, 0, [(600, 660, (1, 2))])):
             points = []
@@ -1523,6 +1530,18 @@ class Corrections(unittest.TestCase):
         parts = {p[0]: p[2] for p in ihm.signal(t0, t0 + 3600, "", "1+2+3")["points"] if p}
         self.assertEqual({tuple(v) for t, v in parts.items() if t0 + 10 < t < t0 + 2390}, {(1200,) * 3})
         self.assertEqual({tuple(v) for t, v in parts.items() if t0 + 2410 < t < t0 + 3580}, {(1900,) * 3})
+        # Une pompe triphasée garde ses trois phases, et le fer qui chauffe juste avant n'est pas elle, même si le compteur arrondit.
+        pompe = {"debut": t0, "fin": t0 + 50, "v": [530, 530, 760], "variable": False}
+        with self.db:
+            self.db.execute("DELETE FROM mesures")
+            for t in range(t0 - 300, t0 + 400, 5):
+                on, fer = 0 <= t - t0 < 50, -35 <= t - t0 < -25 or 20 <= t - t0 < 30
+                a = [2 + 2 * on, 1 + 2 * on + 9 * fer, 3 + 3 * on]
+                self.db.execute("INSERT INTO mesures(ts,total,p1,p2,p3,exact) VALUES(?,?,?,?,?,0)", (t, 1600 + 1820 * on + 2100 * fer, *(230 * x for x in a)))
+        ihm.recentes = lambda: [{"jours": 30, "nb": 3, "groupes": [{"tableau": "", "cycles": [pompe]}]}]
+        for t, _, part in ihm.signal(t0, t0 + 50, "", "1+2+3")["points"]:
+            self.assertEqual(len(set(part)), 1, t - t0)
+            self.assertTrue(500 < part[0] < 900 if t0 <= t < t0 + 50 else part[0] == 0, (t - t0, part))
         # Une autre machine triphasée tourne pendant la recharge : la courbe de la borne ne la montre pas.
         borne, autre = ({"debut": t0 + d, "fin": t0 + f, "v": [w] * 3, "variable": False} for d, f, w in ((0, 900, 1200), (300, 600, 800)))
         with self.db:
