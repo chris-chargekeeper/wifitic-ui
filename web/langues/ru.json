@@ -1082,11 +1082,20 @@
 "Voir le détail": "Подробнее",
 "Si ce n'est pas « {0} », c'est quoi ?": "Если это не «{0}», то что?",
 "Défroisseur": "Отпариватель",
-"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Только его доля, по оценке: то, что в это же время добавляют другие приборы, вычтено. Чтобы увидеть всё, нажми «Весь дом»."
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Только его доля, по оценке: то, что в это же время добавляют другие приборы, вычтено. Чтобы увидеть всё, нажми «Весь дом».",
+"Petit appareil": "Мелкий прибор",
+"trop semblables pour être nommés à coup sûr": "слишком похожи, чтобы назвать их наверняка",
+"Trop semblable à d'autres pour être nommé à coup sûr": "Слишком похож на другие, чтобы назвать его наверняка",
+"Lui donner un nom": "Дать ему название",
+"Bouilloire, café, fer, sèche-cheveux : pour le Linky, ce sont presque les mêmes. Plutôt que de deviner, on les compte ensemble. Si l'un d'eux t'intéresse, ouvre-le et donne-lui un nom.": "Чайник, кофеварка, утюг, фен: для Linky они почти одинаковы. Вместо догадок мы считаем их вместе. Если какой-то тебя интересует, открой его и дай ему название.",
+"{0} fois": "{0} раз",
+"la dernière {0}": "последний раз: {0}",
+"Repérés": "Замечено"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",
 "Non identifié": "Не опознано",
+"Petits appareils": "Мелкие приборы",
 "Voiture": "Машина",
 "Appareils de la maison": "Приборы в доме",
 "Maison": "Дом",

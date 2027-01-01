@@ -40,7 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, quote, urlsplit
 
-from analyse import (FOND, MAISON, PARIS, PAS, RESTE, TROU, VOLT, actives, analyser, anormal, caler, correction, decouper,
+from analyse import (FOND, MAISON, PARIS, PAS, PETITS, RESTE, TROU, VOLT, actives, analyser, anormal, caler, correction, decouper,
                      en_marche, grille, identifier, lire_signaux, local, minuit,
                      ressemble, resumer, soleil, texte, va)
 from tarifs import tarif
@@ -984,7 +984,7 @@ def nommer(db, nom, v, tableau="", ancien=None, variable=None):
     nom, v, tableau = str(nom).strip()[:40], [float(x) for x in v], str(tableau or "").strip()[:40]
     if not nom or len(v) != 3 or not all(0 <= x < 1e5 for x in v) or not any(v):
         raise ValueError("nom ou signature manquant")
-    if nom in (FOND, RESTE, MAISON):
+    if nom in (FOND, RESTE, PETITS, MAISON):
         raise ValueError("ce nom est réservé")
     tableau = "" if tableau == MAISON else tableau
     if nom != ancien and db.execute("SELECT 1 FROM appareils WHERE nom=? UNION SELECT 1 FROM tableaux WHERE tableau=?", (nom, nom)).fetchone():
@@ -1150,7 +1150,7 @@ class Interface:
                 "places": {n["nom"]: maison.branche(n, noeuds) for n in places},
                 "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),
                 "premier": premier and local(premier).date().isoformat(), "du": local(r["debut"]).date().isoformat(), "au": local(r["fin"] - 1).date().isoformat(),
-                "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "pistes", "sur", "indices", "v", "variable")} | {"habitude": horaires.decrire(g.get("habitude"))}
+                "groupes": [{k: g[k] for k in ("nom", "connu", "tableau", "lieu", "phases", "va", "nb", "duree", "kwh", "heures", "piste", "pistes", "sur", "indices", "v", "variable", "petit")} | {"habitude": horaires.decrire(g.get("habitude"))}
                             | {"usages": [usage(g["tableau"], g, c) for c in sorted(g["cycles"], key=lambda c: -c["debut"])[:30] if c["fin"] > r["debut"]]}
                             for g in sorted(r["groupes"], key=lambda g: -g["kwh"])[:30]]}
 

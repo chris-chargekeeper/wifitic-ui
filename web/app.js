@@ -1,5 +1,5 @@
 const $=i=>document.getElementById(i), tous=(q,e=document)=>e.querySelectorAll(q), presse=(id,v)=>tous('button',$(id)).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v)), S=['--s1','--s2','--s3'];
-const FOND='Consommation permanente',RESTE='Non identifié',VOITURE='Voiture',APP='Appareils de la maison';
+const FOND='Consommation permanente',RESTE='Non identifié',PETITS='Petits appareils',VOITURE='Voiture',APP='Appareils de la maison';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const RECUL=8;    // jours de mesures avant de parler d'un coût par mois
 const DP=LANGUE==='fr'?' : ':': ', Q=LANGUE==='fr'?' ?':'?', X=n=>esc(nomT(n)), brut=v=>v===nomT('Maison')?'Maison':v, nb=(x,n=1)=>Number(x).toLocaleString(LOC,{minimumFractionDigits:n,maximumFractionDigits:n});
@@ -77,7 +77,9 @@ const multi=()=>(etat?.nb||3)>1,badgeP=p=>{if(!multi())return '';const L=p.split
 const phasesU=p=>p.length>1?_t`phases ${p.replaceAll('+',', ')}`:_t`phase ${p}`;
 const quandU=t=>new Date(t*1000).toLocaleString(LOC,{...TZ,weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
 const heureU=t=>new Date(t*1000).toLocaleTimeString(LOC,{...TZ,hour:'2-digit',minute:'2-digit'});
-const nomU=u=>u.connu?u.doute?_t`${X(u.nom)} ou ${X(u.doute)} ?`:X(u.nom):_t`Appareil inconnu`;
+const nomU=u=>u.connu?u.doute?_t`${X(u.nom)} ou ${X(u.doute)} ?`:X(u.nom):petitU(u)?_t`Petit appareil`:_t`Appareil inconnu`;
+// Un petit appareil ne se devine pas : trop d'autres ont la même trace. Son nom reste possible, sur sa fiche.
+const petitU=u=>{if(u.connu)return false;const g=u.nom&&etat?.groupes.find(g=>g.nom===u.nom&&!g.connu);return g?g.petit:u.phases.length===1&&u.kwh<1};
 // Rang des actions, partout : la question d'abord s'il y en a une, sinon « Détail » ; corriger est une exception, discrète et dans la fiche.
 const boutonU=(u,cle)=>`<button type="button" class="${u.connu&&!u.doute?'discret':'fort'}" data-u="${cle}" aria-label="${esc((u.connu&&!u.doute?_t`Ce n'est pas lui`:_t`C'est quoi ?`)+' '+nomT(u.nom))}">${u.connu&&!u.doute?_t`Ce n'est pas lui`:_t`C'est quoi ?`}</button>`;
 // Ce que l'application propose pour un inconnu : l'appareil déjà déclaré de ce type s'il existe, sinon le nom du type.
@@ -101,7 +103,7 @@ let marcheU=[];
 // La même carte sur l'accueil et dans Appareils.
 let vuM='';
 function enMarche(d){const L=d.marche||[],vide=!d.marche||d.heure-d.ts>120;tous('.enmarche').forEach(E=>E.hidden=vide);if(vide)return;marcheU=L;
- const h=L.map((u,i)=>{const p=etat&&!u.connu?choixU(u).recos[0]:null;return `<div class="usage clic ${u.connu?'':'inconnu'}">${picto(p||u.nom,u.connu||!!p)}<span><b><button type="button" class="ouvrir" data-voir="${i}">${p?_t`Peut-être : ${X(p)}`:nomU(u)}</button></b><span class="n">${_t`Depuis ${heureU(u.debut)}, ${duree(Math.max(60,d.ts-u.debut)).replace(' ','\u00a0')}`}<br>${va(u.va)}${u.tableau?', '+X(u.tableau):''}</span>${badgeP(u.phases)}</span><span class="ouinon">${p?`<button type="button" class="fort" data-oui="${i}" data-n="${esc(p)}">${_t`Oui, c'est ça`}</button>`:u.connu&&!u.doute?'':boutonU(u,i)}<button type="button" data-voir="${i}">${_t`Détail`}</button></span></div>`}).join('')||`<p class="n">${_t`Aucun gros appareil repéré en ce moment. Les petits restent comptés dans le total.`}</p>`;
+ const h=L.map((u,i)=>{const petit=petitU(u),p=etat&&!u.connu&&!petit?choixU(u).recos[0]:null;return `<div class="usage clic ${u.connu?'':'inconnu'}">${picto(p||(petit?PETITS:u.nom),u.connu||!!p||petit)}<span><b><button type="button" class="ouvrir" data-voir="${i}">${p?_t`Peut-être : ${X(p)}`:nomU(u)}</button></b><span class="n">${_t`Depuis ${heureU(u.debut)}, ${duree(Math.max(60,d.ts-u.debut)).replace(' ','\u00a0')}`}<br>${va(u.va)}${u.tableau?', '+X(u.tableau):''}</span>${badgeP(u.phases)}</span><span class="ouinon">${p?`<button type="button" class="fort" data-oui="${i}" data-n="${esc(p)}">${_t`Oui, c'est ça`}</button>`:petit||u.connu&&!u.doute?'':boutonU(u,i)}<button type="button" data-voir="${i}">${_t`Détail`}</button></span></div>`}).join('')||`<p class="n">${_t`Aucun gros appareil repéré en ce moment. Les petits restent comptés dans le total.`}</p>`;
  if(vuM!==h){vuM=h;tous('.encours').forEach(E=>E.innerHTML=h)}}
 tous('.encours').forEach(E=>E.onclick=async e=>{const b=e.target.closest('[data-u]'),o=e.target.closest('[data-oui]'),f=e.target.closest('[data-voir]');if(f){const u=marcheU[f.dataset.voir];return ouvrirF({nom:u.nom,u})}if(b)return quoiU(marcheU[b.dataset.u]);if(!o)return;
  const u=marcheU[o.dataset.oui];tous('.encours button').forEach(x=>x.disabled=true);o.textContent=_t`Calcul…`;
@@ -109,7 +111,7 @@ tous('.encours').forEach(E=>E.onclick=async e=>{const b=e.target.closest('[data-
 // « C'était quoi ? » : un choix en un geste, sinon une liste, sinon on ne sait pas.
 async function quoiU(u,g=null){if(!u)return;const D=$('saisie');if(!etat)try{etat=await api('api/etat?'+qp())}catch(e){return}
  const G=u.connu?null:[g,...etat.groupes].find(x=>x&&!x.connu&&x.nom===u.nom&&enseignables(x).length);
- const {K,recos,autres,loin,catalogue}=choixU(u),reco=u.doute?null:recos[0],vite=u.doute?[u.nom,u.doute]:[...recos.slice(1),...autres].slice(0,6),reste=[...recos,...autres,...loin,...catalogue].filter(n=>n!==reco&&!vite.includes(n));
+ const {K,recos,autres,loin,catalogue}=choixU(u),reco=u.doute||petitU(u)?null:recos[0],vite=u.doute?[u.nom,u.doute]:[...recos,...autres].filter(n=>n!==reco).slice(0,6),reste=[...recos,...autres,...loin,...catalogue].filter(n=>n!==reco&&!vite.includes(n));
  D.innerHTML=`<div class="tetea">${picto(u.nom,u.connu,'geant')}<div><h2>${u.connu&&!u.doute?_t`Si ce n'est pas « ${X(u.nom)} », c'est quoi ?`:u.en_cours?_t`C'est quoi ?`:_t`C'était quoi ?`}</h2><p class="n">${quandU(u.debut)}, ${u.en_cours?_t`toujours en marche`:duree(u.fin-u.debut)}<br>${va(u.va)}</p>${badgeP(u.phases)}</div></div>
  ${reco?`<button type="button" class="reco" data-n="${esc(reco)}">${picto(reco,true)}<span><span class="n">${_t`Le plus probable`}</span><b>${X(reco)}</b></span><span class="ok">${_t`Oui, c'est ça`}</span></button>${G?`<button type="button" class="lien pasca" id="pasca">${_t`Ce n'est pas ça ?`}</button>`:''}`:''}
  ${vite.length?`${reco?`<p class="n sinon">${_t`Sinon, choisis :`}</p>`:''}<div class="choixu">${vite.map(n=>`<button type="button" data-n="${esc(n)}">${picto(n,true)}<span>${X(n)}</span></button>`).join('')}</div>`:''}
@@ -186,7 +188,7 @@ function afficher(){
  gourmands();forfaitA();agir(etat.constats)
  classement();barres();variations();tableau()}
 
-const SOURCES={'mesuré':_t`mesuré par capteur`,'sessions':_t`mesuré par la borne`,'permanent':_t`estimé la nuit`,'reste':_t`petits appareils, trop discrets pour être séparés`,'reconnu':_t`reconnu dans le signal`,'à nommer':_t`inconnu, à identifier`};
+const SOURCES={'mesuré':_t`mesuré par capteur`,'sessions':_t`mesuré par la borne`,'permanent':_t`estimé la nuit`,'reste':_t`petits appareils, trop discrets pour être séparés`,'reconnu':_t`reconnu dans le signal`,'à nommer':_t`inconnu, à identifier`,petits:_t`trop semblables pour être nommés à coup sûr`};
 // L'essentiel d'un coup d'œil : les trois premiers en grand, puis toute la facture en une bande.
 function tuiles(L,total,fin){$('attente').hidden=true;
  $('podium').innerHTML=L.slice(0,3).map((p,i)=>`<article class="tuile ${p.cle?'clic':''}"><span class="rang">${i+1}</span>${picto(p.sujet||p.nom,!p.flou,'geant')}<div><h3>${p.cle?lienF(p.cle):X(p.nom)}</h3><p class="prixt">${p.prix}</p><p class="n">${p.sous}</p></div></article>`).join('');
@@ -273,7 +275,10 @@ async function chargerJour(){
  $('avant').disabled=i<=0;$('apres').disabled=i>=js.length-1;
  document.querySelectorAll('.jour').forEach(g=>g.classList.toggle('sel',g.dataset.j===jour));
  $('titre').textContent=_t`Journée du `+new Date(jour+'T12:00').toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'});
- const d=await api(`api/jour?date=${jour}&${qp()}`);if(n===demandeJour){dernier=d;courbe(d)}}
+ const d=await api(`api/jour?date=${jour}&${qp()}`);if(n===demandeJour){
+  // Les petits tiennent sur une seule ligne ; `vrai` garde de quoi ouvrir la bonne fiche.
+  const P=new Set(petitsG().map(g=>g.nom));for(const c of d.cycles)if(!c.connu&&P.has(c.nom)){c.vrai=c.nom;c.nom=PETITS}
+  dernier=d;courbe(d)}}
 
 const oeil=(x,y,ouvert)=>`<g fill="none" stroke="var(${ouvert?'--s1':'--t2'})" stroke-width="1.6" stroke-linecap="round" ${ouvert?'':'opacity=".7"'}><path d="M${x-8} ${y}q8-9.500 16 0q-8 9.500-16 0z"/>${ouvert?`<circle cx="${x}" cy="${y}" r="2.300" fill="var(--s1)"/>`:`<path d="M${x-6} ${y+6}L${x+6} ${y-6}"/>`}</g>`;
 // Appareils cachés de la courbe ; « * » est tout ce qui n'est pas un appareil repéré.
@@ -301,7 +306,7 @@ function courbe(d){
   s+=`<path d="M${b.map((p,k)=>x(p[0]).toFixed(1)+' '+y(haut[k]).toFixed(1)).join('L')}L${b.map((p,k)=>x(p[0]).toFixed(1)+' '+y(bas[k]).toFixed(1)).reverse().join('L')}Z" fill="var(${coul(i)})" fill-opacity=".85" ${pur?`stroke="var(${coul(i)})" stroke-width=".8"`:''}/>`;bas=haut}}
  for(let h=0;h<=24;h+=etroit?6:3)s+=`<text x="${X0+(X1-X0)*h/24}" y="${PH+17}" text-anchor="${h===24?'end':'middle'}">${h} h</text>`;
  lignes.forEach((nom,i)=>{const n=nom===R?_t`Tout le reste`:nomT(nom),Y=PH+28+i*LH,by=etroit?Y+24:Y+5;s+=`<line x1="${etroit?0:X0}" x2="${X1}" y1="${Y+LH-2}" y2="${Y+LH-2}" stroke="var(--l)"/><text class="fortt${vu(nom)?'':' cache'}" x="${etroit?(points?68:26):X0-(points?50:8)}" y="${Y+(etroit?12:16)}" text-anchor="${etroit?'start':'end'}">${esc(n.length>18?n.slice(0,17)+'…':n)}</text>`+oeil(etroit?10:12,Y+(etroit?8:11),vu(nom));
-  const F=points&&d.cycles.find(c=>c.nom===nom)?.phases.split('+');if(F)s+=[1,2,3].map(k=>`<circle cx="${(etroit?32:X0-38)+(k-1)*12}" cy="${Y+(etroit?8:11)}" r="4" ${F.includes(''+k)?`fill="var(${S[k-1]})"`:'fill="none" stroke="var(--t2)" stroke-opacity=".45"'}/>`).join('');
+  const F=points&&nom!==PETITS&&d.cycles.find(c=>c.nom===nom)?.phases.split('+');if(F)s+=[1,2,3].map(k=>`<circle cx="${(etroit?32:X0-38)+(k-1)*12}" cy="${Y+(etroit?8:11)}" r="4" ${F.includes(''+k)?`fill="var(${S[k-1]})"`:'fill="none" stroke="var(--t2)" stroke-opacity=".45"'}/>`).join('');
   d.cycles.filter(c=>c.nom===nom).forEach(c=>{const a=x(Math.max(c.debut,d.debut)),z=x(Math.min(c.fin,d.fin));s+=`<rect x="${a}" y="${by}" width="${Math.max(4,z-a)}" height="13" rx="5" fill="${c.alerte?'var(--al)':'var(--s1)'}" ${vu(nom)?'':'opacity=".25"'}/><rect class="barreu" data-c="${d.cycles.indexOf(c)}" x="${(a+Math.max(4,z-a)/2-Math.max(24,z-a)/2)}" y="${by-7}" width="${Math.max(24,z-a)}" height="27" fill="transparent"/>`});
   const zone=(cls,x,w,on,dit)=>`<rect class="oeil ${cls}" data-o="${i}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${esc(dit+' '+n)}" x="${x}" y="${Y-3}" width="${w}" rx="8" height="${etroit?25:LH-2}" fill="transparent"/>`,oe=etroit?28:34;
   s+=zone('cacheo',0,oe-2,vu(nom),vu(nom)?_t`Cacher`:_t`Afficher`)+zone('isole',oe,etroit?W*.62:X0-4-oe,seul===nom,seul===nom?_t`Tout afficher`:_t`Voir seulement`)});
@@ -310,7 +315,7 @@ function courbe(d){
  const bascule=(n,sel,clavier)=>{if(sel==='.isole'){const tout=seul===n;lignes.forEach(x=>tout||x===n?caches.delete(x):caches.add(x))}else caches.has(n)?caches.delete(n):caches.add(n);bulle();const k=lignes.indexOf(n);courbe(d);if(clavier)$('courbe').querySelector(`${sel}[data-o="${k}"]`)?.focus({preventScroll:true})};
  for(const sel of ['.cacheo','.isole'])tous(sel,$('courbe')).forEach(r=>{r.onclick=()=>bascule(lignes[r.dataset.o],sel);r.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();bascule(lignes[r.dataset.o],sel,true)}}});
  $('filtrej').hidden=!lignes.length;$('toutvoir').hidden=!filtre;$('toutvoir').onclick=()=>{lignes.forEach(n=>caches.delete(n));courbe(d)};$('seulsapp').hidden=!vu(R);$('seulsapp').onclick=()=>{caches.add(R);courbe(d)};
- tous('.barreu',$('courbe')).forEach(r=>r.onclick=()=>{bulle();const u=d.cycles[r.dataset.c];ouvrirF({nom:u.nom,u})});$('aidejour').hidden=!noms.length;
+ tous('.barreu',$('courbe')).forEach(r=>r.onclick=()=>{bulle();const c=d.cycles[r.dataset.c],u=c.vrai?{...c,nom:c.vrai}:c;ouvrirF({nom:u.nom,u})});$('aidejour').hidden=!noms.length;
  const svg=$('courbe').firstChild,cur=$('curseur');
  const cacher=()=>{cur.setAttribute('visibility','hidden');bulle()};svg.onpointerleave=e=>{if(e.pointerType==='mouse')cacher()};
  svg.onpointerdown=svg.onpointermove=e=>{const X=e.clientX-svg.getBoundingClientRect().left;if(X<X0||X>X1){cacher();return}
@@ -370,8 +375,8 @@ function ficheAppareil(g,u){const D=$('fiche'),k=g.seul?null:coutU(g),V=g.v?.red
  if(u&&u.fin){const i=L.findIndex(x=>memeU(x,u));if(i<0){L.push(u);L.sort((a,b)=>b.debut-a.debut)}else if(u.en_cours)L[i]=u;else u=L[i]}
  if(L.length)fiche={g,L,k:Math.max(0,L.indexOf(u)),tout:false,vus:{}};
  const n=g.noeud||(g.connu?foyer.noeuds.find(x=>x.genre==='appareil'&&x.nom===g.nom):null),note=n&&infoM(n);
- D.innerHTML=teteF(picto(g.nom,g.connu,'geant'),g.seul?nomU(u):X(g.nom),g.connu?X(g.lieu):g.pistes.length?(g.sur?_t`Sans doute : `:_t`Peut-être : `)+g.pistes.map(X).join(', '):_t`Pas encore d'idée`,g.phases?badgeP(g.phases):'')+
- (g.connu?'':`<div class="actions"><button type="button" id="umod" class="fort">${_t`C'est quoi ?`}</button></div>`)+
+ D.innerHTML=teteF(picto(g.petit?PETITS:g.nom,g.connu||!!g.petit,'geant'),g.petit?_t`Petit appareil`:g.seul?nomU(u):X(g.nom),g.connu?X(g.lieu):g.petit?_t`Trop semblable à d'autres pour être nommé à coup sûr`:g.pistes.length?(g.sur?_t`Sans doute : `:_t`Peut-être : `)+g.pistes.map(X).join(', '):_t`Pas encore d'idée`,g.phases?badgeP(g.phases):'')+
+ (g.connu?'':`<div class="actions"><button type="button" id="umod" class="${g.petit?'':'fort'}">${g.petit?_t`Lui donner un nom`:_t`C'est quoi ?`}</button></div>`)+
  (L.length?`<div class="navu"><button type="button" id="uavant" aria-label="${_t`Utilisation précédente`}">←</button><div id="uquand" role="status"></div><button type="button" id="uapres" aria-label="${_t`Utilisation suivante`}">→</button></div>
  <dl id="uchiffres"></dl><div class="seg" id="uvue"><button type="button" data-v="0" aria-pressed="true">${_t`Cet appareil`}</button><button type="button" data-v="1" aria-pressed="false">${_t`Toute la maison`}</button></div>
  <div id="ucourbe"></div><p class="n" id="ulu"></p>`:n?.kwh>0?`<dl class="chiffresu">${blocF(_t`Conso`,en(n.kwh,n.kwh<10?1:0))}${foyer.prix?blocF(_t`Coût`,eur(n.cout,2)):''}</dl>`:`<p class="n">${V?_t`Pas vu sur la période, ${va(V)}.`:_t`Pas encore reconnu dans les mesures`}</p>`)+
@@ -397,8 +402,10 @@ function ficheLieu(N){if(!N.length)return false;const n=N[0],t={kwh:0,cout:0},p=
  <h3>${_t`Ce qu'il y a dedans`}</h3><div class="usages">${L.map(x=>ligne(dessinN(x),`<button type="button" class="ouvrir" data-n-f="${x.id}">${X(x.nom)}</button>`,x.kwh>0?sousM(x):_t`pas vu sur la période`,x,'clic')).join('')}${reste.kwh>.05&&L.length?ligne(pictoType(n.genre,'petit'),_t`Autres usages de ${X(n.nom)}`,_t`mesuré, pas encore détaillé`,reste,''):''}${L.length?'':`<p class="n">${_t`Rien pour l'instant.`}</p>`}</div>`;
  tous('[data-mod]',D).forEach(b=>b.onclick=()=>editer(N.find(x=>x.id===b.dataset.mod)));$('lajout').onclick=()=>editer({genre:'appareil',parent:n.id});return true}
 // Ce qui n'est pas un appareil : veilles, petits usages, recharges importées, capteur sans tableau déclaré.
-const EXPLIQUE={permanent:_t`Ce que ta maison consomme sans arrêt, de jour comme de nuit : box, veilles, ventilation, frigo. C'est estimé pendant les heures les plus calmes.`,reste:_t`Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.`,sessions:_t`Mesuré par ta borne, recharge par recharge.`,'mesuré':_t`Mesuré par le capteur de ce tableau.`};
-function fichePoste(p){if(!p)return false;$('fiche').innerHTML=teteF(picto(p.nom,true,'geant'),X(p.nom),SOURCES[p.genre]||'')+`<dl class="chiffresu">${blocF(_t`Conso`,en(p.kwh,p.kwh<10?1:0))}${etat.prix?blocF(_t`Coût`,eur(p.cout,2)):''}${blocF(_t`Part de la maison`,nb(100*p.part,0)+' %')}</dl><p class="n">${esc(periode.nom)}.</p>${EXPLIQUE[p.genre]?`<p>${EXPLIQUE[p.genre]}</p>`:''}`;return true}
+const EXPLIQUE={permanent:_t`Ce que ta maison consomme sans arrêt, de jour comme de nuit : box, veilles, ventilation, frigo. C'est estimé pendant les heures les plus calmes.`,reste:_t`Ce qui est trop petit ou trop bref pour être reconnu seul : lumières, télé, petits appareils. C'est ce qui reste du compteur une fois tout le reste retiré.`,sessions:_t`Mesuré par ta borne, recharge par recharge.`,'mesuré':_t`Mesuré par le capteur de ce tableau.`,petits:_t`Bouilloire, café, fer, sèche-cheveux : pour le Linky, ce sont presque les mêmes. Plutôt que de deviner, on les compte ensemble. Si l'un d'eux t'intéresse, ouvre-le et donne-lui un nom.`};
+function fichePoste(p){if(!p)return false;$('fiche').innerHTML=teteF(picto(p.nom,true,'geant'),X(p.nom),SOURCES[p.genre]||'')+`<dl class="chiffresu">${blocF(_t`Conso`,en(p.kwh,p.kwh<10?1:0))}${etat.prix?blocF(_t`Coût`,eur(p.cout,2)):''}${blocF(_t`Part de la maison`,nb(100*p.part,0)+' %')}</dl><p class="n">${esc(periode.nom)}.</p>${EXPLIQUE[p.genre]?`<p>${EXPLIQUE[p.genre]}</p>`:''}`+
+ (p.genre==='petits'?`<div class="usages">${petitsG().map(g=>`<div class="usage clic"><span><b>${lienF(g.nom,_t`Petit appareil`+', '+va(g.va))}</b><span class="n">${_t`${g.nb} fois`}${g.usages.length?', '+_t`la dernière ${quandU(g.usages[0].debut)}`:''}</span>${badgeP(g.phases)}</span><b>${en(g.kwh,2)}</b></div>`).join('')}</div>`:'');return true}
+const petitsG=()=>etat.groupes.filter(g=>g.petit);
 async function montrerU(){const f=fiche,k=f.k,L=f.L,u=L[k],D=$('fiche'),bloc=(a,b)=>`<div><dt>${a}</dt><dd>${b}</dd></div>`,p=prixkwh();
  $('uavant').disabled=k>=L.length-1;$('uapres').disabled=!k;tous('[data-k]',D).forEach(b=>b.setAttribute('aria-current',+b.dataset.k===k));
  const autre=!u.en_cours&&jourU(u.fin)!==jourU(u.debut)?jourU(u.fin)+', ':'';
@@ -431,8 +438,9 @@ function tableau(){
   (!g.connu&&g.usages?.length?`<p class="n vuu">${_t`Vu`}${DP}<b>${g.usages.slice(0,3).map(u=>quandU(u.debut)).join(' · ')}</b></p>`:'')+(double(g).length?`<p class="n">${_t`Regroupe ${double(g).length+1} fiches`}</p>`:'')+
   `<div class="duob">${g.connu?'':`<button data-i="${i}" class="fort">${_t`C'est quoi ?`}</button>`}<button data-f="${esc(g.nom)}">${_t`Détail`}</button></div></article>`};
  // « Reconnu » est réservé à ce qui porte un nom ; le reste n'est qu'une puissance repérée dans le signal.
- const T=rangs.map((g,i)=>[g,carte(g,i)]),connus=T.filter(([g])=>g.connu),autres=T.filter(([g])=>!g.connu);
- $('appareils').innerHTML=connus.map(x=>x[1]).join('')||`<p class="n">${_t`Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.`}</p>`;
+ const T=rangs.map((g,i)=>[g,carte(g,i)]),connus=T.filter(([g])=>g.connu),autres=T.filter(([g])=>!g.connu&&!g.petit),P=petitsG(),pp=etat.postes.find(p=>p.genre==='petits');
+ $('appareils').innerHTML=(connus.map(x=>x[1]).join('')||`<p class="n">${_t`Aucun pour l'instant : un appareil est reconnu une fois que tu lui as donné un nom.`}</p>`)+
+  (P.length&&pp?`<article class="appareil clic"><div class="haut">${picto(PETITS)}<span>${lienF(PETITS)}<span class="n">${SOURCES.petits}</span></span></div><dl>${bloc(_t`Conso`,en(pp.kwh,pp.kwh<10?1:0))}${etat.prix?bloc(_t`Coût`,eur(pp.cout,2)):''}${bloc(_t`Repérés`,P.length)}</dl><div class="duob"><button data-f="${PETITS}">${_t`Détail`}</button></div></article>`:'');
  $('inconnus').innerHTML=autres.map(x=>x[1]).join('');$('blocinconnus').hidden=!autres.length;
  tous('#inconnus [data-i]').forEach(b=>b.onclick=()=>corrigerG(rangs[b.dataset.i]));
  tous('svg.heures').forEach(s=>{s.onpointerleave=e=>{if(e.pointerType==='mouse')bulle()};

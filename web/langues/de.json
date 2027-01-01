@@ -1082,11 +1082,20 @@
 "Voir le détail": "Details ansehen",
 "Si ce n'est pas « {0} », c'est quoi ?": "Wenn es nicht „{0}“ ist, was ist es dann?",
 "Défroisseur": "Dampfglätter",
-"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Nur sein Anteil, geschätzt: Was andere Geräte gleichzeitig verbrauchen, ist herausgerechnet. Um alles zu sehen, tippe auf „Ganzes Haus“."
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Nur sein Anteil, geschätzt: Was andere Geräte gleichzeitig verbrauchen, ist herausgerechnet. Um alles zu sehen, tippe auf „Ganzes Haus“.",
+"Petit appareil": "Kleingerät",
+"trop semblables pour être nommés à coup sûr": "zu ähnlich, um sie sicher zu benennen",
+"Trop semblable à d'autres pour être nommé à coup sûr": "Anderen zu ähnlich, um es sicher zu benennen",
+"Lui donner un nom": "Einen Namen geben",
+"Bouilloire, café, fer, sèche-cheveux : pour le Linky, ce sont presque les mêmes. Plutôt que de deviner, on les compte ensemble. Si l'un d'eux t'intéresse, ouvre-le et donne-lui un nom.": "Wasserkocher, Kaffeemaschine, Bügeleisen, Föhn: Für den Linky sehen sie fast gleich aus. Statt zu raten, zählen wir sie zusammen. Wenn dich eines interessiert, öffne es und gib ihm einen Namen.",
+"{0} fois": "{0}-mal",
+"la dernière {0}": "zuletzt {0}",
+"Repérés": "Erkannt"
 },
 "noms": {
 "Consommation permanente": "Dauerverbrauch",
 "Non identifié": "Nicht erkannt",
+"Petits appareils": "Kleingeräte",
 "Voiture": "Auto",
 "Appareils de la maison": "Geräte im Haus",
 "Maison": "Haus",

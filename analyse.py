@@ -32,6 +32,7 @@ SUITE = 900         # s, délai au plus entre deux paliers de la même machine
 CHAUFFE = 18        # °C, température extérieure sous laquelle on chauffe
 RECUL = 8           # jours de mesures, premier et dernier compris, avant de parler d'un coût par mois
 FOND, RESTE, VOITURE = "Consommation permanente", "Non identifié", "Voiture"
+PETITS = "Petits appareils"     # inconnus trop modestes pour mériter une question, et trop semblables pour être nommés à coup sûr
 MAISON = "Maison"   # tableau par défaut d'un appareil
 
 
@@ -1289,6 +1290,13 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
     if exclus := savoir.trancher([(r["pistes"], len(actives(r["v"])), r["poids"]) for r in affiches if not r["connu"]]):
         affiches = [r if r["connu"] else resumer(g, courant, faits_maison, deduits, exclus)
                     for g, r in ((next(g for g in groupes if g["nom"] == r["nom"] and g["connu"] == r["connu"] and g["tableau"] == r["tableau"]), r) for r in affiches)]
+    duree_vue = sum(linky.vus[j["jour"]] for j in ici) / 86400
+    for g in affiches:
+        g["petit"] = petit(g, duree_vue)
+        if g["petit"]:                              # un seul poste pour tous ; chacun garde sa fiche
+            for d in (kwh, cout):
+                for j, x in d.pop(g["nom"], {}).items():
+                    d[PETITS][j] += x
     r = {"debut": courant, "fin": fin, "jours": ici, "groupes": affiches, "fond": fond_ref, "fonds": vides,
          "exact": linky.exact, "derniere": linky.dernier, "tableaux": noms, "prix": bool(table),
          "nb": max([i + 1 for l in linky.profil for i in range(3) if l[i]], default=1)}
@@ -1322,7 +1330,7 @@ def classer(kwh, cout, ici, avant, tableaux, groupes, sessions):
             continue
         g = par_nom.get(n)
         genre = ("mesuré" if n in tableaux else "sessions" if n == VOITURE and sessions else
-                 "permanent" if n == FOND else "reste" if n == RESTE else "reconnu" if g and g["connu"] else "à nommer")
+                 "permanent" if n == FOND else "reste" if n == RESTE else "petits" if n == PETITS else "reconnu" if g and g["connu"] else "à nommer")
         out.append({
             "nom": n, "genre": genre, "kwh": k, "cout": c, "part": c / total_cout if total_cout else k / total,
             "piste": g["piste"] if g and not g["connu"] else None,
@@ -1345,6 +1353,12 @@ def par_lieu(postes, groupes, mesures):
         if p["nom"] != n and p["nom"] not in x["appareils"]:
             x["appareils"].append(p["nom"])
     return sorted(out.values(), key=lambda x: (-x["cout"], -x["kwh"]))
+
+
+def petit(g, jours):
+    """Inconnu sans enjeu : une seule phase, moins de 0,5 kWh par jour et de 1 kWh à chaque fois. Le Linky seul ne sait pas le nommer à coup sûr."""
+    return (not g["connu"] and not g["tableau"] and not g["sur"] and not g["variable"] and len(actives(g["v"])) == 1
+            and g["kwh"] < 0.5 * max(1, jours) and all(c["kwh"] < 1 for c in g["cycles"]))
 
 
 def variations(kwh, ici, postes):

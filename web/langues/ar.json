@@ -1082,11 +1082,20 @@
 "Voir le détail": "عرض التفاصيل",
 "Si ce n'est pas « {0} », c'est quoi ?": "إن لم يكن «{0}»، فما هو؟",
 "Défroisseur": "مكواة بخار",
-"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "حصته وحده، تقديريًا: ما تضيفه الأجهزة الأخرى في الوقت نفسه مستبعد. لرؤية كل شيء، اضغط «المنزل كله»."
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "حصته وحده، تقديريًا: ما تضيفه الأجهزة الأخرى في الوقت نفسه مستبعد. لرؤية كل شيء، اضغط «المنزل كله».",
+"Petit appareil": "جهاز صغير",
+"trop semblables pour être nommés à coup sûr": "متشابهة جدًا بحيث لا يمكن تسميتها بيقين",
+"Trop semblable à d'autres pour être nommé à coup sûr": "يشبه أجهزة أخرى كثيرًا بحيث لا يمكن تسميته بيقين",
+"Lui donner un nom": "أعطه اسمًا",
+"Bouilloire, café, fer, sèche-cheveux : pour le Linky, ce sont presque les mêmes. Plutôt que de deviner, on les compte ensemble. Si l'un d'eux t'intéresse, ouvre-le et donne-lui un nom.": "الغلاية وآلة القهوة والمكواة ومجفف الشعر: تبدو متطابقة تقريبًا لعداد Linky. بدلًا من التخمين، نحسبها معًا. إذا كان أحدها يهمك، فافتحه وأعطه اسمًا.",
+"{0} fois": "{0} مرات",
+"la dernière {0}": "آخر مرة: {0}",
+"Repérés": "المرصودة"
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",
 "Non identifié": "غير محدد",
+"Petits appareils": "الأجهزة الصغيرة",
 "Voiture": "السيارة",
 "Appareils de la maison": "أجهزة المنزل",
 "Maison": "المنزل",

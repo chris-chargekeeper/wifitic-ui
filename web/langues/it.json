@@ -1082,11 +1082,20 @@
 "Voir le détail": "Vedi il dettaglio",
 "Si ce n'est pas « {0} », c'est quoi ?": "Se non è «{0}», che cos'è?",
 "Défroisseur": "Vaporizzatore per abiti",
-"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Solo la sua parte, stimata: è escluso ciò che altri apparecchi aggiungono nello stesso momento. Per vedere tutto, tocca «Tutta la casa»."
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Solo la sua parte, stimata: è escluso ciò che altri apparecchi aggiungono nello stesso momento. Per vedere tutto, tocca «Tutta la casa».",
+"Petit appareil": "Piccolo apparecchio",
+"trop semblables pour être nommés à coup sûr": "troppo simili per dare loro un nome certo",
+"Trop semblable à d'autres pour être nommé à coup sûr": "Troppo simile ad altri per dargli un nome certo",
+"Lui donner un nom": "Dagli un nome",
+"Bouilloire, café, fer, sèche-cheveux : pour le Linky, ce sont presque les mêmes. Plutôt que de deviner, on les compte ensemble. Si l'un d'eux t'intéresse, ouvre-le et donne-lui un nom.": "Bollitore, caffè, ferro da stiro, asciugacapelli: per il Linky sono quasi uguali. Invece di indovinare, li contiamo insieme. Se uno ti interessa, aprilo e dagli un nome.",
+"{0} fois": "{0} volte",
+"la dernière {0}": "l'ultima: {0}",
+"Repérés": "Rilevati"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",
 "Non identifié": "Non identificato",
+"Petits appareils": "Piccoli apparecchi",
 "Voiture": "Auto",
 "Appareils de la maison": "Apparecchi di casa",
 "Maison": "Casa",

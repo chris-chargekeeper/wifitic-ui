@@ -13,7 +13,7 @@ ICI = Path(__file__).resolve().parent
 LANGUES = ("en", "es", "it", "de", "pt", "ru", "zh", "hi", "ar")
 POINT = {"en", "zh", "hi", "ar"}                    # séparateur décimal
 # Noms fixes : ils servent d'identifiants dans la base, seul leur affichage est traduit.
-NOMS = ("Consommation permanente", "Non identifié", "Voiture", "Appareils de la maison", "Maison", "Reste de la maison",
+NOMS = ("Consommation permanente", "Non identifié", "Petits appareils", "Voiture", "Appareils de la maison", "Maison", "Reste de la maison",
         "Solaire", "Batterie", "Réseau", "Base", "Heures creuses", "Tarif actuel", "pompe à chaleur", "résistance d'appoint",
         "compresseur ou eau chaude", "filtration", "PAC piscine", "plancha ou traitement", "borne de recharge",
         "moteur triphasé, comme un forage", "borne de recharge ou gros chauffage", "chauffage, clim ou ballon", "pompe ou clim",

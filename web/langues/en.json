@@ -1082,11 +1082,20 @@
 "Voir le détail": "See details",
 "Si ce n'est pas « {0} », c'est quoi ?": "If it is not \"{0}\", what is it?",
 "Défroisseur": "Clothes steamer",
-"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Its share only, estimated: what other appliances add at the same time is taken out. To see everything, tap “Whole home”."
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "Its share only, estimated: what other appliances add at the same time is taken out. To see everything, tap “Whole home”.",
+"Petit appareil": "Small appliance",
+"trop semblables pour être nommés à coup sûr": "too alike to be named with certainty",
+"Trop semblable à d'autres pour être nommé à coup sûr": "Too similar to others to be named with certainty",
+"Lui donner un nom": "Give it a name",
+"Bouilloire, café, fer, sèche-cheveux : pour le Linky, ce sont presque les mêmes. Plutôt que de deviner, on les compte ensemble. Si l'un d'eux t'intéresse, ouvre-le et donne-lui un nom.": "Kettle, coffee maker, iron, hair dryer: to the Linky they look almost the same. Rather than guess, we count them together. If one of them interests you, open it and give it a name.",
+"{0} fois": "{0} times",
+"la dernière {0}": "last on {0}",
+"Repérés": "Spotted"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",
 "Non identifié": "Unidentified",
+"Petits appareils": "Small appliances",
 "Voiture": "Car",
 "Appareils de la maison": "Home appliances",
 "Maison": "Home",

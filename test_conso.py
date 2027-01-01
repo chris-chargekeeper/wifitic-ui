@@ -2586,6 +2586,30 @@ class Traces(unittest.TestCase):
         noms, _, _ = self.deviner(2880, lambda j: [(20.7, 15)], jours=1)
         self.assertFalse({"machine à café", "micro-ondes"} & set(noms))
 
+    def test_petits_appareils_regroupes(self):
+        """Une bouilloire inconnue ne mérite pas une question ; un ballon ou une machine triphasée, si. La somme reste le compteur."""
+        jour, lignes, idx = conso.minuit(J0, 1), [], 0.0
+        usages = [(jour + 7 * H, 180, (2000, 0, 0)), (jour + 16 * H, 60, (0, 1300, 0)), (jour + 2 * H, 2 * H, (0, 0, 2400)), (jour + 12 * H, 120, (700, 700, 700))]
+        for t in range(jour, jour + 24 * H, 5):
+            p = [200 + sum(v[i] for a, d, v in usages if a <= t < a + d) for i in range(3)]
+            idx += sum(p) * 5 / 3600
+            lignes.append((t, sum(p), *p, 1, int(idx)))
+        db = conso.ouvrir(":memory:")
+        self.addCleanup(db.close)
+        with db:
+            db.executemany("INSERT INTO mesures(ts,total,p1,p2,p3,exact,idx) VALUES(?,?,?,?,?,?,?)", lignes)
+        def lire():
+            r = analyse.analyser(db, 1, jour + 24 * H - 1, prix=0.2)
+            self.assertAlmostEqual(sum(p["kwh"] for p in r["postes"]), idx / 1000, delta=0.05)
+            return {round(g["va"], -2): g["petit"] for g in r["groupes"]}, {p["genre"]: p for p in r["postes"] if p["nom"] == analyse.PETITS}
+        petits, poste = lire()
+        self.assertEqual(petits, {2000: True, 1300: True, 2400: False, 2100: False})
+        self.assertAlmostEqual(poste["petits"]["kwh"], 0.122, delta=0.02)
+        conso.nommer(db, "Bouilloire", (2000, 0, 0))            # nommé, il reprend sa place
+        self.assertFalse(lire()[0][2000])
+        with self.assertRaises(ValueError):
+            conso.nommer(db, analyse.PETITS, (1300, 0, 0))
+
     def test_ancien_nom_de_la_borne(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)

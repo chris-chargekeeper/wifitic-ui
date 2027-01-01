@@ -1082,11 +1082,20 @@
 "Voir le détail": "विवरण देखें",
 "Si ce n'est pas « {0} », c'est quoi ?": "अगर यह «{0}» नहीं है, तो क्या है?",
 "Défroisseur": "कपड़ों का स्टीमर",
-"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "सिर्फ़ इसका हिस्सा, अनुमानित: उसी समय बाकी उपकरण जो जोड़ते हैं, वह हटा दिया गया है। सब कुछ देखने के लिए «पूरा घर» दबाओ।"
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "सिर्फ़ इसका हिस्सा, अनुमानित: उसी समय बाकी उपकरण जो जोड़ते हैं, वह हटा दिया गया है। सब कुछ देखने के लिए «पूरा घर» दबाओ।",
+"Petit appareil": "छोटा उपकरण",
+"trop semblables pour être nommés à coup sûr": "इतने मिलते-जुलते कि पक्का नाम नहीं दिया जा सकता",
+"Trop semblable à d'autres pour être nommé à coup sûr": "दूसरों से इतना मिलता-जुलता कि पक्का नाम नहीं दिया जा सकता",
+"Lui donner un nom": "इसे नाम दो",
+"Bouilloire, café, fer, sèche-cheveux : pour le Linky, ce sont presque les mêmes. Plutôt que de deviner, on les compte ensemble. Si l'un d'eux t'intéresse, ouvre-le et donne-lui un nom.": "केतली, कॉफ़ी मशीन, इस्त्री, हेयर ड्रायर: Linky के लिए ये लगभग एक जैसे हैं। अंदाज़ा लगाने के बजाय हम इन्हें साथ गिनते हैं। अगर किसी में तुम्हारी रुचि हो, तो उसे खोलो और नाम दो।",
+"{0} fois": "{0} बार",
+"la dernière {0}": "आख़िरी बार: {0}",
+"Repérés": "पहचाने गए"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",
 "Non identifié": "अज्ञात",
+"Petits appareils": "छोटे उपकरण",
 "Voiture": "कार",
 "Appareils de la maison": "घर के उपकरण",
 "Maison": "घर",

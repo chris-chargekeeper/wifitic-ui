@@ -8,7 +8,7 @@ import re
 
 import appareils
 import savoir
-from analyse import FOND, MAISON, RESTE
+from analyse import FOND, MAISON, PETITS, RESTE
 from langues import T
 
 GENRES = ("tableau", "secteur", "piece", "appareil")
@@ -51,7 +51,7 @@ def verifier(noeuds, capteurs=()):
     double = next((n["nom"] for n in out.values() if n["genre"] == "appareil" and noms.count(n["nom"].casefold()) > 1), None)
     if double:
         raise ValueError(T("« {0} » existe déjà : précise, par exemple « {0} salon »", double))
-    if any(n["genre"] == "appareil" and n["nom"] in (FOND, RESTE, MAISON) for n in out.values()):
+    if any(n["genre"] == "appareil" and n["nom"] in (FOND, RESTE, PETITS, MAISON) for n in out.values()):
         raise ValueError("ce nom est réservé")
     pris = [n["capteur"] for n in out.values() if n["capteur"]]
     if len(pris) != len(set(pris)):

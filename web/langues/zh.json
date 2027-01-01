@@ -1082,11 +1082,20 @@
 "Voir le détail": "查看详情",
 "Si ce n'est pas « {0} », c'est quoi ?": "如果不是“{0}”，那是什么？",
 "Défroisseur": "挂烫机",
-"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "只显示它自己的部分（估算）：其他电器同时增加的用电已剔除。想看全部，请点“全屋”。"
+"Sa part seule, estimée : ce que les autres appareils ajoutent en même temps est retiré. Pour tout voir, touche « Toute la maison ».": "只显示它自己的部分（估算）：其他电器同时增加的用电已剔除。想看全部，请点“全屋”。",
+"Petit appareil": "小电器",
+"trop semblables pour être nommés à coup sûr": "过于相似，无法确定名称",
+"Trop semblable à d'autres pour être nommé à coup sûr": "与其他电器过于相似，无法确定名称",
+"Lui donner un nom": "为它命名",
+"Bouilloire, café, fer, sèche-cheveux : pour le Linky, ce sont presque les mêmes. Plutôt que de deviner, on les compte ensemble. Si l'un d'eux t'intéresse, ouvre-le et donne-lui un nom.": "水壶、咖啡机、熨斗、吹风机：在 Linky 看来几乎一样。与其猜测，不如合并计算。如果你对其中某个感兴趣，打开它并为它命名。",
+"{0} fois": "{0} 次",
+"la dernière {0}": "最近一次：{0}",
+"Repérés": "已发现"
 },
 "noms": {
 "Consommation permanente": "常开耗电",
 "Non identifié": "未识别",
+"Petits appareils": "小电器",
 "Voiture": "汽车",
 "Appareils de la maison": "家中电器",
 "Maison": "房屋",
