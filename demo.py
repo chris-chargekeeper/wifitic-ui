@@ -16,6 +16,7 @@ from pathlib import Path
 import conso
 import historique
 import maison
+import reperes
 
 H = 3600
 JOURS = 42
@@ -160,6 +161,7 @@ def passe(db, maintenant):
                                        {"nom": "Base", "prix": 0.20, "abonnement": 23.8},
                                        {"nom": "Tempo", "prix": TEMPO, "abonnement": 24.1, "actuel": FORFAIT == "tempo"}])
     historique.choisir_revente(db, 0.04)
+    reperes.enregistrer(db, {"surface": 140, "chauffage": "pac", "piscine": 50, "chauffee": True})
 
 
 N = lambda i, parent, genre, nom, capteur=None: {"id": i, "parent": parent, "genre": genre, "nom": nom, "capteur": capteur}

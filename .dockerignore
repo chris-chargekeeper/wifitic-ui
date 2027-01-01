@@ -1,6 +1,7 @@
 *
 !*.py
 test_conso.py
+test_connecteurs.py
 demo.py
 !web
 !web/**
