@@ -1227,7 +1227,8 @@
 "Consommation d'une piscine": "استهلاك المسبح",
 "Calculs selon le volume, pas des mesures.": "حسابات وفق الحجم وليست قياسات.",
 "Températures": "درجات الحرارة",
-"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "المتوسط اليومي قرب منزلك، إذا اخترت بلدتك."
+"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "المتوسط اليومي قرب منزلك، إذا اخترت بلدتك.",
+"Piscine de {0} m³": "مسبح بحجم {0} m³"
 },
 "noms": {
 "Consommation permanente": "الاستهلاك الدائم",

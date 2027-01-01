@@ -1227,7 +1227,8 @@
 "Consommation d'une piscine": "Pool consumption",
 "Calculs selon le volume, pas des mesures.": "Calculations based on volume, not measurements.",
 "Températures": "Temperatures",
-"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "Daily average near you, if you have chosen your town."
+"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "Daily average near you, if you have chosen your town.",
+"Piscine de {0} m³": "{0} m³ pool"
 },
 "noms": {
 "Consommation permanente": "Always-on consumption",

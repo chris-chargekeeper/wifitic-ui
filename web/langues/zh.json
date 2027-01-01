@@ -1227,7 +1227,8 @@
 "Consommation d'une piscine": "泳池用电",
 "Calculs selon le volume, pas des mesures.": "按容积计算，并非实测。",
 "Températures": "气温",
-"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "你所在地附近的日平均值（需已选择城镇）。"
+"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "你所在地附近的日平均值（需已选择城镇）。",
+"Piscine de {0} m³": "{0} m³ 的泳池"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

@@ -1227,7 +1227,8 @@
 "Consommation d'une piscine": "Потребление бассейна",
 "Calculs selon le volume, pas des mesures.": "Расчёты по объёму, не измерения.",
 "Températures": "Температура",
-"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "Средняя за день рядом с тобой, если выбран населённый пункт."
+"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "Средняя за день рядом с тобой, если выбран населённый пункт.",
+"Piscine de {0} m³": "Бассейн {0} м³"
 },
 "noms": {
 "Consommation permanente": "Постоянный расход",

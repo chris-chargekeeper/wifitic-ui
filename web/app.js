@@ -783,7 +783,7 @@ const PAGES={A:_t`Accueil`,G:_t`Diagnostic`,D:_t`Appareils`,M:_t`Ma maison`,H:_t
 function redessiner(){if(etat&&ici==='A')barres();if(etat&&ici==='D'&&dernier)courbe(dernier);if(histo&&ici==='H'){mois();annuel();profil()}}
 function page(v){if((!v||v==='A')&&vierge&&relire){location.hash='A';location.reload();return}ici=PAGES[v]?v:'A';for(const k in PAGES)$('page'+k).hidden=k!==ici;$('h1').textContent=PAGES[ici];$('choixperiode').hidden=vierge||!'AGDM'.includes(ici);bulle();
  tous('#nav button').forEach(b=>b.dataset.v===ici?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(ici==='R')$('reglages').setAttribute('aria-current','page');else $('reglages').removeAttribute('aria-current');if(location.hash.slice(1)!==ici)history.replaceState(null,'','#'+ici);scrollTo(0,0);
- if(ici==='G')chargerN();if('HR'.includes(ici))chargerH();else if(ici==='M')chargerM();else if(!etat||etat!==rendu)charger();else redessiner()}
+ if('GR'.includes(ici))chargerN();if('HR'.includes(ici))chargerH();else if(ici==='M')chargerM();else if(!etat||etat!==rendu)charger();else redessiner()}
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(PAGES[v]&&v!==ici)page(v)});
 // Les réglages sont une action secondaire, hors du menu ; un second appui ramène à la page d'où l'on vient.
 let avantR='A';$('reglages').onclick=()=>{if(ici==='R')return page(avantR);avantR=ici;page('R')};

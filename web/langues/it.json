@@ -1227,7 +1227,8 @@
 "Consommation d'une piscine": "Consumo di una piscina",
 "Calculs selon le volume, pas des mesures.": "Calcoli in base al volume, non misure.",
 "Températures": "Temperature",
-"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "Media giornaliera vicino a te, se hai scelto il tuo comune."
+"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "Media giornaliera vicino a te, se hai scelto il tuo comune.",
+"Piscine de {0} m³": "Piscina da {0} m³"
 },
 "noms": {
 "Consommation permanente": "Consumo permanente",

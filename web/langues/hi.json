@@ -1227,7 +1227,8 @@
 "Consommation d'une piscine": "पूल की खपत",
 "Calculs selon le volume, pas des mesures.": "आयतन के आधार पर गणना, माप नहीं।",
 "Températures": "तापमान",
-"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "तुम्हारे पास का रोज़ाना औसत, अगर तुमने अपना शहर चुना है।"
+"Moyenne de chaque jour près de chez toi, si tu as choisi ta commune.": "तुम्हारे पास का रोज़ाना औसत, अगर तुमने अपना शहर चुना है।",
+"Piscine de {0} m³": "{0} m³ का पूल"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",
