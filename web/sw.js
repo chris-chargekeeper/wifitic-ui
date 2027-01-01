@@ -1,5 +1,5 @@
 // Garde la coquille de l'application pour l'ouvrir hors ligne. Les données de conso ne sont jamais mises en cache.
-const CACHE='conso-5',FICHIERS=['./','style.css','theme.js','langue.js','pictos.js','app.js','guide.js','foyer.js','chasse.js','manifest.webmanifest','icone.svg','icone-192.png'];
+const CACHE='conso-6',FICHIERS=['./','style.css','theme.js','langue.js','pictos.js','app.js','guide.js','foyer.js','chasse.js','reperes.js','manifest.webmanifest','icone.svg','icone-192.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FICHIERS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);

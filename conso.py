@@ -49,6 +49,7 @@ import acces
 import alertes
 import appareils
 import circuits
+import reperes
 import corrections
 import historique
 import horaires
@@ -1525,6 +1526,15 @@ class Interface:
                 nom = circuits.garder(db, nom, d.get("dans"), r["w"])
             return {**r, "nom": nom, "circuits": circuits.lire(db)}
 
+    def reperes(self, d=None):
+        """Les gros postes face à des valeurs habituelles ; `d` enregistre d'abord la description du logement."""
+        if d is not None:
+            with self.base() as db:
+                reperes.enregistrer(db, d)
+        r, saisons = self.analyse(30), self.historique()["repartition"]
+        with self.base() as db:
+            return reperes.comparer(db, r, saisons)
+
     def historique(self):
         analyses = self.recentes()
         groupes = max(analyses, key=lambda a: a["fin"] - a["debut"])["groupes"] if analyses else []
@@ -1695,7 +1705,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
     garde = acces.Garde(ihm.cfg) if protege else None
     fichiers = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"), "/icone.svg": ("icone.svg", "image/svg+xml"),
                 "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
-                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "chasse", "connexion", "foyer", "guide", "langue", "pictos", "theme", "sw")},
+                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "chasse", "connexion", "foyer", "guide", "langue", "pictos", "reperes", "theme", "sw")},
                 **{f"/langues/{l}.json": (f"langues/{l}.json", "application/json") for l in langues.LANGUES},
                 **{f"/icone-{t}.png": (f"icone-{t}.png", "image/png") for t in (180, 192, 512)}}
 
@@ -1858,6 +1868,8 @@ def creer_serveur(ihm, adresse, port, protege=False):
                 self.repondre({"protege": garde is not None})
             elif u.path == "/api/cles":
                 self.traiter(ihm.cles)
+            elif u.path == "/api/reperes":
+                self.traiter(ihm.reperes)
             elif u.path == "/api/historique":
                 self.traiter(ihm.historique)
             elif u.path == "/mcp":
@@ -1918,7 +1930,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
                        "/api/saisir": ihm.saisir, "/api/cle": ihm.changer_cle,
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
                        "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes, "/api/maison": ihm.ranger,
-                       "/api/fenetre": ihm.fenetre, "/api/circuit": ihm.circuit}
+                       "/api/fenetre": ihm.fenetre, "/api/circuit": ihm.circuit, "/api/logement": ihm.reperes}
             if garde and self.path in ("/api/chercher", "/api/brancher"):
                 actions = {}                        # un serveur loué n'a pas à sonder le réseau de l'hébergeur
             if self.path not in actions or self.headers.get_content_type() != "application/json" or taille > 200000:

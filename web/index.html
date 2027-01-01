@@ -18,10 +18,9 @@
 <button data-v="D"><svg viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v4a6 6 0 01-12 0zM12 18v3"/></svg><span>Appareils</span></button>
 <button data-v="M"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1.500"/><rect x="3" y="16" width="6" height="5" rx="1.500"/><rect x="15" y="16" width="6" height="5" rx="1.500"/><path d="M12 8v4M6 16v-4h12v4"/></svg><span>Maison</span></button>
 <button data-v="H"><svg viewBox="0 0 24 24"><path d="M4 20h16M6 16v-5M11 16V5M16 16V9M20 16v-3"/></svg><span>Historique</span></button>
-<button data-v="R"><svg viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg><span>Réglages</span></button>
 </nav>
 <main>
-<header><h1 id="h1">Accueil</h1><span class="demo" id="demo" hidden>Données fictives</span><button id="choixperiode" aria-haspopup="dialog"><svg viewBox="0 0 24 24" class="ic"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></svg><span id="nomperiode">30 derniers jours</span><svg viewBox="0 0 24 24" class="ic chev"><path d="M7 10l5 5 5-5"/></svg></button><button id="voyant" class="voyant" aria-haspopup="dialog"><i></i><span>WifiTIC…</span></button></header>
+<header><h1 id="h1">Accueil</h1><span class="demo" id="demo" hidden>Données fictives</span><button id="choixperiode" aria-haspopup="dialog"><svg viewBox="0 0 24 24" class="ic"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8.500 3v4M15.500 3v4"/></svg><span id="nomperiode">30 derniers jours</span><svg viewBox="0 0 24 24" class="ic chev"><path d="M7 10l5 5 5-5"/></svg></button><button id="voyant" class="voyant" aria-haspopup="dialog"><i></i><span>WifiTIC…</span></button><button id="reglages" aria-label="Réglages" title="Réglages"><svg class="ic" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg></button></header>
 
 <div id="pageA" class="grille" hidden>
 <section class="hero large"><div class="heros"><p class="sur" id="surtitre">À ce rythme, un mois te coûte</p><p class="grand" id="coutmois">…</p><p class="quand" id="souscout"></p><p class="live" id="live" hidden><i></i><b id="total"></b> en ce moment</p><p class="live heure" id="heure" hidden></p><p class="tarifvif" id="tarifvif" hidden></p><p class="quand" id="quand"></p></div><div id="scene"></div><div class="puces" id="jauges"></div><details class="infolive" id="infokva" hidden><summary><i class="info" aria-hidden="true">i</i><span id="titrekva"></span></summary><p id="textekva"></p></details><details class="infolive" id="infolive" hidden><summary><i class="info" aria-hidden="true">i</i>Et mes petits appareils ?</summary><p>Lumières, télé, box, frigo : ils sont bien comptés dans la puissance affichée. Mais sous 300 VA environ, le Linky ne permet pas de les montrer un par un. C'est normal, et seuls les plus gros finiront par avoir leur propre ligne. Pour en suivre un petit de près, il faut un module de mesure sur son circuit.</p></details></section>
@@ -40,7 +39,9 @@
 <div id="pageG" class="grille" hidden>
 <p class="n large" id="appui"></p>
 <section class="large alerte" id="constats"></section>
+<section class="large mes" id="normal" hidden></section>
 <section class="large mes" id="chasseg" hidden></section>
+<section class="large mes" id="sources" hidden></section>
 </div>
 
 <div id="pageD" class="grille" hidden>

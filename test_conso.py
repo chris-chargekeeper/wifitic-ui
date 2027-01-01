@@ -28,6 +28,7 @@ import acces
 import alertes
 import analyse
 import circuits
+import reperes
 import conso
 import demo
 import historique
@@ -101,7 +102,7 @@ class Langues(unittest.TestCase):
 
     def test_une_fonction_par_nom(self):
         """Les scripts de l'interface partagent le même espace : un nom repris écraserait l'autre sans rien dire."""
-        noms = [n for f in ("pictos", "guide", "foyer", "chasse", "app") for n in re.findall(r"^(?:async )?function (\w+)", (langues.ICI / "web" / f"{f}.js").read_text(), re.M)]
+        noms = [n for f in ("pictos", "guide", "foyer", "chasse", "reperes", "app") for n in re.findall(r"^(?:async )?function (\w+)", (langues.ICI / "web" / f"{f}.js").read_text(), re.M)]
         self.assertEqual({n for n in noms if noms.count(n) > 1}, set())
 
     def test_serveur(self):
@@ -380,6 +381,13 @@ class InterfaceWeb(unittest.TestCase):
         req = urllib.request.Request(self.url + chemin, corps and corps.encode(), {"Content-Type": genre} if corps else {})
         with urllib.request.urlopen(req, timeout=20) as rep:
             return json.loads(rep.read())
+
+    def test_page_reperes(self):
+        self.assertEqual(self.lire("/api/reperes")["logement"]["surface"], None)
+        r = self.lire("/api/logement", json.dumps({"surface": 120, "chauffage": "radiateurs"}))
+        self.assertEqual((r["logement"]["surface"], r["logement"]["chauffage"]), (120, "radiateurs"))
+        self.assertIn("chauffage", [x["genre"] for x in r["lignes"]])
+        self.refuse(400, "/api/logement", json.dumps({"surface": 1}))
 
     def refuse(self, code, *a):
         with self.assertRaises(urllib.error.HTTPError) as e:
@@ -2626,6 +2634,39 @@ class Traces(unittest.TestCase):
         self.assertEqual([(c["nom"], c["dans"]) for c in circuits.lire(db)], [("Prises", "")])
         with self.assertRaises(ValueError):
             circuits.garder(db, "  ", "", 10)
+
+    def test_reperes(self):
+        """Un poste élevé se voit, une valeur mêlée à autre chose ne fait que demander confirmation, et il faut assez de jours pour conclure."""
+        db = conso.ouvrir(":memory:")
+        self.addCleanup(db.close)
+        d0 = reperes.date(2026, 1, 20)
+        jour = lambda i: (d0 - reperes.timedelta(i)).isoformat()
+        with db:
+            db.executemany("INSERT INTO temperatures VALUES(?,?)", [(jour(i), 8 if i < 180 else 20) for i in range(365)])
+
+        def vue(n, pac=20, forage=(1,), fond=200):
+            js = [{"jour": jour(n - 1 - i), "temp": 8, "complet": True} for i in range(n)]
+            f = [forage[min(i * len(forage) // n, len(forage) - 1)] for i in range(n)]
+            return {"jours": js, "fond_w": fond, "postes": [{"nom": x, "genre": "reconnu"} for x in ("Pompe à chaleur", "Pompe de forage")],
+                    "par_jour": {"Pompe à chaleur": [pac] * n, "Pompe de forage": f}}
+        saisons = {"hiver": 9000, "ete": 2000}
+        lire = lambda r, s=saisons: {x["genre"]: x for x in reperes.comparer(db, r, s)["lignes"]}
+        self.assertEqual({k: x["etat"] for k, x in lire(vue(7)).items()}, {"permanent": "normal", "forage": "attente"})     # rien n'est supposé sur la maison
+        reperes.enregistrer(db, {"surface": "100", "chauffage": "pac", "piscine": "50", "chauffee": False})
+        x = lire(vue(7, fond=670))
+        self.assertAlmostEqual(x["chauffage"]["valeur"], 36)                 # 20 kWh par jour pendant 180 jours froids, pour 100 m²
+        self.assertEqual((x["chauffage"]["etat"], x["piscine"]["etat"], x["permanent"]["etat"]), ("normal", "normal", "eleve"))
+        self.assertAlmostEqual(x["permanent"]["trop"], 370 * 8.76)
+        self.assertEqual(lire(vue(7, pac=40))["chauffage"]["etat"], "eleve")
+        x = lire(vue(6))["chauffage"]                                        # trop peu de jours : les relevés, sans accuser
+        self.assertEqual((x["valeur"], x["etat"], x["trop"]), (90, "confirmer", 0))
+        self.assertEqual(lire(vue(6), None)["chauffage"]["etat"], "attente")
+        self.assertEqual(lire(vue(14, forage=(1, 3)))["forage"]["etat"], "eleve")
+        self.assertEqual(lire(vue(14, forage=(0.1, 0.3)))["forage"]["etat"], "normal")
+        for faux in ({"surface": "nan"}, {"surface": 3}, {"piscine": "x"}, {"chauffage": "feu"}):
+            with self.assertRaises(ValueError):
+                reperes.enregistrer(db, faux)
+        self.assertEqual(reperes.lire(db)["surface"], 100)
 
     def test_petits_appareils_regroupes(self):
         """Une bouilloire inconnue ne mérite pas une question ; un ballon ou une machine triphasée, si. La somme reste le compteur."""
