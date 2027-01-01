@@ -7,6 +7,7 @@ Deux familles, deux formats communs :
 
 Un connecteur ne fait que traduire ce qu'il reçoit : ni réseau, ni base de données.
 """
+import json
 import math
 import re
 import unicodedata
@@ -47,6 +48,14 @@ def voies(w, va=(), u=(), i=(), index=None, retour=None):
     return em, {"total_act": nb(index), "total_act_ret": nb(retour)}
 
 
+def objet(contenu):
+    """Le message d'un capteur, en JSON pour presque tous."""
+    d = json.loads(contenu)
+    if not isinstance(d, dict):
+        raise ValueError("réponse inattendue")
+    return d
+
+
 # ---------------------------------------------------------------- capteurs
 
 class Shelly:
@@ -77,6 +86,33 @@ class Shelly:
     def reponse(cls, tab, d):
         vus = {f"status/{k}": v for k, v in d.items()}
         return next((r for s in cls.sujets(tab) if s in vus and (r := cls.lire(tab, s, vus))), None)
+
+
+class Shelly1:
+    """Première génération (Plug S, 1PM, 2.5, EM, 3EM) : leur MQTT n'est pas chiffré, on ne les lit donc que sur place."""
+    nom, mqtt, http, presence = "Shelly première génération", False, "/status", None
+
+    @classmethod
+    def reponse(cls, tab, d):
+        L, compteurs = d.get("emeters"), True
+        if not L:
+            L, compteurs = d.get("meters") or [], False
+        if compteurs and len(phases(tab) or []) != 1 and len(L) == 3:
+            lus = L
+        else:
+            lus = L[tab.get("voie", 1) - 1:][:1]
+        if not lus or not all(isinstance(x, dict) and x.get("is_valid", True) for x in lus):
+            return None
+
+        def va(x):                                  # l'EM donne la puissance réactive, le 3EM l'intensité
+            w, q = nb(x.get("power")), nb(x.get("reactive"))
+            return None if w is None or q is None else math.hypot(w, q)
+
+        def somme(cle):                             # l'index d'une prise repart de zéro à chaque coupure : on s'en passe
+            v = [nb(x.get(cle)) for x in lus]
+            return sum(v) if compteurs and None not in v else None
+        return voies([x.get("power") for x in lus], [va(x) for x in lus], [x.get("voltage") for x in lus], [x.get("current") for x in lus],
+                     somme("total"), somme("total_returned"))
 
 
 class Tasmota:
@@ -130,9 +166,37 @@ class Json:
 class Zigbee(Json):
     """Prises Zigbee, à travers Zigbee2MQTT."""
     nom, presence = "Zigbee2MQTT", ("availability", '{"state":"online"}')
+    champs = {**Json.champs, "va": "power_apparent"}
 
 
-CAPTEURS = {"shelly": Shelly, "tasmota": Tasmota, "zigbee2mqtt": Zigbee, "json": Json}
+class HomeAssistant:
+    """Une automatisation de Home Assistant publie « 1234.5 W; 56.7 kWh ». Pas de JSON : il transformerait ce texte en objet avant l'envoi."""
+    nom, mqtt, http, presence = "Home Assistant", True, None, None
+    unites = {"W": ("w", 1), "kW": ("w", 1000), "Wh": ("wh", 1), "kWh": ("wh", 1000), "MWh": ("wh", 1e6)}
+
+    @staticmethod
+    def sujets(tab):
+        return [""]
+
+    @classmethod
+    def decoder(cls, contenu):
+        d = {}
+        for x in contenu.decode().split(";"):
+            valeur, _, unite = x.strip().partition(" ")
+            if unite.strip() in cls.unites and nb(valeur) is not None:
+                cle, facteur = cls.unites[unite.strip()]
+                d[cle] = nb(valeur) * facteur
+        return d
+
+    @classmethod
+    def lire(cls, tab, sujet, vus):
+        d = vus[sujet]
+        return voies([d["w"]], index=d.get("wh")) if "w" in d else None
+
+
+CAPTEURS = {"shelly": Shelly, "shelly1": Shelly1, "tasmota": Tasmota, "zigbee2mqtt": Zigbee, "homeassistant": HomeAssistant, "json": Json}
+# Le nom de l'appareil dans le logiciel qui le lit, recopié dans les réglages que la page prépare : ni espace, ni signe qui les casserait.
+ORIGINES = {"zigbee2mqtt": r"[^\s#+\"'\\<>]{1,80}", "homeassistant": r"sensor\.[a-z0-9_]{1,80}"}
 
 
 # ---------------------------------------------------------------- boîtiers branchés sur le Linky
@@ -223,6 +287,11 @@ def controler(tab):
         return f"type inconnu, choisis parmi {', '.join(CAPTEURS)}"
     if tab.get("hote") and not tab.get("sujet") and not c.http:
         return f"un capteur {c.nom} ne se lit que par MQTT : remplace « hote » par « sujet »"
+    if tab.get("sujet") and not c.mqtt:
+        return f"un {c.nom} ne se lit que sur place : remplace « sujet » par « hote »"
+    motif = ORIGINES.get(tab.get("type"))
+    if any(k in tab and not (motif and isinstance(tab[k], str) and re.fullmatch(motif, tab[k])) for k in ("origine", "energie")):
+        return "« origine » ou « energie » n'est pas un nom que ce logiciel accepte"
     p = phases(tab)
     if p is not None and (not isinstance(p, list) or len(p) not in (1, 3) or len(set(p)) != len(p) or not set(p) <= {1, 2, 3}):
         return "« phase » va de 1 à 3, et « phases » en donne une, ou trois différentes"

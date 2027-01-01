@@ -78,13 +78,15 @@ Tout se règle dans `config.json` :
 
 Le Linky seul suffit dans la plupart des cas. Le reste est facultatif et se mélange librement : chaque modèle a son connecteur dans `connecteurs.py`.
 
-**Capteurs** : ajoute-les depuis la page, Réglages > Capteurs > « Ajouter un capteur ». Le guide donne les valeurs à recopier, attend la première mesure, et rien n'est à relancer. Il couvre Shelly, Tasmota et les appareils qui parlent JSON ; les autres cas se règlent à la main dans `tableaux` :
+**Capteurs** : ajoute-les depuis la page, Réglages > Capteurs > « Ajouter un capteur ». Le guide donne les valeurs à recopier, attend la première mesure, et rien n'est à relancer. Il couvre Shelly, Tasmota, Zigbee, Home Assistant et les appareils qui parlent JSON ; les autres cas se règlent à la main dans `tableaux` :
 
 | `type` | Appareils | Lecture sur place (`hote`) | MQTT (`sujet`) |
 |---|---|---|---|
 | `shelly` (par défaut) | Shelly Gen2 et suivants : compteurs triphasés, pinces, prises et modules qui mesurent | oui | oui |
+| `shelly1` | Shelly de première génération : Plug S, 1PM, 2.5, EM, 3EM. Leur MQTT n'est pas chiffré : avec un serveur, passe par Home Assistant | oui | non |
 | `tasmota` | prises et modules sous Tasmota | oui | oui |
 | `zigbee2mqtt` | prises et modules Zigbee, par Zigbee2MQTT | non | oui |
+| `homeassistant` | toute prise que [Home Assistant](https://www.home-assistant.io) sait lire, par une automatisation que la page prépare | non | oui |
 | `json` | tout appareil qui publie ses mesures en JSON | non | oui |
 
 ```json
@@ -99,6 +101,8 @@ Le Linky seul suffit dans la plupart des cas. Le reste est facultatif et se mél
 - **`phase`** : obligatoire pour un appareil monophasé, c'est sa phase sur le Linky (1 si la maison est en monophasé). En triphasé, `phases` relie les voies A, B et C à celles du Linky.
 - **`voie`** : le circuit mesuré, quand un même boîtier en a plusieurs. La première est 1.
 - **`champs`** : pour `json`, où lire `w`, `va`, `u`, `i` et `kwh`. Un point entre dans un objet.
+- **`origine`**, **`energie`** : le nom de la prise dans Zigbee2MQTT, ou ses entités dans Home Assistant. La page s'en sert pour préparer les réglages à copier.
+- **Relais à la maison** : si Zigbee2MQTT ou Home Assistant utilise déjà Mosquitto, la page donne le fichier qui le relie à ton serveur en chiffré. Seules les prises ajoutées sont transmises.
 - **MQTT** : le serveur n'accepte que les sujets qui commencent par `tableaux/`. Shelly : ce sujet en préfixe, et l'envoi des changements d'état activé. Tasmota : FullTopic `tableaux/%topic%/%prefix%/` et un envoi au moins chaque minute (`TelePeriod 60`). Tasmota ne chiffre pas ses envois sur la plupart des prises : ne l'utilise pas à travers Internet.
 - Ne mesure pas deux fois la même chose : une prise derrière un tableau déjà mesuré serait déduite deux fois de la maison.
 - Débrancher un capteur interrompt la reconnaissance des appareils du reste de la maison tant qu'il figure dans la période analysée.
@@ -113,7 +117,7 @@ Le Linky seul suffit dans la plupart des cas. Le reste est facultatif et se mél
 
 Si le Linky triphasé est en mode standard, ajoute `"mode": "standard"` pour `tasmota-teleinfo` : sans cela, ses phases sont traitées comme approchées. L'assistant et le rattrapage des coupures restent propres au WifiTIC.
 
-Seul le WifiTIC a été essayé en vrai. Les autres suivent la documentation des fabricants et n'ont été testés qu'avec des réponses simulées.
+Seul le WifiTIC a été essayé en vrai. Les autres suivent la documentation des fabricants et n'ont été testés qu'avec des réponses simulées. La liaison avec Home Assistant a été essayée avec un vrai Home Assistant 2026.12 et deux relais Mosquitto, mais avec une prise simulée.
 
 ## Panneaux solaires et batterie
 

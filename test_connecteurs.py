@@ -76,6 +76,32 @@ class Capteurs(unittest.TestCase):
         self.assertEqual(m["phases"], [1, 2, 3])
         self.assertIsNone(co.Json.lire(tab, "", {"": {"autre": 1}}))
 
+    def test_shelly_premiere_generation(self):
+        m = lambda d, **tab: conso.decoder_capteur({"type": "shelly1", **tab}, *co.Shelly1.reponse({"type": "shelly1", **tab}, d))
+        prise = {"meters": [{"power": 60.5, "is_valid": True, "total": 9000}, {"power": 20, "is_valid": True, "total": 1}]}
+        x = m(prise, phase=2)
+        self.assertEqual((x["phases"], x["w"], x["index"]), ([0, 60.5, 0], 60.5, None))       # son index repart de zéro : on s'en passe
+        self.assertEqual(m(prise, phase=1, voie=2)["w"], 20)
+        em = {"emeters": [{"power": 300, "reactive": 400, "voltage": 230, "is_valid": True, "total": 1200.5, "total_returned": 0}] * 2}
+        x = m(em, phase=3, voie=2)
+        self.assertEqual((x["phases"], x["index"]), ([0, 0, 500], 1200.5))
+        tri = {"emeters": [{"power": w, "pf": 1, "current": w / 200, "voltage": 230, "is_valid": True, "total": 10, "total_returned": 0} for w in (200, 400, 600)]}
+        x = m(tri, phases=[1, 2, 3])
+        self.assertEqual(([round(p) for p in x["phases"]], x["w"], x["index"]), ([230, 460, 690], 1200, 30))
+        self.assertEqual(m(tri, phase=1, voie=3)["w"], 600)
+        for d in ({}, {"meters": []}, {"meters": [{"power": 5, "is_valid": False}]}, {"meters": [3]}):
+            self.assertIsNone(co.Shelly1.reponse({"phase": 1}, d))
+
+    def test_home_assistant(self):
+        """Texte relevé sur un vrai Home Assistant 2026.12."""
+        d = co.HomeAssistant.decoder(b"1.2345 kW; 56.7 kWh")
+        m = lire({"type": "homeassistant", "phase": 3}, "", {"": d})
+        self.assertEqual((m["phases"], m["w"], m["index"]), ([0, 0, 1234.5], 1234.5, 56700))
+        m = lire({"type": "homeassistant", "phase": 1}, "", {"": co.HomeAssistant.decoder(b"60 W; unavailable None")})
+        self.assertEqual((m["w"], m["index"]), (60, None))
+        for x in (b"", b"unavailable W", b"5 kWh", b"nan W", b"12 A", b"12"):
+            self.assertIsNone(co.HomeAssistant.lire({}, "", {"": co.HomeAssistant.decoder(x)}), x)
+
     def test_valeurs_absurdes(self):
         for w in ("NaN", "inf", True, "x", {}, [1, 2], []):
             with self.assertRaises(ValueError, msg=w):
@@ -124,7 +150,8 @@ class Configuration(unittest.TestCase):
 
     def test_refus(self):
         for t in ({"type": "inconnu"}, {"phase": 4}, {"phases": [1, 1, 2]}, {"phases": [1, 2]}, {"voie": 0}, {"type": "json", "hote": "192.168.1.2"},
-                  {"type": "json", "champs": {"x": "y"}}):
+                  {"type": "json", "champs": {"x": "y"}}, {"type": "shelly1", "sujet": "a"}, {"type": "homeassistant", "hote": "192.168.1.2"},
+                  {"type": "homeassistant", "origine": "sensor.a') }}"}, {"type": "zigbee2mqtt", "origine": "a\ntopic #"}, {"origine": "x"}):
             with self.assertRaises(SystemExit, msg=t):
                 self.charger({"tableaux": [{"nom": "A", "sujet": "", **t}]})
         with self.assertRaises(SystemExit):
@@ -180,6 +207,22 @@ class Ecran(unittest.TestCase):
         self.assertEqual(len(self.tabs()), 1)
         with self.assertRaises(ValueError):
             conso.Interface(self.cfg, demo=True).capteur({"nom": "B", "type": "shelly", "phase": 1})
+
+    def test_relais_de_la_maison(self):
+        """Le nom recopié sert dans des réglages que l'on colle ailleurs : rien ne doit pouvoir s'y glisser."""
+        i, n = self.ihm(), iter("ABCDEFGHIJKL")
+        zig, ha = ({"type": t, "phase": 1} for t in ("zigbee2mqtt", "homeassistant"))
+        i.capteur({**zig, "nom": "Zig", "origine": " salon/prise_tv ", "energie": ""})
+        i.capteur({**zig, "nom": "Zag", "origine": "prise", "sur_place": True})
+        i.capteur({**ha, "nom": "HA", "origine": "sensor.four_power", "energie": "sensor.four_energy"})
+        self.assertEqual([(t["sujet"], t["origine"], t.get("energie")) for t in self.tabs()],
+                         [("tableaux/zig", "salon/prise_tv", None), ("zigbee2mqtt/prise", "prise", None), ("tableaux/ha", "sensor.four_power", "sensor.four_energy")])
+        conso.lire_config(self.f)
+        for d in (zig, {**zig, "origine": "prise four"}, {**zig, "origine": "a\ntopic"}, {**zig, "origine": "#"}, ha, {**ha, "origine": "switch.four"},
+                  {**ha, "origine": "sensor.x') }}"}, {**ha, "origine": "sensor.x", "energie": "x"}, {"type": "shelly1", "phase": 1}):
+            with self.subTest(d), self.assertRaises(ValueError):
+                i.capteur({**d, "nom": next(n)})
+        self.assertEqual(len(self.tabs()), 3)
 
     def test_sur_place(self):
         i, d = self.ihm(serveur=False), {"nom": "Four", "type": "shelly", "phase": 1}
@@ -317,6 +360,16 @@ class Reception(unittest.TestCase):
         self.assertEqual(lus([*tic, on, off, prise]), [1000, 1060, 1120])
         self.assertEqual(lus([*tic, prise]), [1000])
         self.assertEqual(lus([*tic, on, (*prise[:3], True)]), [])                  # message gardé par le relais : sans âge
+
+    def test_zigbee_et_home_assistant(self):
+        """Messages relevés sur un vrai relais, après le pont de la maison."""
+        cfg = {"tableaux": [{"nom": "Zig", "type": "zigbee2mqtt", "sujet": "tableaux/zig", "phase": 2, "origine": "salon/prise_tv"},
+                            {"nom": "HA", "type": "homeassistant", "sujet": "tableaux/ha", "phase": 1, "origine": "sensor.x"}]}
+        t, *_ = self.recevoir(cfg, [
+            (999, "tableaux/zig/availability", b'{"state":"online"}', True),
+            (1000, "tableaux/zig", {"power": 61, "power_apparent": 70, "energy": 1.5, "state": "ON"}, False),
+            (1001, "tableaux/ha", b"1.5 kW; 2 kWh", False), (1002, "tableaux/ha", b"\xff", False), (1090, "wifitic/teleinfo", self.TIC, False)])
+        self.assertEqual(t, [("HA", 1001, 1500, 1500, 0, 0, 2000), ("Zig", 1000, 61, 0, 70, 0, 1500), ("Zig", 1090, 61, 0, 70, 0, 1500)])
 
     def test_autre_boitier(self):
         cfg = {"mqtt": {"type": "tasmota-teleinfo"}}

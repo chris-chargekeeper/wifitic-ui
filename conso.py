@@ -741,10 +741,7 @@ class Recu:
             self.present = contenu.decode("utf-8", "replace") == self.type.presence[1]
             return
         x = self.mesures[sujet]
-        d = json.loads(contenu)
-        if not isinstance(d, dict):
-            raise ValueError("réponse inattendue")
-        self.vus[x] = d
+        self.vus[x] = getattr(self.type, "decoder", connecteurs.objet)(contenu)
         if garde or t - self.vu < intervalle or (lu := self.type.lire(self.tab, x, self.vus)) is None:
             return
         self.dernier, self.vu = decoder_capteur(self.tab, *lu), t
@@ -1750,7 +1747,7 @@ class Interface:
                 x = db.execute("SELECT ts,w FROM flux WHERE nom=? ORDER BY ts DESC LIMIT 1" if est_flux(c) else
                                "SELECT ts,w FROM tableaux WHERE tableau=? ORDER BY ts DESC LIMIT 1", (c["nom"],)).fetchone()
                 L.append({"nom": c["nom"], "type": c.get("type", "shelly"), "phases": connecteurs.phases(c), "sujet": c.get("sujet"), "hote": c.get("hote"),
-                          "voie": c.get("voie", 1), "vu": x and x[0], "w": x and x[1], "ok": bool(x) and t - x[0] <= TROU, "simple": not est_flux(c)})
+                          "voie": c.get("voie", 1), "origine": c.get("origine"), "energie": c.get("energie"), "vu": x and x[0], "w": x and x[1], "ok": bool(x) and t - x[0] <= TROU, "simple": not est_flux(c)})
         nb = next((r["nb"] for r in self.recentes()), 1 if p and not any(p) else 3)
         return {"demo": bool(self.demo), "serveur": bool(self.cfg["mqtt"]["utilisateur"]), "nb": nb, "liste": L}
 
@@ -1773,7 +1770,14 @@ class Interface:
             tab["voie"] = int(d["voie"])
         if tab["type"] == "json":
             tab["champs"] = {k: str(v).strip()[:80] for k, v in (d.get("champs") or {}).items() if str(v).strip()}
-        if serveur:
+        for k in ("origine", "energie"):
+            if str(d.get(k) or "").strip():
+                tab[k] = str(d[k]).strip()
+        if tab["type"] in connecteurs.ORIGINES and connecteurs.controler({**tab, "origine": tab.get("origine", "")}):
+            raise ValueError("recopie le nom exact : sans espace pour Zigbee2MQTT, et commençant par « sensor. » pour Home Assistant")
+        if serveur and tab["type"] == "zigbee2mqtt" and d.get("sur_place"):
+            tab["sujet"] = f"zigbee2mqtt/{tab['origine']}"     # même relais : rien à recopier
+        elif serveur:
             memes = [c for c in self.cfg["tableaux"] if c.get("sujet") and c["sujet"].strip("/") == d.get("avec")]
             tab["sujet"] = memes[0]["sujet"] if memes else connecteurs.sujet_libre(nom, self.cfg["tableaux"])
         else:

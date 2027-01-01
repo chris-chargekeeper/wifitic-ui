@@ -612,8 +612,9 @@ const teinte=(a,b)=>{const e=b?a/b-1:0;return Math.abs(e)<.005?'':`data-ecart="$
 const pc=(a,b)=>{const d=100*(a/b-1);return (d>=0?'+':'−')+nb(Math.abs(d),0)+' %'},env=x=>x?'≈ ':'';
 async function chargerH(){try{histo=await api('api/historique');$('demo').hidden=!histo.demo;tous('.dansdemo').forEach(e=>e.hidden=!histo.demo);tous('#transfert button').forEach(b=>b.disabled=histo.demo);afficherH();meteo();if(ici==='R'){chargerK().catch(e=>$('listek').textContent=e.message);notifs().catch(e=>$('etatalerte').textContent=e.message);if(!$('cles').querySelector('textarea'))cles()}}catch(e){$('hbilan').innerHTML='<p class="bilan"></p>';$('hbilan').firstChild.textContent=_t`Historique illisible : `+e.message}}
 const barre=(nom,sous,part,val,droite,c)=>poste(nom,sous,part,val,droite,c);
+const vide=t=>`<p class="n">${t}</p>`;
 function afficherH(){
- const h=histo,L=[],C=[],cours=h.annees.find(a=>a.en_cours),d=h.douze,vide=t=>`<p class="n">${t}</p>`;
+ const h=histo,L=[],C=[],cours=h.annees.find(a=>a.en_cours),d=h.douze;
  const cp=cours&&cours.compare;if(cp){L.push(_t`Du ${dl(cp.debut)} au ${dl(cp.fin)}, tu as consommé ${env(cp.approx)}${en(cp.kwh,0)} : ${pc(cp.kwh,cp.avant)} par rapport à la même période un an plus tôt.`)}
  const pleine=h.civiles.filter(a=>!a.en_cours).pop();if(pleine)L.push(_t`Année ${pleine.an} : ${env(pleine.approx)}${en(pleine.kwh,0)}${pleine.croissance==null?'':_t`, ${pc(1+pleine.croissance,1)} par rapport à ${pleine.an-1}`}.`);
  for(const x of h.hausses.slice(-1))if(x.part>.5)L.push(_t`La hausse de ${en(x.kwh,0)} entre ${mm(x.debut)} et ${mm(x.fin)} s'est faite à ${nb(100*Math.min(1,x.part),0)} % du ${dl(x.de)} au ${dl(x.a)}.`);
