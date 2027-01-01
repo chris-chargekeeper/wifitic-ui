@@ -2546,6 +2546,12 @@ class Traces(unittest.TestCase):
         self.assertAlmostEqual(r["fond"], 1200, delta=30)
         self.assertAlmostEqual(p[analyse.FOND]["kwh"], 14.4, delta=0.5)
         self.assertAlmostEqual(r["fond_w"], 600, delta=25)                 # le coût des veilles est en W, pas en VA
+        # Une fois nommée, elle ne prend pas non plus les coups de pompe du forage, même à puissance voisine.
+        conso.nommer(db, "Pompe à chaleur", [640] * 3, variable=1)
+        g = {g["nom"]: g for g in analyse.analyser(db, 1, jour + 24 * H - 1, prix=0.2)["groupes"]}
+        self.assertEqual({n: len(x["cycles"]) for n, x in g.items()}, {"Pompe à chaleur": 2, "Pompe de forage": len(forages)})
+        with db:
+            db.execute("DELETE FROM appareils WHERE nom='Pompe à chaleur'")
         # En direct, au bout de quelques minutes, ce n'est plus la pompe de forage.
         t = jour + int(5.8 * H)
         with db:

@@ -508,6 +508,8 @@ def pareil(forme, c, tol=0.15):
     """Écart entre un cycle et une signature (phases en VA, puissance variable ou non), ramené à `tol`."""
     v, variable = forme
     if not c.get("variable"):
+        if variable and equilibre(v) and c.get("complet") and c["fin"] - c["debut"] < 300:
+            return None                             # un coup de pompe d'une minute n'est pas une marche de chauffage
         e = ressemble(v, c["v"], tol)
         if e is None and variable and c["fin"] - c["debut"] >= 600 and equilibre(v) and equilibre(c["v"]):
             a, b = sum(v), sum(c["v"])              # une pompe à chaleur tient parfois la même puissance du début à la fin
