@@ -101,7 +101,7 @@ class Langues(unittest.TestCase):
 
     def test_une_fonction_par_nom(self):
         """Les scripts de l'interface partagent le même espace : un nom repris écraserait l'autre sans rien dire."""
-        noms = [n for f in ("pictos", "guide", "foyer", "chasse", "app") for n in re.findall(r"^(?:async )?function (\w+)", (langues.ICI / "web" / f"{f}.js").read_text(), re.M)]
+        noms = [n for f in ("pictos", "guide", "foyer", "chasse", "capteurs", "app") for n in re.findall(r"^(?:async )?function (\w+)", (langues.ICI / "web" / f"{f}.js").read_text(), re.M)]
         self.assertEqual({n for n in noms if noms.count(n) > 1}, set())
 
     def test_serveur(self):

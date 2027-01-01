@@ -18,5 +18,5 @@ function garderNombres(){const M=/(?:≈ ?)?[+−▲▼]?[+−\s]{0,2}[\d.,]*\d\
 document.documentElement.classList.add('attend');
 document.addEventListener('DOMContentLoaded',async()=>{const H=document.documentElement;
  if(LANGUE!=='fr')try{const r=await fetch(`langues/${LANGUE}.json`);if(!r.ok)throw 0;DICO=await r.json();LOC=LANGUES[LANGUE][1];H.lang=LANGUE;H.dir=LANGUE==='ar'?'rtl':'ltr';traduirePage();if(H.dir==='rtl')garderNombres()}catch(e){}
- for(const f of (document.body.dataset.scripts||'pictos,guide,foyer,chasse,app').split(',')){const s=document.createElement('script');s.src=f+'.js';s.async=false;document.body.append(s)}
+ for(const f of (document.body.dataset.scripts||'pictos,guide,foyer,chasse,capteurs,app').split(',')){const s=document.createElement('script');s.src=f+'.js';s.async=false;document.body.append(s)}
  H.classList.remove('attend')});

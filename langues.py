@@ -139,7 +139,7 @@ def phrases_py(t):
 def inventaire():
     lire = lambda *p: ICI.joinpath(*p).read_text(encoding="utf-8")
     L = phrases_html(lire("web", "index.html")) + phrases_html(lire("web", "connexion.html"))
-    for f in ("app", "connexion", "foyer", "chasse", "guide", "langue"):
+    for f in ("app", "connexion", "foyer", "chasse", "capteurs", "guide", "langue"):
         L += phrases_js(lire("web", f + ".js"))
     for f in ("conso", "acces", "alertes", "analyse", "appareils", "circuits", "savoir", "historique", "imports", "maison", "traces", "tarifs"):
         L += phrases_py(lire(f + ".py"))

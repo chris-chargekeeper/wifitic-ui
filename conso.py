@@ -48,6 +48,7 @@ from tarifs import tarif
 import acces
 import alertes
 import appareils
+import connecteurs
 import circuits
 import corrections
 import historique
@@ -66,7 +67,7 @@ DEFAUT = {
     "intervalle_s": 3, "base": "conso.db", "prix_kwh": None, "prix": None,
     "tableaux": [], "meteo": None,
     "sauvegarde": {"dossier": "", "garder": 30},
-    "mqtt": {"hote": "127.0.0.1", "port": 1883, "utilisateur": "", "mot_de_passe": "", "sujet": "wifitic"},
+    "mqtt": {"hote": "127.0.0.1", "port": 1883, "utilisateur": "", "mot_de_passe": "", "sujet": "wifitic", "type": "wifitic", "mode": ""},
 }
 
 GENRES = ("tableau", "production", "batterie", "reseau")      # ce que mesure un capteur
@@ -84,6 +85,10 @@ def lire_config(chemin, obligatoire=True):
     for t in cfg["tableaux"]:
         if t.get("genre", "tableau") not in GENRES:
             sys.exit(f"« {t.get('nom')} » : genre inconnu, choisis parmi {', '.join(GENRES)}.")
+        if souci := connecteurs.controler(t):
+            sys.exit(f"« {t.get('nom')} » : {souci}.")
+    if cfg["mqtt"]["type"] not in connecteurs.COMPTEURS:
+        sys.exit(f"« mqtt » : type inconnu, choisis parmi {', '.join(connecteurs.COMPTEURS)}.")
     cfg["sauvegarde"] = {**DEFAUT["sauvegarde"], **cfg["sauvegarde"]}
     base = Path(cfg["base"])
     cfg["base"] = str(base if base.is_absolute() else chemin.resolve().parent / base)
@@ -95,19 +100,32 @@ ACCES = ("hote", "utilisateur", "mot_de_passe")
 
 
 def ecrire_acces(cfg, valeurs):
-    """Enregistre l'adresse et l'identifiant du WifiTIC dans config.json, sans toucher au reste."""
-    f = Path(cfg["chemin"])
-    d = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
-    d.update({k: valeurs[k] for k in ACCES})
+    """Enregistre l'adresse et l'identifiant du WifiTIC."""
+    changer_config(cfg, lambda d: {k: valeurs[k] for k in ACCES})
+
+
+CONFIG = threading.Lock()
+
+
+def changer_config(cfg, changement):
+    """Remplace dans config.json les réglages que rend `changement(contenu actuel)`, sans toucher au reste."""
+    with CONFIG:
+        f = Path(cfg["chemin"])
+        d = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+        valeurs = changement(d)
+        ecrire_config(f, {**d, **valeurs})
+        cfg.update(valeurs)
+
+
+def ecrire_config(f, d):
     tmp = f.with_name(f".{f.name}.{os.getpid()}")
     with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as g:
         json.dump(d, g, ensure_ascii=False, indent=2)
     os.replace(tmp, f)
-    cfg.update({k: valeurs[k] for k in ACCES})
 
 
 class Reglage:
-    """Voit qu'une adresse ou un identifiant a changé, pour repartir sans rien relancer."""
+    """Voit que l'adresse du boîtier, un identifiant ou la liste des capteurs a changé, pour suivre sans rien relancer."""
 
     def __init__(self, cfg):
         self.cfg, self.acces = cfg, [cfg[k] for k in ACCES]
@@ -126,6 +144,12 @@ class Reglage:
             try:
                 d = json.loads(Path(self.cfg["chemin"]).read_text(encoding="utf-8"))
                 self.cfg.update({k: d[k] for k in ACCES if k in d})
+                tabs = d.get("tableaux", [])
+                if tabs != self.cfg["tableaux"]:
+                    if souci := next(filter(None, map(connecteurs.controler, tabs)), None):
+                        print(f"Capteurs inchangés : {souci}", flush=True)
+                    else:
+                        self.cfg["tableaux"] = tabs
             except (OSError, ValueError) as e:
                 print(f"config.json illisible : {e}", flush=True)
         acces, self.acces = self.acces, [self.cfg[k] for k in ACCES]
@@ -348,20 +372,23 @@ def est_flux(tab):
 
 
 def decoder_capteur(tab, em, emdata):
-    phases = tab.get("phases", (1, 2, 3))
+    phases = connecteurs.relier(tab, (em, emdata))
     return decoder_flux(em, emdata, phases, tab.get("inverse", False)) if est_flux(tab) else decoder_shelly(em, emdata, phases)
 
 
 def lire_tableau(tab):
-    base = f"http://{tab['hote']}/rpc/"
-    return decoder_capteur(tab, lire_json(base + "EM.GetStatus?id=0"), lire_json(base + "EMData.GetStatus?id=0"))
+    c = connecteurs.capteur(tab)
+    lu = c.reponse(tab, lire_json(f"http://{tab['hote']}{c.http}"))
+    if lu is None:
+        raise ValueError("réponse inattendue")
+    return decoder_capteur(tab, *lu)
 
 
-def suivre_tableau(cfg, tab):
+def suivre_tableau(cfg, tab, arret):
     """Relève un capteur en continu, dans son propre fil."""
     db = ouvrir(cfg["base"])
     journal, erreurs = Journal(db, tab), 0
-    while True:
+    while not arret.is_set():
         debut = time.time()
         try:
             journal.ajouter(debut, lire_tableau(tab))
@@ -370,7 +397,7 @@ def suivre_tableau(cfg, tab):
             erreurs += 1
             if erreurs in (1, 10) or erreurs % 200 == 0:
                 print(f"{tab['nom']} : lecture impossible ({erreurs}) : {e}", flush=True)
-        time.sleep(max(0, min(60, cfg["intervalle_s"] * 2 ** min(erreurs, 5)) - (time.time() - debut)))
+        arret.wait(max(0, min(60, cfg["intervalle_s"] * 2 ** min(erreurs, 5)) - (time.time() - debut)))
 
 
 def actualiser_meteo(db, cfg):
@@ -419,6 +446,7 @@ def ouvrir(chemin):
             PRIMARY KEY(tableau, ts)) WITHOUT ROWID;
         CREATE TABLE IF NOT EXISTS flux(nom TEXT, genre TEXT, ts INTEGER, w REAL, p1 REAL, p2 REAL, p3 REAL, plus REAL, moins REAL,
             PRIMARY KEY(nom, ts)) WITHOUT ROWID;
+        CREATE TABLE IF NOT EXISTS retires(nom TEXT PRIMARY KEY);
         CREATE TABLE IF NOT EXISTS temperatures(jour TEXT PRIMARY KEY, t REAL);
         CREATE TABLE IF NOT EXISTS sessions(debut INTEGER, fin INTEGER, kwh REAL, PRIMARY KEY(debut, fin));
         CREATE TABLE IF NOT EXISTS reconstitue(debut INTEGER PRIMARY KEY, fin INTEGER, wh REAL,
@@ -648,7 +676,15 @@ def enregistrer(db, ts, m):
 
 def enregistrer_tableau(db, nom, ts, m):
     with ecriture(db), db:
-        db.execute("INSERT OR REPLACE INTO tableaux VALUES(?,?,?,?,?,?,?)", (nom, int(ts), m["w"], *m["phases"], m["index"]))
+        # Un capteur retiré peut envoyer une dernière mesure : elle ne doit pas le faire revenir.
+        db.execute("INSERT OR REPLACE INTO tableaux SELECT ?,?,?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM retires WHERE nom=?)",
+                   (nom, int(ts), m["w"], *m["phases"], m["index"], nom))
+
+
+def reprendre(db, nom):
+    """Un capteur retiré puis remis compte de nouveau."""
+    with ecriture(db), db:
+        db.execute("DELETE FROM retires WHERE nom=?", (nom,))
 
 
 def enregistrer_flux(db, nom, ts, m, genre):
@@ -691,6 +727,39 @@ class Journal:
                                         "phases": [p - w / m["nb"] if i < m["nb"] else 0.0 for i, p in enumerate(m["phases"])]})
 
 
+class Recu:
+    """Un capteur reçu en MQTT."""
+
+    def __init__(self, db, tab):
+        self.tab, self.type, self.journal = tab, connecteurs.capteur(tab), Journal(db, tab)
+        self.mesures, self.presence = connecteurs.sujets(tab)
+        self.vus, self.vu, self.present, self.dernier, self.erreur = {}, 0.0, False, None, 0.0
+
+    def recevoir(self, t, sujet, contenu, garde, intervalle):
+        if sujet == self.presence:
+            self.present = contenu.decode("utf-8", "replace") == self.type.presence[1]
+            return
+        x = self.mesures[sujet]
+        d = json.loads(contenu)
+        if not isinstance(d, dict):
+            raise ValueError("réponse inattendue")
+        self.vus[x] = d
+        if garde or t - self.vu < intervalle or (lu := self.type.lire(self.tab, x, self.vus)) is None:
+            return
+        self.dernier, self.vu = decoder_capteur(self.tab, *lu), t
+        self.journal.ajouter(t, self.dernier)
+
+    def maintenir(self, t):
+        """Un capteur connecté peut se taire tant que rien ne change : sa dernière mesure reste vraie."""
+        if self.present and self.dernier and t - max(self.vu, self.journal.ecrit) >= 60:
+            self.journal.ajouter(t, self.dernier)
+
+    def signaler(self, t, e):
+        if t - self.erreur > 600:
+            self.erreur = t
+            print(f"{self.tab['nom']} : trame ignorée : {e}", flush=True)
+
+
 def recevoir(cfg):
     """Enregistre les trames que le WifiTIC publie sur un broker MQTT."""
     try:
@@ -698,50 +767,75 @@ def recevoir(cfg):
     except ImportError:
         sys.exit("Installe d'abord paho-mqtt : pip install paho-mqtt")
     q, etat = cfg["mqtt"], {"vu": 0.0, "erreur": 0.0, "panne": "broker", "mode": None, "souscrit": None}
-    sujet = q["sujet"].strip("/") + "/teleinfo"
+    boitier, racine = connecteurs.COMPTEURS[q["type"]], q["sujet"].strip("/")
+    sujets = [f"{racine}/{x}".strip("/") for x in boitier.sujets]
     db = ouvrir(cfg["base"])
     journal = Journal(db, injection=par_linky(cfg))
-    capteurs = {t["sujet"].strip("/"): {"tab": t, "journal": Journal(db, t), "emdata": None, "vu": 0.0}
-                for t in cfg["tableaux"] if t.get("sujet")}
+    poses = {"tabs": None, "capteurs": [], "abonnes": {}}
+
+    def installer():
+        """La liste des capteurs peut changer en route ; ceux qui restent gardent leur mémoire."""
+        poses["tabs"], avant = cfg["tableaux"], {json.dumps(c.tab, sort_keys=True): c for c in poses["capteurs"]}
+        poses["capteurs"] = [avant.get(json.dumps(t, sort_keys=True)) or Recu(db, t) for t in poses["tabs"] if t.get("sujet")]
+        for c in poses["capteurs"]:
+            reprendre(db, c.tab["nom"])
+        poses["abonnes"] = defaultdict(list)            # un même appareil peut mesurer plusieurs circuits
+        for c in poses["capteurs"]:
+            for x in {*c.mesures, c.presence} - {None}:
+                poses["abonnes"][x].append(c)
+
+    def sujets_capteurs(tabs):
+        return {x for t in tabs if t.get("sujet") for m, p in [connecteurs.sujets(t)] for x in {*m, p} - {None}}
 
     def connecte(client, _u, _f, code, _p):
         if code.is_failure:
             print(f"Connexion MQTT refusée : {code}", flush=True)
             return
         etat["panne"] = None
-        client.subscribe([(sujet, 0), ("/" + sujet, 0)])    # le module peut ajouter un / initial
-        for c in capteurs:
-            client.subscribe([(f"{c}/status/em:0", 0), (f"{c}/status/emdata:0", 0)])
-        print(f"À l'écoute de {sujet}", flush=True)
+        # Le module peut ajouter un / initial.
+        client.subscribe([(y, 0) for x in sujets for y in (x, "/" + x)] + [(x, 0) for x in sorted(sujets_capteurs(cfg["tableaux"]))])
+        print(f"À l'écoute de {', '.join(sujets)}", flush=True)
 
     def coupe(*_):
         etat["panne"] = "broker"
 
     def signaler():
-        base = ouvrir(cfg["base"])                      # une connexion SQLite par fil d'exécution
+        base, reglage = ouvrir(cfg["base"]), Reglage(cfg)   # une connexion SQLite par fil d'exécution
         while True:
+            avant = sujets_capteurs(cfg["tableaux"])
+            reglage.change()
+            apres = sujets_capteurs(cfg["tableaux"])
+            if apres - avant:
+                client.subscribe([(x, 0) for x in sorted(apres - avant)])
+            if avant - apres:
+                client.unsubscribe(sorted(avant - apres))
             noter(base, time.time(), etat["vu"] or None, etat["panne"], etat["mode"], etat["souscrit"])
             time.sleep(10)
 
     def message(_c, _u, msg):
         t = time.time()
-        racine, _, genre = msg.topic.partition("/status/")
-        if genre:
-            c = capteurs.get(racine)
-            try:
-                if c and genre == "emdata:0":
-                    c["emdata"] = json.loads(msg.payload)
-                elif c and not msg.retain and t - c["vu"] >= cfg["intervalle_s"]:
-                    c["journal"].ajouter(t, decoder_capteur(c["tab"], json.loads(msg.payload), c["emdata"]))
-                    c["vu"] = t
-            except Exception as e:                  # une trame, même malveillante, ne doit pas arrêter la réception
-                print(f"{c['tab']['nom']} : trame ignorée : {e}", flush=True)
+        if poses["tabs"] is not cfg["tableaux"]:
+            installer()
+        if msg.topic in poses["abonnes"]:
+            for c in poses["abonnes"][msg.topic]:
+                try:
+                    c.recevoir(t, msg.topic, msg.payload, msg.retain, cfg["intervalle_s"])
+                except Exception as e:              # une trame, même malveillante, ne doit pas arrêter la réception
+                    c.signaler(t, e)
             return
+        for c in poses["capteurs"]:
+            try:
+                c.maintenir(t)
+            except Exception as e:
+                c.signaler(t, e)
         if msg.retain or t - etat["vu"] < cfg["intervalle_s"]:
             return
         try:
             panne = "tic"
-            m = decoder(json.loads(msg.payload))
+            d = boitier.traduire(json.loads(msg.payload), q["mode"])
+            if d is None:                               # ce boîtier envoie aussi des messages sans mesure
+                return
+            m = decoder(d)
             panne = "base"
             journal.ajouter(t, m)
             etat.update(vu=t, panne=None, mode=m["mode"], souscrit=m["souscrit"])
@@ -764,11 +858,20 @@ def collecter(cfg, tours=None):
     """Interroge le module en continu sur le réseau local."""
     db = ouvrir(cfg["base"])
     journal, erreurs, battu, reglage = Journal(db, injection=par_linky(cfg)), 0, 0, Reglage(cfg)
-    for tab in cfg["tableaux"]:
-        if tab.get("hote"):
-            threading.Thread(target=suivre_tableau, args=(cfg, tab), daemon=True).start()
+    fils = {}
+
+    def accorder():
+        """Un fil par capteur lu sur place ; la liste peut changer en route."""
+        voulus = {json.dumps(t, sort_keys=True): t for t in cfg["tableaux"] if t.get("hote")}
+        for k in [k for k in fils if k not in voulus]:
+            fils.pop(k).set()
+        for k in voulus.keys() - fils.keys():
+            fils[k] = threading.Event()
+            reprendre(db, voulus[k]["nom"])
+            threading.Thread(target=suivre_tableau, args=(cfg, voulus[k], fils[k]), daemon=True).start()
     print(f"Collecte vers {cfg['base']} (Ctrl+C pour arrêter)", flush=True)
     while tours is None or tours > 0:
+        accorder()
         debut, lu = time.time(), False
         try:
             m = decoder(interroger(cfg))
@@ -1282,8 +1385,8 @@ class Interface:
         if not l and dernier:                       # mesures d'une version qui ne notait pas l'état
             l = dernier, dernier, None, None
         noms = {x["nom"] for x in self.cfg["tableaux"]} | set(next((r["tableaux"] for r in self.recentes()), []))
-        capteurs = []
-        for n in sorted(noms):
+        capteurs, retires = [], {n for n, in db.execute("SELECT nom FROM retires")}
+        for n in sorted(noms - retires):
             x = db.execute("SELECT ts FROM tableaux WHERE tableau=? ORDER BY ts DESC LIMIT 1", (n,)).fetchone()
             x = x or db.execute("SELECT ts FROM flux WHERE nom=? ORDER BY ts DESC LIMIT 1", (n,)).fetchone()
             capteurs.append({"nom": n, "vu": x and x[0], "ok": bool(x) and t - x[0] <= TROU})
@@ -1628,6 +1731,90 @@ class Interface:
             raise ValueError(T("le boîtier répond, mais config.json ne peut pas être modifié ({0})", str(e))) from None
         return r
 
+    def capteurs(self):
+        """Les capteurs réglés, leur dernière mesure, et ce qu'il faut pour en ajouter un."""
+        t, L = time.time(), []
+        with self.base() as db:
+            p = db.execute("SELECT p2,p3 FROM mesures ORDER BY ts DESC LIMIT 1").fetchone()
+            for c in self.cfg["tableaux"]:
+                x = db.execute("SELECT ts,w FROM flux WHERE nom=? ORDER BY ts DESC LIMIT 1" if est_flux(c) else
+                               "SELECT ts,w FROM tableaux WHERE tableau=? ORDER BY ts DESC LIMIT 1", (c["nom"],)).fetchone()
+                L.append({"nom": c["nom"], "type": c.get("type", "shelly"), "phases": connecteurs.phases(c), "sujet": c.get("sujet"), "hote": c.get("hote"),
+                          "voie": c.get("voie", 1), "vu": x and x[0], "w": x and x[1], "ok": bool(x) and t - x[0] <= TROU, "simple": not est_flux(c)})
+        nb = next((r["nb"] for r in self.recentes()), 1 if p and not any(p) else 3)
+        return {"demo": bool(self.demo), "serveur": bool(self.cfg["mqtt"]["utilisateur"]), "nb": nb, "liste": L}
+
+    def capteur(self, d):
+        """Ajoute un capteur, ou le retire ; `effacer` oublie aussi ses mesures."""
+        self.hors_demo()
+        if "retirer" in d:
+            return self.retirer_capteur(str(d["retirer"]), bool(d.get("effacer")))
+        nom, serveur = " ".join(str(d.get("nom") or "").split()), bool(self.cfg["mqtt"]["utilisateur"])
+        if not 1 <= len(nom) <= 40:
+            raise ValueError("donne un nom de 40 caractères au plus")
+        if nom in (FOND, RESTE, MAISON, PETITS, "Voiture"):
+            raise ValueError("ce nom est réservé")
+        tab = {"nom": nom, "type": str(d.get("type"))}
+        if d.get("phase") == "toutes":
+            tab["phases"] = [1, 2, 3]
+        else:
+            tab["phase"] = int(d.get("phase") or 0)
+        if d.get("voie"):
+            tab["voie"] = int(d["voie"])
+        if tab["type"] == "json":
+            tab["champs"] = {k: str(v).strip()[:80] for k, v in (d.get("champs") or {}).items() if str(v).strip()}
+        if serveur:
+            memes = [c for c in self.cfg["tableaux"] if c.get("sujet") and c["sujet"].strip("/") == d.get("avec")]
+            tab["sujet"] = memes[0]["sujet"] if memes else connecteurs.sujet_libre(nom, self.cfg["tableaux"])
+        else:
+            tab["hote"] = adresse_locale(d.get("hote") or "")
+        if connecteurs.controler(tab) or tab["type"] == "json" and "w" not in tab["champs"]:
+            raise ValueError("réglage du capteur incorrect")
+        with self.base() as db:
+            # L'analyse ne distinguerait plus l'appareil reconnu par le Linky et celui que mesure le capteur.
+            if db.execute("SELECT 1 FROM appareils WHERE nom=? COLLATE NOCASE", (nom,)).fetchone():
+                raise ValueError(T("un appareil s'appelle déjà « {0} » : choisis un autre nom, par exemple « Prise {0} »", nom))
+        lu = None
+        if not serveur:
+            try:
+                lu = lire_tableau(tab)["w"]
+            except (OSError, http.client.HTTPException):
+                raise ValueError("rien ne répond à cette adresse") from None
+            except ValueError as e:
+                raise ValueError(T("le capteur répond, mais sa mesure n'est pas utilisable ({0})", str(e))) from None
+
+        def ajouter(x):
+            tabs = x.get("tableaux", [])
+            if any(c["nom"].casefold() == nom.casefold() for c in tabs):
+                raise ValueError("ce nom est déjà utilisé")
+            return {"tableaux": [*tabs, tab]}
+        with self.base() as db:
+            reprendre(db, nom)
+        self.ecrire_capteurs(ajouter)
+        return {"ok": True, "nom": nom, "sujet": tab.get("sujet"), "w": lu}
+
+    def ecrire_capteurs(self, changement):
+        try:
+            changer_config(self.cfg, changement)
+        except OSError as e:
+            raise ValueError(T("config.json ne peut pas être modifié ({0})", str(e))) from None
+
+    def retirer_capteur(self, nom, effacer):
+        if not any(c["nom"] == nom and not est_flux(c) for c in self.cfg["tableaux"]):
+            raise ValueError("capteur inconnu")
+        self.ecrire_capteurs(lambda x: {"tableaux": [c for c in x.get("tableaux", []) if c["nom"] != nom]})
+        with self.base() as db:
+            with db:
+                db.execute("INSERT OR IGNORE INTO retires VALUES(?)", (nom,))
+                if effacer:
+                    db.execute("DELETE FROM tableaux WHERE tableau=?", (nom,))
+            x = maison.lire(db)
+            if effacer and any(n["capteur"] == nom for n in x["noeuds"]):
+                maison.enregistrer(db, [{**n, "capteur": None if n["capteur"] == nom else n["capteur"]} for n in x["noeuds"]], x["rev"])
+        with self.verrou:
+            self.signaux.clear()
+        return self.oublier_analyse()
+
     def hors_demo(self):
         if self.demo:
             raise ValueError("indisponible dans la démo")
@@ -1695,7 +1882,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
     garde = acces.Garde(ihm.cfg) if protege else None
     fichiers = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"), "/icone.svg": ("icone.svg", "image/svg+xml"),
                 "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
-                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "chasse", "connexion", "foyer", "guide", "langue", "pictos", "theme", "sw")},
+                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "capteurs", "chasse", "connexion", "foyer", "guide", "langue", "pictos", "theme", "sw")},
                 **{f"/langues/{l}.json": (f"langues/{l}.json", "application/json") for l in langues.LANGUES},
                 **{f"/icone-{t}.png": (f"icone-{t}.png", "image/png") for t in (180, 192, 512)}}
 
@@ -1858,6 +2045,8 @@ def creer_serveur(ihm, adresse, port, protege=False):
                 self.repondre({"protege": garde is not None})
             elif u.path == "/api/cles":
                 self.traiter(ihm.cles)
+            elif u.path == "/api/capteurs":
+                self.traiter(ihm.capteurs)
             elif u.path == "/api/historique":
                 self.traiter(ihm.historique)
             elif u.path == "/mcp":
@@ -1918,8 +2107,8 @@ def creer_serveur(ihm, adresse, port, protege=False):
                        "/api/saisir": ihm.saisir, "/api/cle": ihm.changer_cle,
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
                        "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes, "/api/maison": ihm.ranger,
-                       "/api/fenetre": ihm.fenetre, "/api/circuit": ihm.circuit}
-            if garde and self.path in ("/api/chercher", "/api/brancher"):
+                       "/api/fenetre": ihm.fenetre, "/api/circuit": ihm.circuit, "/api/capteur": ihm.capteur}
+            if garde and (self.path in ("/api/chercher", "/api/brancher") or self.path == "/api/capteur" and not ihm.cfg["mqtt"]["utilisateur"]):
                 actions = {}                        # un serveur loué n'a pas à sonder le réseau de l'hébergeur
             if self.path not in actions or self.headers.get_content_type() != "application/json" or taille > 200000:
                 self.close_connection = True
