@@ -48,6 +48,7 @@ from tarifs import tarif
 import acces
 import alertes
 import appareils
+import circuits
 import corrections
 import historique
 import horaires
@@ -429,6 +430,7 @@ def ouvrir(chemin):
     historique.creer_tables(db)
     corrections.creer_tables(db)
     savoir.creer_table(db)
+    circuits.creer_table(db)
     return db
 
 
@@ -1140,12 +1142,13 @@ class Interface:
             vente = historique.revente(db)
             noeuds = {n["id"]: n for n in maison.lire(db)["noeuds"]}
             places = [n for n in noeuds.values() if n["genre"] == "appareil"]
+            mesures = circuits.lire(db)
             faites, doubles, su = appareils.corrigees(db)[:30], appareils.doublons(db), savoir.lire(db)
             deduits = savoir.appris({n: len(actives(x["v"])) for n, x in appareils.lire(db).items()}, su)
         champs = ("jours", "postes", "par_jour", "variations", "climat", "constats", "bilan", "fond", "nb", "exact", "prix", "tableaux",
                   "lieux", "absents", "energie", "pointe", "periodes")
         r = {**r, "energie": r["energie"] and {**r["energie"], "vendu": r["energie"]["injecte"] * vente if vente else None}}
-        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "corrections": faites, "doublons": doubles, "savoir": su, "deduits": [{"type": t, "genre": str(n), "nom": nom} for t, (n, nom) in deduits.items()],
+        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "circuits": mesures, "fond_w": r["fond_w"], "corrections": faites, "doublons": doubles, "savoir": su, "deduits": [{"type": t, "genre": str(n), "nom": nom} for t, (n, nom) in deduits.items()],
                 "types": {t: list(p["phases"]) for t, p in traces.PORTRAITS.items() if not t.endswith(" ")}, "ranges": [n["nom"] for n in places],
                 "places": {n["nom"]: maison.branche(n, noeuds) for n in places},
                 "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),
@@ -1506,6 +1509,22 @@ class Interface:
                 r["deja"] = {k: groupes[min(notes)[1]][k] for k in ("nom", "connu", "nb", "v", "piste")}
         return r
 
+    def fenetre(self, d):
+        with self.base() as db:
+            return circuits.fenetre(db, *circuits.bornes((d["debut"], d["fin"]), time.time()))
+
+    def circuit(self, d):
+        """Mesure un circuit que l'on vient de couper puis de rallumer, et garde le résultat s'il est net."""
+        with self.base() as db:
+            if d.get("oublier"):
+                circuits.oublier(db, d["oublier"])
+                return {"circuits": circuits.lire(db)}
+            nom = circuits.propre(d["nom"])
+            r = circuits.mesurer(db, *(circuits.bornes(d[k], time.time()) for k in ("avant", "coupe", "apres")))
+            if r["etat"] != "instable":
+                nom = circuits.garder(db, nom, d.get("dans"), r["w"])
+            return {**r, "nom": nom, "circuits": circuits.lire(db)}
+
     def historique(self):
         analyses = self.recentes()
         groupes = max(analyses, key=lambda a: a["fin"] - a["debut"])["groupes"] if analyses else []
@@ -1676,7 +1695,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
     garde = acces.Garde(ihm.cfg) if protege else None
     fichiers = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"), "/icone.svg": ("icone.svg", "image/svg+xml"),
                 "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
-                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "connexion", "foyer", "guide", "langue", "pictos", "theme", "sw")},
+                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "chasse", "connexion", "foyer", "guide", "langue", "pictos", "theme", "sw")},
                 **{f"/langues/{l}.json": (f"langues/{l}.json", "application/json") for l in langues.LANGUES},
                 **{f"/icone-{t}.png": (f"icone-{t}.png", "image/png") for t in (180, 192, 512)}}
 
@@ -1898,7 +1917,8 @@ def creer_serveur(ihm, adresse, port, protege=False):
             actions = {"/api/nommer": ihm.nommer, "/api/oublier": ihm.oublier, "/api/corriger": ihm.corriger, "/api/fusionner": ihm.fusionner, "/api/savoir": ihm.apprendre, "/api/identifier": ihm.identifier,
                        "/api/saisir": ihm.saisir, "/api/cle": ihm.changer_cle,
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
-                       "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes, "/api/maison": ihm.ranger}
+                       "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes, "/api/maison": ihm.ranger,
+                       "/api/fenetre": ihm.fenetre, "/api/circuit": ihm.circuit}
             if garde and self.path in ("/api/chercher", "/api/brancher"):
                 actions = {}                        # un serveur loué n'a pas à sonder le réseau de l'hébergeur
             if self.path not in actions or self.headers.get_content_type() != "application/json" or taille > 200000:

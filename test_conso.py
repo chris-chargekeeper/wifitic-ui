@@ -27,6 +27,7 @@ from unittest.mock import patch
 import acces
 import alertes
 import analyse
+import circuits
 import conso
 import demo
 import historique
@@ -100,7 +101,7 @@ class Langues(unittest.TestCase):
 
     def test_une_fonction_par_nom(self):
         """Les scripts de l'interface partagent le même espace : un nom repris écraserait l'autre sans rien dire."""
-        noms = [n for f in ("pictos", "guide", "foyer", "app") for n in re.findall(r"^(?:async )?function (\w+)", (langues.ICI / "web" / f"{f}.js").read_text(), re.M)]
+        noms = [n for f in ("pictos", "guide", "foyer", "chasse", "app") for n in re.findall(r"^(?:async )?function (\w+)", (langues.ICI / "web" / f"{f}.js").read_text(), re.M)]
         self.assertEqual({n for n in noms if noms.count(n) > 1}, set())
 
     def test_serveur(self):
@@ -2585,6 +2586,46 @@ class Traces(unittest.TestCase):
         """2,9 kVA pendant 15 s : ni une machine à café, ni un micro-ondes."""
         noms, _, _ = self.deviner(2880, lambda j: [(20.7, 15)], jours=1)
         self.assertFalse({"machine à café", "micro-ondes"} & set(noms))
+
+    def test_mesurer_un_circuit(self):
+        """Couper, rallumer : l'index dit ce que pesait le circuit, et rien n'est conclu si autre chose a bougé."""
+        t0 = int(time.time()) - 600
+        def maison_(circuit, autre=lambda t: 0):
+            db, idx = conso.ouvrir(":memory:"), 1000.0
+            self.addCleanup(db.close)
+            for t in range(t0, t0 + 540, 5):
+                w = 500 + (0 if 160 <= t - t0 < 320 else circuit) + autre(t - t0)
+                idx += w * 5 / 3600
+                db.execute("INSERT INTO mesures(ts,total,p1,p2,p3,exact,idx) VALUES(?,?,?,0,0,1,?)", (t, round(w / 230) * 230, w, int(idx)))
+            return db
+        F = [(t0 + 30, t0 + 150), (t0 + 180, t0 + 300), (t0 + 350, t0 + 470)]
+        r = circuits.mesurer(maison_(180), *F)
+        self.assertEqual(r["etat"], "trouve")
+        self.assertAlmostEqual(r["w"], 180, delta=40)
+        self.assertEqual(circuits.mesurer(maison_(0), *F)["etat"], "rien")
+        for autre in (lambda t: 2000 * (200 < t < 230), lambda t: 400 * (t > 330)):       # bouilloire, puis radiateur resté allumé
+            self.assertEqual(circuits.mesurer(maison_(180, autre), *F)["etat"], "instable")
+        db = maison_(180)
+        db.execute("INSERT INTO flux(nom,genre,ts,w) VALUES('Toit','production',?,900)", (t0 + 200,))
+        self.assertEqual(circuits.fenetre(db, *F[1])["etat"], "soleil")
+        self.assertEqual(circuits.fenetre(db, t0 + 530, t0 + 650)["etat"], "attend")
+        for mauvais in ((t0, t0), (0, 10), (t0 - 5 * H, t0), (float("nan"), t0)):
+            with self.assertRaises(ValueError):
+                circuits.bornes(mauvais, time.time())
+
+    def test_garder_les_circuits(self):
+        db = conso.ouvrir(":memory:")
+        self.addCleanup(db.close)
+        circuits.garder(db, " Bureau ", "", 180)
+        circuits.garder(db, "Prises", "bureau", 120)
+        circuits.garder(db, "BUREAU", "Prises", 60)                # même circuit, et jamais rangé dans son propre détail
+        b, p = (next(c for c in circuits.lire(db) if c["nom"] == n) for n in ("Bureau", "Prises"))
+        self.assertEqual((b["w"], b["avant"], b["gagne"], b["dans"], b["nb"]), (60, 180, 120, "", 2))
+        self.assertEqual((p["dans"], p["gagne"]), ("Bureau", 0))
+        circuits.oublier(db, "Bureau")
+        self.assertEqual([(c["nom"], c["dans"]) for c in circuits.lire(db)], [("Prises", "")])
+        with self.assertRaises(ValueError):
+            circuits.garder(db, "  ", "", 10)
 
     def test_petits_appareils_regroupes(self):
         """Une bouilloire inconnue ne mérite pas une question ; un ballon ou une machine triphasée, si. La somme reste le compteur."""

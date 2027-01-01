@@ -25,7 +25,8 @@ PRIX = {"hp": 0.21, "hc": 0.16, "heures_creuses": ["22:00-06:00"]}      # exempl
 # Appareils que l'on allume et éteint depuis l'assistant d'identification.
 INTERRUPTEURS = {"Clim": {"v": (650, 0, 0), "tableau": "", "marche": False},
                  "Plancha": {"v": (0, 0, 2000), "tableau": PISCINE, "marche": False},
-                 "Lampe UV": {"v": (0, 80, 0), "tableau": "", "marche": False}}
+                 "Lampe UV": {"v": (0, 80, 0), "tableau": "", "marche": False},
+                 "Circuit bureau": {"v": (0, 190, 0), "tableau": "", "marche": True}}
 COSPHI = {PAC: 0.92, PISCINE: 0.85, "": 0.96}
 CONFIG = {**conso.DEFAUT, "base": str(BASE), "prix": PRIX}
 SOLEIL, BATTERIE, RESEAU = "Panneaux solaires", "Batterie", "Réseau"
