@@ -126,7 +126,7 @@ case "${1:-}" in
     wifitic) pret; boitier; echo ;;
     shelly)
         pret; . ./.env; mot=$(hasard); compte shelly "$mot"
-        printf '\n  Dans la page du Shelly, MQTT\n    Serveur         %s:8883, avec TLS\n    Identifiant     shelly\n    Mot de passe    %s\n    Préfixe         tableaux/NOM, puis ce même « sujet » dans donnees/config.json\n\n' "$ADRESSE" "$mot" ;;
+        printf '\n  Dans la page du Shelly, MQTT\n    Serveur         %s:8883, avec TLS\n    Identifiant     shelly\n    Mot de passe    %s\n    Préfixe         celui que donne Réglages > Capteurs > Ajouter un capteur\n    Ce mot de passe remplace le précédent sur tous les capteurs.\n\n' "$ADRESSE" "$mot" ;;
     domaine)
         [ -n "${2:-}" ] || { echo "Usage : ma-conso domaine ton-domaine.fr" >&2; exit 2; }
         choisir "$2"; demarrer; . ./.env

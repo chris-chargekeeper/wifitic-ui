@@ -71,8 +71,49 @@ Tout se règle dans `config.json` :
 ```
 
 - **`prix`** : un nombre pour un prix unique, ou la forme ci-dessus avec les valeurs de ton contrat. L'abonnement n'est pas compté. Le plus simple est de le régler dans la page, qui connaît tous les forfaits.
-- **`tableaux`** : un Shelly Pro 3EM en mode triphasé par tableau. `phases` indique à quelle phase du Linky correspondent ses voies A, B et C. Mets « PAC » dans le nom du tableau de la pompe à chaleur : c'est ce qui active la recherche de la résistance d'appoint. Sur un serveur, remplace `hote` par `sujet` (par exemple `tableaux/pac`), le préfixe MQTT réglé dans le Shelly, avec l'envoi des changements d'état activé et le compte `shelly`.
+- **`tableaux`** : les capteurs, sur un tableau, un disjoncteur ou une prise. Voir « Brancher d'autres appareils de mesure ». Mets « PAC » dans le nom du tableau de la pompe à chaleur : c'est ce qui active la recherche de la résistance d'appoint.
 - **`meteo`** : facultatif, se choisit plutôt dans Réglages. Envoie la position, arrondie à environ 10 km, à Open-Meteo. Chaque mois affiche alors sa température, et le programme dit si la météo peut expliquer une hausse.
+
+## Brancher d'autres appareils de mesure
+
+Le Linky seul suffit dans la plupart des cas. Le reste est facultatif et se mélange librement : chaque modèle a son connecteur dans `connecteurs.py`.
+
+**Capteurs** : ajoute-les depuis la page, Réglages > Capteurs > « Ajouter un capteur ». Le guide donne les valeurs à recopier, attend la première mesure, et rien n'est à relancer. Il couvre Shelly, Tasmota et les appareils qui parlent JSON ; les autres cas se règlent à la main dans `tableaux` :
+
+| `type` | Appareils | Lecture sur place (`hote`) | MQTT (`sujet`) |
+|---|---|---|---|
+| `shelly` (par défaut) | Shelly Gen2 et suivants : compteurs triphasés, pinces, prises et modules qui mesurent | oui | oui |
+| `tasmota` | prises et modules sous Tasmota | oui | oui |
+| `zigbee2mqtt` | prises et modules Zigbee, par Zigbee2MQTT | non | oui |
+| `json` | tout appareil qui publie ses mesures en JSON | non | oui |
+
+```json
+"tableaux": [
+  {"nom": "PAC chauffage", "sujet": "tableaux/pac", "phases": [1, 2, 3]},
+  {"nom": "Lave-linge", "sujet": "tableaux/lave-linge", "phase": 2},
+  {"nom": "Clim", "sujet": "tableaux/pinces", "phase": 3, "voie": 2},
+  {"nom": "Ballon", "type": "json", "sujet": "tableaux/ballon", "phase": 1, "champs": {"w": "mesure.puissance", "kwh": "total"}}
+]
+```
+
+- **`phase`** : obligatoire pour un appareil monophasé, c'est sa phase sur le Linky (1 si la maison est en monophasé). En triphasé, `phases` relie les voies A, B et C à celles du Linky.
+- **`voie`** : le circuit mesuré, quand un même boîtier en a plusieurs. La première est 1.
+- **`champs`** : pour `json`, où lire `w`, `va`, `u`, `i` et `kwh`. Un point entre dans un objet.
+- **MQTT** : le serveur n'accepte que les sujets qui commencent par `tableaux/`. Shelly : ce sujet en préfixe, et l'envoi des changements d'état activé. Tasmota : FullTopic `tableaux/%topic%/%prefix%/` et un envoi au moins chaque minute (`TelePeriod 60`). Tasmota ne chiffre pas ses envois sur la plupart des prises : ne l'utilise pas à travers Internet.
+- Ne mesure pas deux fois la même chose : une prise derrière un tableau déjà mesuré serait déduite deux fois de la maison.
+- Débrancher un capteur interrompt la reconnaissance des appareils du reste de la maison tant qu'il figure dans la période analysée.
+
+**Boîtier branché sur le Linky**, avec `recevoir` seulement : `"mqtt": {"type": "…"}`.
+
+| `type` | Boîtier | Ce que le programme écoute |
+|---|---|---|
+| `wifitic` (par défaut) | WifiTIC | `sujet`/teleinfo |
+| `tasmota-teleinfo` | firmware Tasmota Teleinfo, données « Consommation & Production » | `sujet`/tele/SENSOR |
+| `zlinky` | ZLinky TIC, par Zigbee2MQTT | `sujet` |
+
+Si le Linky triphasé est en mode standard, ajoute `"mode": "standard"` pour `tasmota-teleinfo` : sans cela, ses phases sont traitées comme approchées. L'assistant et le rattrapage des coupures restent propres au WifiTIC.
+
+Seul le WifiTIC a été essayé en vrai. Les autres suivent la documentation des fabricants et n'ont été testés qu'avec des réponses simulées.
 
 ## Panneaux solaires et batterie
 

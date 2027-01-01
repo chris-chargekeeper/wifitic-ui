@@ -610,7 +610,7 @@ const dl=j=>new Date(j+'T12:00').toLocaleDateString(LOC,{day:'numeric',month:'sh
 // Vert : on consomme moins. Rouge : on consomme plus. La teinte suit l'écart et devient maximale à 60 %.
 const teinte=(a,b)=>{const e=b?a/b-1:0;return Math.abs(e)<.005?'':`data-ecart="${e>0?'plus':'moins'}" style="--f:${Math.round(6+69*Math.min(1,Math.abs(e)/.6))}%"`};
 const pc=(a,b)=>{const d=100*(a/b-1);return (d>=0?'+':'−')+nb(Math.abs(d),0)+' %'},env=x=>x?'≈ ':'';
-async function chargerH(){try{histo=await api('api/historique');$('demo').hidden=!histo.demo;tous('.dansdemo').forEach(e=>e.hidden=!histo.demo);tous('#transfert button').forEach(b=>b.disabled=histo.demo);afficherH();meteo();if(ici==='R'){notifs().catch(e=>$('etatalerte').textContent=e.message);if(!$('cles').querySelector('textarea'))cles()}}catch(e){$('hbilan').innerHTML='<p class="bilan"></p>';$('hbilan').firstChild.textContent=_t`Historique illisible : `+e.message}}
+async function chargerH(){try{histo=await api('api/historique');$('demo').hidden=!histo.demo;tous('.dansdemo').forEach(e=>e.hidden=!histo.demo);tous('#transfert button').forEach(b=>b.disabled=histo.demo);afficherH();meteo();if(ici==='R'){chargerK().catch(e=>$('listek').textContent=e.message);notifs().catch(e=>$('etatalerte').textContent=e.message);if(!$('cles').querySelector('textarea'))cles()}}catch(e){$('hbilan').innerHTML='<p class="bilan"></p>';$('hbilan').firstChild.textContent=_t`Historique illisible : `+e.message}}
 const barre=(nom,sous,part,val,droite,c)=>poste(nom,sous,part,val,droite,c);
 function afficherH(){
  const h=histo,L=[],C=[],cours=h.annees.find(a=>a.en_cours),d=h.douze,vide=t=>`<p class="n">${t}</p>`;
