@@ -39,6 +39,7 @@ import horaires
 import savoir
 import traces
 import tarifs
+import voiture
 import outils
 
 J0 = int(datetime(2026, 11, 2, tzinfo=conso.PARIS).timestamp())
@@ -388,6 +389,10 @@ class InterfaceWeb(unittest.TestCase):
         self.assertEqual((r["logement"]["surface"], r["logement"]["chauffage"]), (120, "radiateurs"))
         self.assertIn("chauffage", [x["genre"] for x in r["lignes"]])
         self.refuse(400, "/api/logement", json.dumps({"surface": 1}))
+        r = self.lire("/api/logement", json.dumps({"borne": True, "km": "15 000", "panneaux": True, "batterie": True}))
+        self.assertEqual((r["logement"]["km"], len(r["notes"])), (15000, 2))
+        r = self.lire("/api/logement", json.dumps({"borne": False, "km": "15000"}))
+        self.assertEqual((r["logement"]["km"], r["voiture"], r["notes"]), (None, None, []))
 
     def refuse(self, code, *a):
         with self.assertRaises(urllib.error.HTTPError) as e:
@@ -2650,7 +2655,7 @@ class Traces(unittest.TestCase):
             return {"jours": js, "fond_w": fond, "postes": [{"nom": x, "genre": "reconnu"} for x in ("Pompe à chaleur", "Pompe de forage")],
                     "par_jour": {"Pompe à chaleur": [pac] * n, "Pompe de forage": f}}
         saisons = {"hiver": 9000, "ete": 2000}
-        lire = lambda r, s=saisons: {x["genre"]: x for x in reperes.comparer(db, r, s)["lignes"]}
+        lire = lambda r, s=saisons: {x["genre"]: x for x in reperes.comparer(db, r, {"repartition": s, "tarifs": [], "kwh_an": None})["lignes"]}
         self.assertEqual({k: x["etat"] for k, x in lire(vue(7)).items()}, {"permanent": "normal", "forage": "attente"})     # rien n'est supposé sur la maison
         reperes.enregistrer(db, {"surface": "100", "chauffage": "pac", "piscine": "50", "chauffee": False})
         x = lire(vue(7, fond=670))
@@ -2667,6 +2672,45 @@ class Traces(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reperes.enregistrer(db, faux)
         self.assertEqual(reperes.lire(db)["surface"], 100)
+
+    def test_voiture_la_nuit(self):
+        """Le gain porte sur toute la maison ; sans kilomètres ni recul on demande, et une offre saisie se compare aux autres."""
+        db = conso.ouvrir(":memory:")
+        self.addCleanup(db.close)
+        r = {"jours": [], "postes": [{"nom": "Borne de recharge", "kwh": 15, "genre": "reconnu"}], "par_jour": {"Borne de recharge": []}, "groupes": [], "fin": J0}
+        base = {"nom": "Base", "prix": 0.1985, "abonnement": 23.76, "actuel": True}
+        h = {"kwh_an": 11400, "tarifs": [base], "repartition": None}
+        l = reperes.lire(db)
+        self.assertEqual(voiture.conseil(db, r, h, l), {"etat": "attente"})                         # borne vue par le Linky, rien à déclarer
+        self.assertIsNone(voiture.conseil(db, {**r, "postes": []}, h, l))
+        self.assertIsNone(voiture.conseil(db, r, h, {**l, "borne": False}))                         # la réponse passe avant ce que le Linky croit voir
+        self.assertIsNone(voiture.conseil(db, r, {**h, "tarifs": [{**base, "prix": voiture.GRILLE[0][1]}]}, l))
+        l = {**l, "borne": True, "km": 15000}
+        v = voiture.conseil(db, r, h, l, voiture.date(2027, 1, 1))
+        self.assertEqual(([x["nom"] for x in v["lignes"]], v["kwh"], v["perime"]), (["Heures creuses"], 3000, False))       # Tempo exige un an de relevés
+        plat = (16 * 0.2142 + 8 * 0.1589) / 24
+        self.assertAlmostEqual(v["lignes"][0]["gain"], 8400 * (0.1985 - plat) + 3000 * (0.1985 - 0.1589), 6)
+        offre = {"nom": "Nuit", "prix": {"hp": 0.5, "hc": 0.3, "hsc": 0.1, "heures_creuses": ["22:00-06:00"], "heures_super_creuses": ["02:00-06:00"]}, "abonnement": 20, "actuel": False}
+        x = voiture.conseil(db, r, {**h, "tarifs": [base, offre]}, l)["lignes"][-1]
+        self.assertEqual((x["nom"], x["nuit"]), ("Nuit", 0.1))
+        self.assertLess(x["gain"], 0)                                                              # la voiture y gagne, la maison y perd
+        self.assertTrue(voiture.conseil(db, r, h, l, voiture.date(2027, 3, 1))["perime"])
+
+    def test_voiture_retiree_des_heures(self):
+        """Les heures de la maison ne comptent pas la recharge, même à cheval sur deux jours."""
+        jours = [conso.minuit(J0, i) for i in range(7)]
+        quarts = [[0.1] * 96 for _ in jours]
+        for i in range(4):
+            quarts[0][92 + i] += 1
+            quarts[1][i] += 1
+        bilans = [(analyse.jour_de(t), 0, 0, q) for t, q in zip(jours, quarts)]
+        r = {"jours": [{"jour": b[0], "complet": True} for b in bilans], "fin": J0,
+             "groupes": [{"nom": "Borne de recharge", "cycles": [{"debut": jours[1] - 3600, "fin": jours[1] + 3600, "kwh": 8}]}]}
+        with patch("historique.bilans_jours", return_value=bilans):
+            semaine, fete, mesure = voiture.heures(None, r)
+        self.assertTrue(mesure)
+        for a, b in zip(semaine, fete):
+            self.assertAlmostEqual(a + b, 0.7)
 
     def test_petits_appareils_regroupes(self):
         """Une bouilloire inconnue ne mérite pas une question ; un ballon ou une machine triphasée, si. La somme reste le compteur."""

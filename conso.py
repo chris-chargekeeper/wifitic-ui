@@ -1634,9 +1634,9 @@ class Interface:
         if d is not None:
             with self.base() as db:
                 reperes.enregistrer(db, d)
-        r, saisons = self.analyse(30), self.historique()["repartition"]
+        r, h = self.analyse(30), self.historique()
         with self.base() as db:
-            return reperes.comparer(db, r, saisons)
+            return reperes.comparer(db, r, h)
 
     def historique(self):
         analyses = self.recentes()

@@ -7,6 +7,7 @@ import statistics
 from datetime import date, timedelta
 
 from analyse import CHAUFFE, est_pac, est_piscine, fr
+import voiture
 from langues import T
 
 # Permanent, en W : « 150 à 300 W » pour un logement équipé sans excès, recoupé avec les appareils mesurés par l'ADEME en 2019-2020
@@ -27,7 +28,8 @@ MINI = 7                # jours complets avant de projeter une année ou de parl
 
 def lire(db):
     l = db.execute("SELECT valeur FROM reglages WHERE cle='logement'").fetchone()
-    return {"surface": None, "chauffage": "", "piscine": None, "chauffee": False, **(json.loads(l[0]) if l else {})}
+    return {"surface": None, "chauffage": "", "piscine": None, "chauffee": False,
+            "borne": None, "km": None, "panneaux": False, "batterie": False, **(json.loads(l[0]) if l else {})}
 
 
 def enregistrer(db, d):
@@ -45,7 +47,11 @@ def enregistrer(db, d):
     if chauffage not in CHAUFFAGES:
         raise ValueError("chauffage inconnu")
     v = {"surface": nombre(d.get("surface"), 10, 2000, T("surface entre 10 et 2000 m²")), "chauffage": chauffage,
-         "piscine": nombre(d.get("piscine"), 1, 1000, T("volume de piscine entre 1 et 1000 m³")), "chauffee": bool(d.get("chauffee"))}
+         "piscine": nombre(d.get("piscine"), 1, 1000, T("volume de piscine entre 1 et 1000 m³")), "chauffee": bool(d.get("chauffee")),
+         "borne": None if d.get("borne") is None else bool(d["borne"]), "km": nombre(d.get("km"), 100, 200000, T("distance entre 100 et 200 000 km par an")),
+         "panneaux": bool(d.get("panneaux")), "batterie": bool(d.get("batterie"))}
+    if not v["borne"]:
+        v["km"] = None
     with db:
         db.execute("INSERT OR REPLACE INTO reglages VALUES('logement',?)", (json.dumps(v),))
 
@@ -159,10 +165,17 @@ def sources():
         ("Selectra", False, T("Consommation d'une piscine"), T("Calculs selon le volume, pas des mesures."), SOURCE_PISCINE[1]),
         ("ENGIE", False, T("Consommation d'une piscine"), T("Calculs selon le volume, pas des mesures."),
          "https://particuliers.engie.fr/economies-energie/conseils-economies-energie/conseils-calcul-consommation/reduire-consommation-piscine.html"),
-        ("Open-Meteo", False, T("Températures"), T("Moyenne de chaque jour près de chez toi, si tu as choisi ta commune."), "https://open-meteo.com/"))]
+        ("Open-Meteo", False, T("Températures"), T("Moyenne de chaque jour près de chez toi, si tu as choisi ta commune."), "https://open-meteo.com/"),
+        *voiture.sources())]
 
 
-def comparer(db, r, saisons):
-    """`r` : l'analyse des derniers jours ; `saisons` : la répartition annuelle des relevés, ou None."""
-    l = lire(db)
-    return {"logement": l, "lignes": [*permanent(r), *chauffage(db, r, saisons, l), *piscine(saisons, l), *forages(r)], "sources": sources()}
+def cache(l):
+    """Ce que le Linky ne voit pas, et qui fausse donc les comparaisons."""
+    return [x for x in (l["panneaux"] and T("Tes panneaux cachent une partie de ta conso : le Linky ne voit que ce que tu achètes. En journée, tes vraies valeurs sont plus hautes."),
+                        l["batterie"] and T("Ta batterie brouille les heures : elle peut alimenter la maison la nuit sans que le Linky le voie.")) if x]
+
+
+def comparer(db, r, h):
+    """`r` : l'analyse des derniers jours ; `h` : l'historique, dont la répartition annuelle des relevés."""
+    l, saisons = lire(db), h["repartition"]
+    return {"logement": l, "borne_vue": voiture.vue(r), "notes": cache(l), "voiture": voiture.conseil(db, r, h, l), "lignes": [*permanent(r), *chauffage(db, r, saisons, l), *piscine(saisons, l), *forages(r)], "sources": sources()}
