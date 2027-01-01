@@ -1114,6 +1114,14 @@ class Interface:
                 out.setdefault(g["tableau"], {})[g["nom"]] = g["habitude"]
         return out
 
+    def durees(self):
+        """Durée habituelle des appareils nommés, d'après la même analyse : {tableau: {nom: s}}."""
+        out = {}
+        for g in max(self.recentes(), key=lambda r: r["jours"], default={"groupes": []})["groupes"]:
+            if g["connu"] and g["nb"] >= 5:
+                out.setdefault(g["tableau"], {})[g["nom"]] = g["duree"]
+        return out
+
     def recentes(self):
         """Analyses qui vont jusqu'à maintenant, les seules à décrire l'installation d'aujourd'hui."""
         return [r for (_, au), (_, r) in list(self.cache.items()) if au is None]
@@ -1371,7 +1379,7 @@ class Interface:
         if time.time() - self.marche[0] > 15:
             r = max(self.recentes(), key=lambda r: r["jours"], default={"groupes": []})
             longs = [(g["tableau"], g, c) for g in r["groupes"] for c in g["cycles"] if c["en_cours"]]
-            L = en_marche(db, t, habitudes=self.habitudes(), longs=longs)
+            L = en_marche(db, t, habitudes=self.habitudes(), longs=longs, durees=self.durees())
             for n, g, c in L:                       # en Wh comme sur la facture, au rapport déjà mesuré pour cet appareil
                 c["kwh"] *= next((x["r"] for h in r["groupes"] if g and h["tableau"] == n and h["nom"] == g["nom"] for x in h["cycles"] if x.get("r")), 1)
             self.marche = time.time(), [(n, g, c if g else {**c, "pistes": self.suggerer(db, r["groupes"], n, c)}) for n, g, c in L]

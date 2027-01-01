@@ -150,7 +150,10 @@ def deviner(v, cs, locale=datetime.fromtimestamp, non=(), oui=()):
     """(noms possibles, assez sûr ou non, indices)."""
     i = indices(v, cs, locale)
     L = classer(i, non, oui)
-    noms = [n for n, p in L if p >= max(0.12, 0.25 * L[0][1])][:3]
+    # Une puissance hors de portée ne se propose pas, même quand rien d'autre ne colle mieux.
+    loin = {n for n in {n.strip() for n in PORTRAITS} if not any(b[0] / 1.2 <= i["va"] <= b[3] * 1.2 for m, p in PORTRAITS.items() if m.strip() == n for b in [p["va"]])}
+    L = [x for x in L if x[0] not in loin] or [("", 0)]
+    noms = [n for n, p in L if n and p >= max(0.12, 0.25 * L[0][1])][:3]
     sur = bool(noms) and i["nb"] >= 5 and L[0][1] >= 0.7
     return noms[:1] if sur else noms, sur, i
 

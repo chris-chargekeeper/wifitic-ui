@@ -2513,6 +2513,73 @@ class Traces(unittest.TestCase):
         _, p, g = essai(False)                      # sans index, le signal seul : l'estimation d'avant
         self.assertAlmostEqual(g["Borne"]["kwh"], 10.8, delta=0.2)
 
+    def test_chauffage_toute_la_nuit(self):
+        """Une pompe à chaleur partie en douceur et arrêtée par paliers reste une seule machine : ni une veille, ni la pompe de forage."""
+        jour = conso.minuit(J0, 1)
+        nuits = [(0.3, 2.5), (2.53, 5.2), (5.4, 6.4)]           # un dégivrage de deux minutes, puis une vraie pause
+        forages = [jour + int(h * H) for h in (1.5, 8, 10, 12, 14, 16, 18)]
+        def pac(t):
+            for a, b in nuits:
+                x, fin = t - jour - a * H, t - jour - b * H
+                if x >= 0 and fin < 0:
+                    return min(640, x * 2.5) if a < 1 else 640
+                if 0 <= fin < 40:
+                    return 300
+            return 0
+        db, idx, lignes = conso.ouvrir(":memory:"), 5000.0, []
+        self.addCleanup(db.close)
+        for t in range(jour, jour + 24 * H, 5):
+            x, f = pac(t), 565 if any(a <= t < a + 40 for a in forages) else 0
+            reel = [400 + x + f] * 3
+            idx += (600 + 3 * 1.3 * x + 3 * f) * 5 / 3600
+            lignes.append((t, sum(reel), *(r // 230 * 230 for r in reel), 0, int(idx)))
+        with db:
+            db.executemany("INSERT INTO mesures(ts,total,p1,p2,p3,exact,idx) VALUES(?,?,?,?,?,?,?)", lignes)
+        conso.nommer(db, "Pompe de forage", (565, 565, 565))
+        r = analyse.analyser(db, 1, jour + 24 * H - 1, prix=0.2)
+        g, p = {g["nom"]: g for g in r["groupes"]}, {p["nom"]: p for p in r["postes"]}
+        self.assertEqual(sorted(g), ["G1", "Pompe de forage"])
+        self.assertTrue(all(c["fin"] - c["debut"] <= 60 for c in g["Pompe de forage"]["cycles"]))
+        self.assertEqual(g["G1"]["pistes"][0], "pompe à chaleur")
+        self.assertEqual(len([c for c in g["G1"]["cycles"]]), 2)
+        self.assertAlmostEqual(g["G1"]["kwh"], 1.92 * 1.3 * 5.85, delta=1)
+        self.assertAlmostEqual(r["fond"], 1200, delta=30)
+        self.assertAlmostEqual(p[analyse.FOND]["kwh"], 14.4, delta=0.5)
+        self.assertAlmostEqual(r["fond_w"], 600, delta=25)                 # le coût des veilles est en W, pas en VA
+        # En direct, au bout de quelques minutes, ce n'est plus la pompe de forage.
+        t = jour + int(5.8 * H)
+        with db:
+            db.execute("DELETE FROM mesures WHERE ts>?", (t,))
+        L = analyse.en_marche(db, t, durees={"": {"Pompe de forage": 40}})
+        self.assertEqual([(g, analyse.actives(c["v"])) for _, g, c in L], [(None, (0, 1, 2))])
+
+    def test_voiture_branchee_pendant_le_chauffage(self):
+        points = []
+        for t in range(0, 6 * H, 5):
+            ph = [300 + 630 * (H <= t < 3 * H) + 1220 * (2 * H <= t < 5 * H)] * 3
+            points.append((t, sum(ph), tuple(ph), True, sum(ph)))
+        cs = analyse.cycles(iter(points))
+        self.assertEqual([(c["debut"], c["fin"], round(c["va"])) for c in cs], [(H, 3 * H, 1890), (2 * H, 5 * H, 3660)])
+        points = []                                 # la voiture finit avant le chauffage
+        for t in range(0, 6 * H, 5):
+            ph = [300 + 630 * (H <= t < 5 * H) + 1220 * (2 * H <= t < 4 * H)] * 3
+            points.append((t, sum(ph), tuple(ph), True, sum(ph)))
+        cs = analyse.cycles(iter(points))
+        self.assertEqual([(c["debut"], c["fin"], round(c["va"])) for c in cs], [(H, 5 * H, 1890), (2 * H, 4 * H, 3660)])
+
+    def test_premier_jour_compte_depuis_la_premiere_mesure(self):
+        db, jour = conso.ouvrir(":memory:"), conso.minuit(J0, 1)
+        self.addCleanup(db.close)
+        with db:                                    # branché à 23 h : 1 kVA pendant une heure, mais 0,5 kWh au compteur
+            db.executemany("INSERT INTO mesures(ts,total,p1,p2,p3,exact,idx) VALUES(?,1000,1000,0,0,1,?)", [(t, 7000 + (t - jour - 23 * H) * 500 / 3600) for t in range(jour + 23 * H, jour + 26 * H, 5)])
+        js = {j["jour"]: j["kwh"] for j in analyse.analyser(db, 2, jour + 26 * H - 1)["jours"]}
+        self.assertAlmostEqual(js[analyse.jour_de(jour)], 0.5, delta=0.01)
+
+    def test_puissance_hors_de_portee(self):
+        """2,9 kVA pendant 15 s : ni une machine à café, ni un micro-ondes."""
+        noms, _, _ = self.deviner(2880, lambda j: [(20.7, 15)], jours=1)
+        self.assertFalse({"machine à café", "micro-ondes"} & set(noms))
+
     def test_ancien_nom_de_la_borne(self):
         db = sqlite3.connect(":memory:")
         self.addCleanup(db.close)
