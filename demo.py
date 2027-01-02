@@ -34,6 +34,7 @@ SOLEIL, BATTERIE, RESEAU = "Panneaux solaires", "Batterie", "Réseau"
 GENRES = {SOLEIL: "production", BATTERIE: "batterie", RESEAU: "reseau"}
 MUETS = set()       # sources sans capteur
 CAPACITE = 7000     # Wh
+CHANGE = 12         # il y a douze jours, la filtration est passée de 11 à 8 heures par jour
 
 
 def meteo(j):
@@ -50,7 +51,7 @@ def evenements(maintenant):
         e.append((a(3, 5), int(alea.uniform(1.6, 2.2) * H), (800, 790, 810), "eau chaude", PAC))
         if j >= -7:
             e.append((a(5, 15), int(alea.uniform(4, 6) * H), (2000, 2000, 2000), "appoint", PAC))
-        e.append((d + 10 * H, 8 * H, (900, 0, 0), "filtration", PISCINE))
+        e.append((d + 10 * H, (8 if j >= -CHANGE else 11) * H, (900, 0, 0), "filtration", PISCINE))
         for h in alea.sample(range(6, 23), 6):
             e.append((a(h), alea.randint(8, 16) * 60, (520, 500, 510), "forage", ""))
         e.append((a(19), alea.randint(35, 60) * 60, (0, 0, 2600), "four", ""))
@@ -203,6 +204,9 @@ def generer(db, maintenant, solaire=False):
     conso.nommer(db, "Four", (0, 0, 2600))
     conso.nommer(db, "Filtration", (900, 0, 0), PISCINE)
     conso.rattraper(db, conso.DEFAUT, JOURS)
+    jour = lambda j: conso.local(conso.minuit(maintenant, j)).date().isoformat()
+    conso.gains.noter(db, {"nom": "Filtration de la piscine raccourcie", "sujet": PISCINE, "jour": jour(-CHANGE)}, jour(-JOURS), jour(0))
+    conso.gains.noter(db, {"nom": "Chauffage baissé d'un degré", "sujet": PAC, "jour": jour(-3)}, jour(-JOURS), jour(0))
     maison.enregistrer(db, ARBRE, 0)
     return evts, c
 

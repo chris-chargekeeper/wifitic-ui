@@ -139,9 +139,9 @@ def phrases_py(t):
 def inventaire():
     lire = lambda *p: ICI.joinpath(*p).read_text(encoding="utf-8")
     L = phrases_html(lire("web", "index.html")) + phrases_html(lire("web", "connexion.html"))
-    for f in ("app", "connexion", "foyer", "chasse", "reperes", "capteurs", "guide", "langue"):
+    for f in ("app", "connexion", "foyer", "chasse", "reperes", "capteurs", "gains", "guide", "langue"):
         L += phrases_js(lire("web", f + ".js"))
-    for f in ("conso", "acces", "alertes", "analyse", "appareils", "circuits", "degres", "reperes", "savoir", "historique", "imports", "maison", "traces", "tarifs", "voiture"):
+    for f in ("conso", "acces", "alertes", "analyse", "appareils", "circuits", "degres", "gains", "reperes", "savoir", "historique", "imports", "maison", "traces", "tarifs", "voiture"):
         L += phrases_py(lire(f + ".py"))
     ignore = {"Ma conso", "…", "kWh", "€"}
     return [x for x in dict.fromkeys(L) if x not in ignore]

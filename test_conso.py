@@ -32,6 +32,7 @@ import reperes
 import conso
 import degres
 import demo
+import gains
 import historique
 import imports
 import langues
@@ -2809,6 +2810,77 @@ class Degres(unittest.TestCase):
             self.assertEqual([p["haut"][0], p["haut"][1]], [0, 60000])
             self.assertIsNone(degres.phases(db, {**r, "nb": 1}))
             self.assertIsNone(degres.phases(db, {**r, "fin": 50000}))
+
+
+class Gains(unittest.TestCase):
+    """Une économie n'est annoncée que si elle dépasse ce qui varie tout seul, à température égale."""
+    JOUR = "2026-01-15"
+
+    def analyse(self, avant, apres, temp=lambda i: 5 + i % 4, bruit=lambda i: (i * 7 % 5 - 2) / 4, nom="Ballon"):
+        d0, ici = date(2026, 1, 15), []
+        for i in [*range(-avant, 0), *range(1, apres + 1)]:
+            t = temp(i)
+            ici.append(((d0 + timedelta(i)).isoformat(), t, self.effet(i, t) + bruit(i)))
+        js = [{"jour": j, "temp": t, "kwh": k + 30, "cout": (k + 30) * 0.2, "complet": True} for j, t, k in ici]
+        return {"jours": js, "prix": True, "par_jour": {nom: [k for *_, k in ici], "Voiture": [i * 9 % 40 for i in range(len(ici))]},
+                "cout_par_jour": {nom: [k * 0.2 for *_, k in ici], "Voiture": [0.2 * (i * 9 % 40) for i in range(len(ici))]}}
+
+    effet = staticmethod(lambda i, t: 10 if i < 0 else 7)
+
+    def bilan(self, r, sujet="Ballon", voisins=(), degre=None):
+        return gains.comparer(r, {"jour": self.JOUR, "sujet": sujet}, list(voisins), degre)
+
+    def test_verdicts(self):
+        b = self.bilan(self.analyse(14, 10))
+        self.assertEqual((b["etat"], b["jours"]), ("net", [14, 10]))
+        self.assertAlmostEqual(b["kwh"][2], -3, delta=0.4)
+        self.assertAlmostEqual(b["cout"][2], -0.6, delta=0.08)
+        self.assertEqual(self.bilan(self.analyse(14, 3))["manque"], 2)
+        self.assertEqual(self.bilan(self.analyse(4, 10))["etat"], "avant")
+        self.assertEqual(self.bilan(self.analyse(14, 10), "Inconnu")["etat"], "absent")
+        self.assertEqual(self.bilan(self.analyse(14, 10), voisins=["2026-01-18"])["etat"], "coupe")
+        self.assertEqual(self.bilan(self.analyse(14, 10), voisins=["2026-01-12"])["etat"], "avant")
+        self.effet = lambda i, t: 10
+        self.assertEqual(self.bilan(self.analyse(14, 10))["etat"], "flou")
+        self.effet = lambda i, t: 10 if i < 0 else 13
+        self.assertEqual(self.bilan(self.analyse(14, 10))["etat"], "hausse")
+
+    def test_temperature(self):
+        """Il fait plus doux après : la baisse due au temps ne compte pas comme une économie."""
+        doux = lambda i: (4 if i < 0 else 9) + i % 4
+        self.effet = lambda i, t: 2 * (18 - t)
+        b = self.bilan(self.analyse(14, 10, doux, nom="Pompe à chaleur"), "Pompe à chaleur")
+        self.assertEqual((b["etat"], b["ajuste"]), ("flou", True))
+        self.effet = lambda i, t: 2 * (18 - t) * (1 if i < 0 else 0.8)
+        b = self.bilan(self.analyse(14, 10, doux, nom="Pompe à chaleur"), "Pompe à chaleur")
+        self.assertEqual(b["etat"], "net")
+        self.assertLess(-b["kwh"][2], 8)                # bien moins que l'écart brut, près de 13
+        fixe = lambda i: 4 if i < 0 else 9
+        self.assertEqual(self.bilan(self.analyse(14, 10, fixe, nom="Pompe à chaleur"), "Pompe à chaleur")["etat"], "meteo")
+        self.effet = lambda i, t: 10
+        self.assertEqual(self.bilan(self.analyse(14, 10, lambda i: None, nom="Pompe à chaleur"), "Pompe à chaleur")["etat"], "meteo")
+
+    def test_carnet(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.closing(conso.ouvrir(Path(d) / "x.db")) as db:
+            noter = lambda **x: gains.noter(db, {"nom": "Ballon réglé", "sujet": "Ballon", "jour": self.JOUR, **x}, "2026-01-01", "2026-03-20")
+            for faux in ({"nom": " "}, {"jour": "hier"}, {"jour": "2025-12-31"}, {"jour": "2026-03-21"}, {"jour": None}):
+                with self.assertRaises(ValueError):
+                    noter(**faux)
+            noter()
+            appels = []
+            lire = lambda jours, au: appels.append((jours, au)) or self.analyse(14, 28)
+            self.assertEqual(gains.bilans(db, lire, "2026-03-20")[0]["bilan"]["etat"], "net")
+            gains.bilans(db, lire, "2026-03-20")
+            self.assertEqual(appels, [(60, "2026-02-13")])      # un bilan fini n'est plus recalculé
+            conso.nommer(db, "Ballon", (900, 0, 0))
+            conso.nommer(db, "Cumulus", (900, 0, 0), ancien="Ballon")
+            self.assertEqual(gains.lire(db)[0]["sujet"], "Cumulus")
+            noter(jour="2026-01-20", sujet="")
+            self.assertEqual([c["bilan"] for c in gains.lire(db)], [None, None])
+            gains.oublier(db, 1)
+            self.assertEqual([c["jour"] for c in gains.lire(db)], ["2026-01-20"])
+            self.assertEqual(gains.periode("2026-01-15", "2026-01-30"), (30, None, False))
+            self.assertEqual(gains.periode("2026-01-15", "2026-02-10"), (60, None, False))
 
 
 if __name__ == "__main__":

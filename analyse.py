@@ -1304,6 +1304,7 @@ def analyser(db, jours=30, maintenant=None, prix=None, signaux=None):
          "nb": max([i + 1 for l in linky.profil for i in range(3) if l[i]], default=1)}
     r["postes"] = classer(kwh, cout, ici, avant, noms, affiches, bool(sessions))
     r["par_jour"] = {p["nom"]: [kwh[p["nom"]][j["jour"]] for j in ici] for p in r["postes"]}
+    r["cout_par_jour"] = {p["nom"]: [cout[p["nom"]][j["jour"]] for j in ici] for p in r["postes"]}
     r["variations"] = variations(kwh, ici, r["postes"])
     r["climat"] = climat(kwh, avant + ici, noms)
     achat = sum(j["achete"] for j in ici)

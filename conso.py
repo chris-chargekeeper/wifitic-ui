@@ -53,6 +53,7 @@ import circuits
 import reperes
 import corrections
 import degres
+import gains
 import historique
 import horaires
 import imports
@@ -461,6 +462,7 @@ def ouvrir(chemin):
     corrections.creer_tables(db)
     savoir.creer_table(db)
     circuits.creer_table(db)
+    gains.creer_table(db)
     return db
 
 
@@ -1628,6 +1630,23 @@ class Interface:
                 nom = circuits.garder(db, nom, d.get("dans"), r["w"])
             return {**r, "nom": nom, "circuits": circuits.lire(db)}
 
+    def gains(self, d=None):
+        """Les changements notés et ce qu'ils ont rapporté ; `d` en ajoute ou en retire un d'abord."""
+        aujourdhui = local(time.time()).date().isoformat()
+        with self.base() as db:
+            premier = db.execute("SELECT min(ts) FROM mesures").fetchone()[0]
+            premier = premier and local(premier).date().isoformat()
+            if d is not None:
+                if "oublier" in d:
+                    gains.oublier(db, d["oublier"])
+                else:
+                    gains.noter(db, d, premier, aujourdhui)
+            if not premier:
+                return {"changements": [], "sujets": [], "complets": [], "premier": None, "aujourdhui": aujourdhui, "mini": gains.MINI}
+            L, r = gains.bilans(db, self.analyse, aujourdhui), self.analyse(30)
+        return {"changements": L, "sujets": [p["nom"] for p in r["postes"] if p["nom"] != RESTE], "complets": [j["jour"] for j in r["jours"] if j["complet"]],
+                "premier": premier, "aujourdhui": aujourdhui, "mini": gains.MINI}
+
     def reperes(self, d=None):
         """Les gros postes face à des valeurs habituelles ; `d` enregistre d'abord la description du logement."""
         if d is not None:
@@ -1898,7 +1917,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
     garde = acces.Garde(ihm.cfg) if protege else None
     fichiers = {"/": ("index.html", "text/html"), "/style.css": ("style.css", "text/css"), "/icone.svg": ("icone.svg", "image/svg+xml"),
                 "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
-                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "capteurs", "chasse", "connexion", "foyer", "guide", "langue", "pictos", "reperes", "theme", "sw")},
+                **{f"/{n}.js": (f"{n}.js", "text/javascript") for n in ("app", "capteurs", "chasse", "connexion", "foyer", "gains", "guide", "langue", "pictos", "reperes", "theme", "sw")},
                 **{f"/langues/{l}.json": (f"langues/{l}.json", "application/json") for l in langues.LANGUES},
                 **{f"/icone-{t}.png": (f"icone-{t}.png", "image/png") for t in (180, 192, 512)}}
 
@@ -2065,6 +2084,8 @@ def creer_serveur(ihm, adresse, port, protege=False):
                 self.traiter(ihm.capteurs)
             elif u.path == "/api/reperes":
                 self.traiter(ihm.reperes)
+            elif u.path == "/api/gains":
+                self.traiter(ihm.gains)
             elif u.path == "/api/historique":
                 self.traiter(ihm.historique)
             elif u.path == "/mcp":
@@ -2126,7 +2147,7 @@ def creer_serveur(ihm, adresse, port, protege=False):
                        "/api/chercher": ihm.chercher, "/api/brancher": ihm.brancher, "/api/lieux": ihm.lieux, "/api/meteo": ihm.meteo,
                        "/api/interrupteur": ihm.basculer, "/api/alertes": ihm.alertes, "/api/maison": ihm.ranger,
                        "/api/fenetre": ihm.fenetre, "/api/circuit": ihm.circuit, "/api/capteur": ihm.capteur,
-                       "/api/logement": ihm.reperes}
+                       "/api/logement": ihm.reperes, "/api/gain": ihm.gains}
             if garde and (self.path in ("/api/chercher", "/api/brancher") or self.path == "/api/capteur" and not ihm.cfg["mqtt"]["utilisateur"]):
                 actions = {}                        # un serveur loué n'a pas à sonder le réseau de l'hébergeur
             if self.path not in actions or self.headers.get_content_type() != "application/json" or taille > 200000:

@@ -62,6 +62,7 @@ def corrigees(db):
 def renommer(db, ancien, nom):
     db.execute("UPDATE appareils SET meme=? WHERE meme=?", (nom, ancien))
     corrections.renommer(db, ancien, nom)
+    db.execute("UPDATE changements SET sujet=? WHERE sujet=?", (nom, ancien))
 
 
 def absorber(db, nom, avec, noeud=None):
