@@ -1394,7 +1394,8 @@
 "C'est sans doute le chauffage.": "यह शायद हीटिंग है।",
 "C'est sans doute la climatisation.": "यह शायद एसी है।",
 "Durée de filtration d'une piscine": "पूल फ़िल्टर करने की अवधि",
-"Conseils de professionnels selon la température de l'eau.": "पानी के तापमान के अनुसार पेशेवरों की सलाह।"
+"Conseils de professionnels selon la température de l'eau.": "पानी के तापमान के अनुसार पेशेवरों की सलाह।",
+"En rouge : tourne bien plus longtemps que d'habitude. Vérifie qu'il n'est pas resté allumé.": "लाल में: सामान्य से बहुत ज़्यादा देर से चल रहा है। देखो कि चालू तो नहीं रह गया।"
 },
 "noms": {
 "Consommation permanente": "लगातार खपत",

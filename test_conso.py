@@ -2306,6 +2306,14 @@ class Couts(unittest.TestCase):
         for c in analyse.cycles(points()):
             self.assertLess(c["fin"], J0 + 3 * H)
 
+    def test_alerte_impossible(self):
+        """Un appareil ne tourne pas deux fois à la fois : pas d'alerte si une autre utilisation tombe pendant la longue."""
+        cycle = lambda h, n, fini=True: {"debut": h * H, "fin": h * H + n, "complet": fini, "en_cours": not fini}
+        courts, long = [cycle(h, 240) for h in (1, 2, 3)], cycle(10, 5 * H, False)
+        g = {"nom": "G1", "variable": False, "cycles": [*courts, long]}
+        self.assertTrue(analyse.anormal(g, long))
+        self.assertFalse(analyse.anormal({**g, "cycles": [*g["cycles"], cycle(12, 240)]}, long))
+
     def test_appareil_rattache_au_mauvais_tableau(self):
         db = conso.ouvrir(":memory:")
         remplir(db, [(J0 + h * H, H, (900, 0, 0), "clim") for h in (3, 10, 27, 34)], 2, False)

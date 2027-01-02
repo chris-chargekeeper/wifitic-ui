@@ -1394,7 +1394,8 @@
 "C'est sans doute le chauffage.": "很可能是供暖。",
 "C'est sans doute la climatisation.": "很可能是空调。",
 "Durée de filtration d'une piscine": "泳池过滤时长",
-"Conseils de professionnels selon la température de l'eau.": "专业人士根据水温给出的建议。"
+"Conseils de professionnels selon la température de l'eau.": "专业人士根据水温给出的建议。",
+"En rouge : tourne bien plus longtemps que d'habitude. Vérifie qu'il n'est pas resté allumé.": "红色：运行时间远超平常。请检查是否忘了关。"
 },
 "noms": {
 "Consommation permanente": "常开耗电",

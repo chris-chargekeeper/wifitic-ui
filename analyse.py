@@ -719,6 +719,8 @@ def anormal(g, c):
     """Cycle en cours depuis bien plus longtemps que d'habitude."""
     if g["variable"] or savoir.type_de(g["nom"]) == "pompe à chaleur":      # par grand froid, elle peut chauffer des heures
         return False
+    if any(x["complet"] and c["debut"] < x["debut"] and x["fin"] < c["fin"] for x in g["cycles"]):
+        return False                                # il aurait tourné deux fois à la fois : c'est son arrêt qu'on a manqué
     finis = [x["fin"] - x["debut"] for x in g["cycles"] if x["complet"]]
     return (c["en_cours"] and len(finis) >= 3
             and c["fin"] - c["debut"] > max(1800, 3 * statistics.median(finis), 1.2 * max(finis)))
