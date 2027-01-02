@@ -72,7 +72,7 @@ Tout se règle dans `config.json` :
 
 - **`prix`** : un nombre pour un prix unique, ou la forme ci-dessus avec les valeurs de ton contrat. L'abonnement n'est pas compté. Le plus simple est de le régler dans la page, qui connaît tous les forfaits.
 - **`tableaux`** : les capteurs, sur un tableau, un disjoncteur ou une prise. Voir « Brancher d'autres appareils de mesure ». Mets « PAC » dans le nom du tableau de la pompe à chaleur : c'est ce qui active la recherche de la résistance d'appoint.
-- **`meteo`** : facultatif, se choisit plutôt dans Réglages. Envoie la position, arrondie à environ 10 km, à Open-Meteo. Chaque mois affiche alors sa température, et le programme dit si la météo peut expliquer une hausse.
+- **`meteo`** : facultatif, se choisit plutôt dans Réglages. Envoie la position, arrondie à environ 10 km, à Open-Meteo. Chaque jour et chaque mois affichent alors leur température, une phrase dit ce que le froid ou la chaleur explique, et le programme dit si la météo peut expliquer une hausse.
 
 ## Brancher d'autres appareils de mesure
 

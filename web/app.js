@@ -186,7 +186,7 @@ function afficher(){
  const r=etat.postes.find(p=>p.nom===RESTE);if(etat.postes.length)C.push([nb(100*(1-(r?r.part:0)),0)+' %',etat.prix?_t`du coût expliqué`:_t`de la consommation expliquée`]);
  $('chiffres').innerHTML=C.map(([a,b])=>`<div><b>${a}</b>${b}</div>`).join('');
  gourmands();forfaitA();agir(etat.constats)
- classement();barres();variations();tableau()}
+ classement();barres();lecture();equilibre();variations();tableau()}
 
 const SOURCES={'mesuré':_t`mesuré par capteur`,'sessions':_t`mesuré par la borne`,'permanent':_t`estimé la nuit`,'reste':_t`petits appareils, trop discrets pour être séparés`,'reconnu':_t`reconnu dans le signal`,'à nommer':_t`inconnu, à identifier`,petits:_t`trop semblables pour être nommés à coup sûr`};
 // L'essentiel d'un coup d'œil : les trois premiers en grand, puis toute la facture en une bande.
@@ -254,19 +254,38 @@ function preparer(){
 function barres(){
  const js=etat.jours;preparer();if(!js.length){$('barres').innerHTML='';return}
  $('legjours').innerHTML=couches.map(([n])=>`<span><i style="background:var(${couleur(n)})"></i>${X(n)}</span>`).join('');
- const W=$('barres').clientWidth;if(!W)return;const H=W<600?230:270,m=Math.max(...js.map(j=>j.kwh))||1,y=v=>H-26-(H-44)*v/m,w=(W-36)/js.length,b=Math.min(34,w*.74),pasj=Math.ceil(js.length*44/(W-36));
- let s=grille(m,y,36,W,v=>enN(v,0,m));
+ const W=$('barres').clientWidth;if(!W)return;const TH=js.some(j=>j.temp!=null)?68:0,H=(W<600?230:270)+TH,HB=H-44-TH,m=Math.max(...js.map(j=>j.kwh))||1,y=v=>H-26-HB*v/m,w=(W-36)/js.length,b=Math.min(34,w*.74),pasj=Math.ceil(js.length*54/(W-36)),loin=i=>(js.length-1-i)%pasj;
+ let s=grille(m,y,36,W,v=>enN(v,0,m))+(TH?bandeTemp(js,36,w,W,loin):'');
  js.forEach((j,i)=>{const x=36+w*i+(w-b)/2;let bas=0;const haut=couches.reduce((a,[,v],k)=>v[i]/m>.004?k:a,-1);
   s+=`<g class="jour ${j.jour===jour?'sel':''}" data-i="${i}" data-j="${j.jour}" tabindex="0" role="button" aria-label="${jj(j.jour)}, ${en(j.kwh)}">`;
-  couches.forEach(([n,v],k)=>{const h=(H-44)*v[i]/m;if(h>.5)s+=k===haut?barreV(x,y(bas+v[i]),b,Math.max(.5,h-(bas?1.5:0)),couleur(n),`opacity="${j.partiel?.45:1}"`):`<rect x="${x}" y="${y(bas+v[i])}" width="${b}" height="${Math.max(.5,h-(bas?1.5:0))}" fill="var(${couleur(n)})" opacity="${j.partiel?.45:1}"/>`;bas+=v[i]});
-  s+=(i%pasj?'':`<text x="${x+b/2}" y="${H-7}" text-anchor="middle">${jj(j.jour)}</text>`)+`<rect class="z" x="${36+w*i}" y="8" width="${w}" height="${H-8}" rx="8" fill="transparent"/></g>`});
+  couches.forEach(([n,v],k)=>{const h=HB*v[i]/m;if(h>.5)s+=k===haut?barreV(x,y(bas+v[i]),b,Math.max(.5,h-(bas?1.5:0)),couleur(n),`opacity="${j.partiel?.45:1}"`):`<rect x="${x}" y="${y(bas+v[i])}" width="${b}" height="${Math.max(.5,h-(bas?1.5:0))}" fill="var(${couleur(n)})" opacity="${j.partiel?.45:1}"/>`;bas+=v[i]});
+  s+=(loin(i)?'':`<text x="${Math.min(x+b/2,W-19)}" y="${H-7}" text-anchor="middle">${jj(j.jour)}</text>`)+`<rect class="z" x="${36+w*i}" y="8" width="${w}" height="${H-8}" rx="8" fill="transparent"/></g>`});
  $('barres').innerHTML=graphe(W,H,_t`Consommation en ${ech(m)[1]} par jour et par poste`,s,'group');
  $('barres').querySelectorAll('.jour').forEach(g=>{const i=+g.dataset.i,j=js[i];
   const t=`${jj(j.jour)}${DP}${en(j.kwh)}`+(etat.prix?`, ${eur(j.cout,2)}`:'')+(j.temp!=null?`, ${nb(j.temp)} °C`:'')+[...couches].reverse().filter(c=>c[1][i]>.05).map(([n,v])=>`\n${nomT(n)}${DP}${en(v[i])}`).join('')+(j.refait>=.05?_t`\nreconstitués : ${en(j.refait)}`:'')+(j.partiel?_t`\njournée incomplète`:'');
   survol(g,t);let doigt=false;g.addEventListener('pointerdown',e=>doigt=e.pointerType!=='mouse');
-  g.onclick=()=>{const deja=jour===j.jour;jour=j.jour;chargerJour();if(doigt&&!deja)return;bulle();page('D');$('titre').scrollIntoView({block:'start'})};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick()}}});
+  g.onclick=()=>{const deja=jour===j.jour;jour=j.jour;chargerJour();if(doigt&&!deja)return;bulle();$('titre').scrollIntoView({block:'start'})};g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();g.onclick()}}});
  const r=js.reduce((s,j)=>s+j.refait,0);
  $('note').textContent=_t`En ${ech(m)[1]}. Touche ou clique sur un jour pour ouvrir son détail. Barres pâles : journées incomplètes.`+(r>=.05?_t` ${en(r)} ont été reconstitués après une interruption.`:'')}
+
+// La température a sa propre bande, au-dessus des barres et aux mêmes dates : deux mesures, deux échelles, jamais superposées.
+function bandeTemp(js,X,w,W,loin){const V=js.map(j=>j.temp).filter(t=>t!=null),a=Math.min(...V),b=Math.max(...V),e=Math.max(6,b-a),c=(a+b)/2,y=t=>50-18*(t-c)/e,L=[];
+ js.forEach((j,i)=>{if(j.temp==null)return;const p={i,t:j.temp,x:X+w*i+w/2,y:y(j.temp)};if(L.at(-1)?.at(-1).i===i-1)L.at(-1).push(p);else L.push([p])});
+ return `<circle cx="6" cy="8" r="5" fill="var(--jaune)"/><text x="17" y="12">${_t`Température moyenne`}</text>`+L.map(P=>(P.length>1?`<path d="M${P.map(p=>p.x.toFixed(1)+' '+p.y.toFixed(1)).join('L')}" fill="none" stroke="var(--jaune)" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"/>`:'')+P.map(p=>`<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${w<14?2:4}" fill="var(--jaune)"/>`+(loin(p.i)?'':`<text x="${Math.min(p.x,W-11).toFixed(1)}" y="${(p.y-8).toFixed(1)}" text-anchor="middle">${nb(p.t,0)}°</text>`)).join('')).join('')}
+function lecture(){const t=etat.temps,E=$('lecture'),px=prixkwh(),d=!etat.climat.length&&t.degre;
+ E.innerHTML=!t.connue&&!etat.demo?`<p class="n">${_t`Indique ta commune dans Réglages pour voir ce que la température change à ta consommation.`}</p>`:
+  (t.phrases.length?`<p>${t.phrases.map(esc).join(' ')}</p>`:'')+(d?`<p class="n">${px?_t`D'après tes relevés, chaque degré de moins dehors ajoute environ ${en(d)} par jour, soit ${eur(d*px,2)}.`:_t`D'après tes relevés, chaque degré de moins dehors ajoute environ ${en(d)} par jour.`}</p>`:'')}
+
+// Les phases : la charge moyenne de chacune, et surtout le moment où l'une a frôlé sa limite.
+function equilibre(){const E=$('equilibre'),q=etat.equilibre;E.hidden=!q;if(!q)return;
+ const k=q.permis,N=q.moyennes.length,som=q.moyennes.reduce((a,b)=>a+b,0)||1,parts=q.moyennes.map(v=>v/som),r=etat.pointe,x=r.phases.map(p=>p/k),j=x.indexOf(Math.max(...x)),h=q.haut[j],
+  quand=new Date(r.ts*1000).toLocaleString(LOC,{...TZ,day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}),
+  avec=[...new Set(etat.groupes.filter(g=>g.connu&&g.phases.split('+').includes(''+(j+1))&&g.usages.some(u=>u.debut<=r.ts&&r.ts<u.fin)).map(g=>nomT(g.nom)))],
+  egal=Math.max(...parts)<=1.35/N,n=x[j]>=1?'eleve':x[j]>=.8?'confirmer':'normal';
+ E.innerHTML=`<div class="tete"><h2>${_t`Tes phases sont-elles équilibrées ?`}</h2></div><p>${egal?_t`Oui, en moyenne : chacune porte une part proche des autres.`:_t`Pas tout à fait : la phase ${parts.indexOf(Math.max(...parts))+1} porte ${nb(100*Math.max(...parts),0)} % de ta consommation.`}</p>`+
+  q.moyennes.map((v,i)=>poste(X('Phase '+(i+1)),_t`${va(v)} en moyenne`,parts[i],nb(100*parts[i],0)+' %','',S[i])).join('')+
+  `<div class="repere ${n}"><div><div class="tete"><h3>${_t`Risque de coupure`}</h3><span class="etatr">${n==='eleve'?_t`Limite dépassée`:n==='confirmer'?_t`Presque plein`:_t`De la marge`}</span></div><p>${_t`Au plus fort, la phase ${j+1} est montée à ${va(r.phases[j])} pour ${va(k)} permis, le ${quand}.`}${avec.length>1?' '+_t`Tournaient alors dessus : ${esc(avec.join(', '))}.`:''}</p>${n==='normal'?'':`<p>${h>=60?_t`Cette phase a passé ${dureeP(Math.round(h/60)*60)} au-dessus de 80 % de sa limite.`+' ':''}${_t`Évite de lancer plusieurs gros appareils ensemble sur la phase ${j+1}. Si le compteur coupe souvent, un électricien peut en déplacer un sur une autre phase.`}</p>`}</div></div>`+
+  `<details class="n"><summary>${_t`Et sur la facture ?`}</summary><p>${_t`Le compteur additionne les phases : mal réparties, elles ne font pas payer le kWh plus cher. Mais chacune n'a droit qu'à une part de ton abonnement. Mieux réparties, elles peuvent éviter de payer un abonnement plus gros.`}</p></details>`}
 
 function variations(){
  const v=etat.variations;let h='';
@@ -283,7 +302,7 @@ async function chargerJour(){
  const n=++demandeJour,js=etat.jours.map(j=>j.jour),i=js.indexOf(jour);
  $('avant').disabled=i<=0;$('apres').disabled=i>=js.length-1;
  document.querySelectorAll('.jour').forEach(g=>g.classList.toggle('sel',g.dataset.j===jour));
- $('titre').textContent=_t`Journée du `+new Date(jour+'T12:00').toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'});
+ $('titre').textContent=_t`Journée du `+new Date(jour+'T12:00').toLocaleDateString(LOC,{weekday:'long',day:'numeric',month:'long'})+(etat.jours[i]?.temp!=null?`, ${nb(etat.jours[i].temp)} °C`:'');
  const d=await api(`api/jour?date=${jour}&${qp()}`);if(n===demandeJour){
   // Les petits tiennent sur une seule ligne ; `vrai` garde de quoi ouvrir la bonne fiche.
   const P=new Set(petitsG().map(g=>g.nom));for(const c of d.cycles)if(!c.connu&&P.has(c.nom)){c.vrai=c.nom;c.nom=PETITS}
@@ -781,8 +800,11 @@ function forfaitA(){const E=$('forfait'),L=(etat.periodes||[]).filter(x=>x.kwh>.
 
 let relire=false;                                  // des relevés ont changé : l'accueil sans mesures est à refaire
 const PAGES={A:_t`Accueil`,G:_t`Diagnostic`,D:_t`Appareils`,M:_t`Ma maison`,H:_t`Historique`,R:_t`Réglages`};let ici='A';
-function redessiner(){if(etat&&ici==='A')barres();if(etat&&ici==='D'&&dernier)courbe(dernier);if(histo&&ici==='H'){mois();annuel();profil()}}
-function page(v){if((!v||v==='A')&&vierge&&relire){location.hash='A';location.reload();return}ici=PAGES[v]?v:'A';for(const k in PAGES)$('page'+k).hidden=k!==ici;$('h1').textContent=PAGES[ici];$('choixperiode').hidden=vierge||!'AGDM'.includes(ici);bulle();
+function redessiner(){if(etat&&ici==='A')barres();if(etat&&'AD'.includes(ici)&&dernier)courbe(dernier);if(histo&&ici==='H'){mois();annuel();profil()}}
+function page(v){if((!v||v==='A')&&vierge&&relire){location.hash='A';location.reload();return}ici=PAGES[v]?v:'A';for(const k in PAGES)$('page'+k).hidden=k!==ici;$('h1').textContent=PAGES[ici];
+ // Un seul graphique de la journée, montré sur l'accueil comme dans les appareils.
+ if(ici==='A')$('placejournee').after($('journee'));else if(ici==='D')$('pageD').append($('journee'));
+ $('choixperiode').hidden=vierge||!'AGDM'.includes(ici);bulle();
  tous('#nav button').forEach(b=>b.dataset.v===ici?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));if(ici==='R')$('reglages').setAttribute('aria-current','page');else $('reglages').removeAttribute('aria-current');if(location.hash.slice(1)!==ici)history.replaceState(null,'','#'+ici);scrollTo(0,0);
  if('GR'.includes(ici))chargerN();if('HR'.includes(ici))chargerH();else if(ici==='M')chargerM();else if(!etat||etat!==rendu)charger();else redessiner()}
 addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(PAGES[v]&&v!==ici)page(v)});

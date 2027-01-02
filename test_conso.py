@@ -30,6 +30,7 @@ import analyse
 import circuits
 import reperes
 import conso
+import degres
 import demo
 import historique
 import imports
@@ -2114,7 +2115,7 @@ class Voyant(unittest.TestCase):
         cfg = {**conso.DEFAUT, "base": str(Path(d.name) / "t.db"), "intervalle_s": 0}
         ihm = conso.Interface(cfg)
         self.assertEqual(ihm.direct()["liaison"]["niveau"], "absent")
-        refus = urllib.error.HTTPError("http://x", 401, "non", {}, None)
+        refus = urllib.error.HTTPError("http://x", 401, "non", {}, io.BytesIO())
         self.addCleanup(refus.close)
         for reponse, niveau, titre in [
                 ({"phases": [{"app": 700}]}, "ok", "WifiTIC connecté"),
@@ -2752,6 +2753,54 @@ class Traces(unittest.TestCase):
         self.assertFalse(sur)
         self.assertIn("vu 1 fois seulement", traces.expliquer(i, analyse.duree))
 
+
+class Degres(unittest.TestCase):
+    """La température et les phases : ne rien attribuer de plus que ce que montrent les mesures."""
+
+    def analyse(self, jours, **postes):
+        return {"jours": [{"jour": f"2026-01-{i + 1:02}", "temp": t, "kwh": k, "complet": True} for i, (t, k) in enumerate(jours)], "par_jour": postes}
+
+    def test_veille(self):
+        p = lambda r, d=None: " ".join(degres.phrases(r, d))
+        r = self.analyse([(8.3, 40), (6.6, 57)], **{"Pompe à chaleur": [9, 26], "Four": [1, 1]})
+        self.assertIn("« Pompe à chaleur » : 17 kWh de plus", p(r))
+        self.assertIn("qu'une partie, environ 4 kWh", p(r))         # 1,7 °C ne fait pas 17 kWh
+        self.assertNotIn("qu'une partie", p(r, 9))
+        self.assertIn("pour rien", p(self.analyse([(25, 20), (23, 15)], Voiture=[6, 0])))
+        self.assertIn("n'a pas fait monter", p(self.analyse([(8, 40), (5, 39)], Four=[1, 1])))
+        for l in ([(8, 40)], [(8, 40), (7.5, 60)], [(17.5, 20), (20, 30)], [(None, 20), (3, 30)]):
+            self.assertEqual(degres.phrases(self.analyse(l, Four=[1] * len(l)), None), [])
+
+    def test_plusieurs_jours(self):
+        chaud = self.analyse([(20 + i, 10 + 2 * i) for i in range(9)], Climatisation=[2 * i for i in range(9)])
+        self.assertIn("« Climatisation »", " ".join(degres.phrases(chaud, None)))
+        muet = self.analyse([(20 + i, 10 + 2 * i) for i in range(9)], Four=[1] * 9)
+        self.assertIn("sans doute la climatisation", " ".join(degres.phrases(muet, None)))
+        froid = self.analyse([(9 - i, 20 + 2 * i) for i in range(9)], Four=[1] * 9)
+        self.assertIn("sans doute le chauffage", " ".join(degres.phrases(froid, 2)))
+
+    def test_releves_et_phases(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.closing(conso.ouvrir(Path(d) / "x.db")) as db:
+            self.assertIsNone(degres.par_degre(db))
+            j, idx = degres.date(2025, 1, 1), 1000
+            for n in range(13):
+                db.execute("INSERT INTO releves(jour,idx) VALUES(?,?)", (j.isoformat(), idx))
+                t = abs(6 - n) * 2 + 3
+                for _ in range(30):
+                    j = degres.date.fromordinal(j.toordinal() + 1)
+                    db.execute("INSERT INTO temperatures VALUES(?,?)", (j.isoformat(), t))
+                    idx += 10 + 1.5 * (18 - t)
+            self.assertAlmostEqual(degres.par_degre(db), 1.5)
+            r = {"nb": 3, "debut": 0, "fin": 200000}
+            self.assertIsNone(degres.phases(db, r))             # limite inconnue
+            db.execute("INSERT INTO liaison(id,souscrit) VALUES(1,4000)")
+            db.executemany("INSERT INTO mesures(ts,total,p1,p2,p3,exact) VALUES(?,?,?,?,?,1)",
+                           [(t, 5000, 1000, 3600 if t < 60000 else 0, 500) for t in range(0, 100000, 20)])
+            p = degres.phases(db, r)
+            self.assertAlmostEqual(p["moyennes"][0], 1000)
+            self.assertEqual([p["haut"][0], p["haut"][1]], [0, 60000])
+            self.assertIsNone(degres.phases(db, {**r, "nb": 1}))
+            self.assertIsNone(degres.phases(db, {**r, "fin": 50000}))
 
 
 if __name__ == "__main__":

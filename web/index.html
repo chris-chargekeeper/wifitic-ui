@@ -26,13 +26,14 @@
 <section class="hero large"><div class="heros"><p class="sur" id="surtitre">À ce rythme, un mois te coûte</p><p class="grand" id="coutmois">…</p><p class="quand" id="souscout"></p><p class="live" id="live" hidden><i></i><b id="total"></b> en ce moment</p><p class="live heure" id="heure" hidden></p><p class="tarifvif" id="tarifvif" hidden></p><p class="quand" id="quand"></p></div><div id="scene"></div><div class="puces" id="jauges"></div><details class="infolive" id="infokva" hidden><summary><i class="info" aria-hidden="true">i</i><span id="titrekva"></span></summary><p id="textekva"></p></details><details class="infolive" id="infolive" hidden><summary><i class="info" aria-hidden="true">i</i>Et mes petits appareils ?</summary><p>Lumières, télé, box, frigo : ils sont bien comptés dans la puissance affichée. Mais sous 300 VA environ, le Linky ne permet pas de les montrer un par un. C'est normal, et seuls les plus gros finiront par avoir leur propre ligne. Pour en suivre un petit de près, il faut un module de mesure sur son circuit.</p></details></section>
 <section class="large" id="marge" hidden></section>
 <section class="large enmarche" hidden><div class="tete"><h2>En marche maintenant</h2></div><div class="usages encours"></div></section>
+<i id="placejournee" hidden></i>
 <section class="large" id="gourmands"><div class="tete"><h2 id="titregourmands">Les plus gourmands</h2></div><p class="n" id="attente" role="status">Analyse en cours, jusqu'à une trentaine de secondes…</p><div class="podium" id="podium"></div><div class="bande" id="bande"></div></section>
 <section class="large" id="forfait" hidden></section>
 <section class="large" id="energie" hidden></section>
 <section class="large alerte" id="priorite" hidden></section>
 <section class="large"><div class="tete"><h2>En clair</h2></div><div id="bilan"></div><div class="chiffres" id="chiffres"></div></section>
 <section class="large mes"><div class="tete"><h2>Tout le classement</h2><span class="seg" id="vuec"><button data-v="postes">Par poste</button><button data-v="lieux">Par tableau</button></span></div><p class="n" id="titrepostes"></p><div id="postes"></div><p class="n" id="notepostes"></p></section>
-<section class="large mes"><div class="tete"><h2>Consommation par jour</h2></div><p class="n lg" id="legjours"></p><div id="barres"></div><p class="n" id="note"></p></section>
+<section class="large mes"><div class="tete"><h2>Consommation par jour</h2></div><p class="n lg" id="legjours"></p><div id="barres"></div><div id="lecture"></div><p class="n" id="note"></p></section>
 <section id="varsec" class="large mes"><div class="tete"><h2>Pourquoi certains jours consomment plus</h2></div><div id="variations"></div></section>
 </div>
 
@@ -40,6 +41,8 @@
 <p class="n large" id="appui"></p>
 <section class="large alerte" id="constats"></section>
 <section class="large mes" id="normal" hidden></section>
+<section class="large mes" id="equilibre" hidden></section>
+<section class="large mes" id="filtre" hidden></section>
 <section class="large mes" id="voiture" hidden></section>
 <section class="large mes" id="chasseg" hidden></section>
 <section class="large mes" id="sources" hidden></section>
@@ -53,7 +56,7 @@
 <details class="n" id="bloccor" hidden><summary id="titrecor"></summary><div class="usages" id="corrections"></div></details>
 <details class="n" id="blocsu" hidden><summary id="titresu"></summary><div class="usages" id="savoir"></div></details>
 <details class="n"><summary>Comment lire ces estimations</summary><p>Pour chaque appareil inconnu, on compare sa trace à celle des appareils courants : puissance, une ou trois phases, durée, relances et horaires. Un four se coupe et se relance, un lave-vaisselle chauffe en deux fois, un ballon démarre toujours à la même heure. C'est une supposition, plus fiable après une dizaine de jours : elle ne devient un nom que si tu la confirmes.</p><p>Deux appareils de même puissance sur la même phase sont confondus, et ceux sous 300 VA restent dans la consommation permanente ou non identifiée. Les kWh d'un tableau mesuré sont déjà dans son poste. Changer un nom ou un tableau relance le calcul sur toute la période.</p></details></section>
-<section class="large mes"><div class="tete"><h2 id="titre">Journée</h2><span class="seg" id="vue"><button data-v="tableaux">Par tableau</button><button data-v="phases">Par phase</button></span><span class="pas"><button id="avant" aria-label="Jour précédent">←</button><button id="apres" aria-label="Jour suivant">→</button></span></div><p class="n lg" id="legende"></p><div id="courbe"></div><div id="filtrej" hidden><p class="n">Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.</p><button type="button" id="seulsapp">Seulement les appareils</button><button type="button" id="toutvoir" hidden>Tout afficher</button></div><p class="n" id="aidejour" hidden>Touche une barre pour ouvrir le détail de cette utilisation, ou la corriger.</p></section>
+<section class="large mes" id="journee"><div class="tete"><h2 id="titre">Journée</h2><span class="seg" id="vue"><button data-v="tableaux">Par tableau</button><button data-v="phases">Par phase</button></span><span class="pas"><button id="avant" aria-label="Jour précédent">←</button><button id="apres" aria-label="Jour suivant">→</button></span></div><p class="n lg" id="legende"></p><div id="courbe"></div><div id="filtrej" hidden><p class="n">Touche un nom pour voir cet appareil seul, encore une fois pour tout revoir. L'œil cache ou affiche une ligne.</p><button type="button" id="seulsapp">Seulement les appareils</button><button type="button" id="toutvoir" hidden>Tout afficher</button></div><p class="n" id="aidejour" hidden>Touche une barre pour ouvrir le détail de cette utilisation, ou la corriger.</p></section>
 </div>
 
 <div id="pageH" class="grille" hidden>

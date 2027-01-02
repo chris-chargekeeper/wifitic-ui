@@ -52,6 +52,7 @@ import connecteurs
 import circuits
 import reperes
 import corrections
+import degres
 import historique
 import horaires
 import imports
@@ -1191,7 +1192,7 @@ class Interface:
                 self.signaux[cle] = t, x, cout
             debut = time.time()
             r = analyser(db, jours, maintenant, prix=historique.prix_actuel(db, self.cfg), signaux=x)
-            r["pointe"] = pointe(db, r["debut"], r["fin"], r["nb"])
+            r["pointe"], r["equilibre"] = pointe(db, r["debut"], r["fin"], r["nb"]), degres.phases(db, r)
             r["calcul"] = cout + time.time() - debut
         self.cache[cle] = (t, r)
         return r
@@ -1246,10 +1247,11 @@ class Interface:
             mesures = circuits.lire(db)
             faites, doubles, su = appareils.corrigees(db)[:30], appareils.doublons(db), savoir.lire(db)
             deduits = savoir.appris({n: len(actives(x["v"])) for n, x in appareils.lire(db).items()}, su)
+            temps = degres.lire(db, r)
         champs = ("jours", "postes", "par_jour", "variations", "climat", "constats", "bilan", "fond", "nb", "exact", "prix", "tableaux",
-                  "lieux", "absents", "energie", "pointe", "periodes")
+                  "lieux", "absents", "energie", "pointe", "equilibre", "periodes")
         r = {**r, "energie": r["energie"] and {**r["energie"], "vendu": r["energie"]["injecte"] * vente if vente else None}}
-        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "circuits": mesures, "fond_w": r["fond_w"], "corrections": faites, "doublons": doubles, "savoir": su, "deduits": [{"type": t, "genre": str(n), "nom": nom} for t, (n, nom) in deduits.items()],
+        return {**{k: r[k] for k in champs}, "demo": bool(self.demo), "temps": temps, "circuits": mesures, "fond_w": r["fond_w"], "corrections": faites, "doublons": doubles, "savoir": su, "deduits": [{"type": t, "genre": str(n), "nom": nom} for t, (n, nom) in deduits.items()],
                 "types": {t: list(p["phases"]) for t, p in traces.PORTRAITS.items() if not t.endswith(" ")}, "ranges": [n["nom"] for n in places],
                 "places": {n["nom"]: maison.branche(n, noeuds) for n in places},
                 "icones": {n["nom"]: n["icone"] for n in places if n.get("icone")}, "interrupteurs": self.interrupteurs(),

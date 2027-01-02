@@ -163,6 +163,8 @@ def sources():
         ("Selectra", False, T("Consommation permanente d'un logement"), T("De 150 à 300 W, chiffre attribué à l'ADEME sans document précis."), SOURCE_PERMANENT[1]),
         ("Selectra", False, T("Pompes à chaleur par région"), T("Reprend les résultats de la campagne de l'ADEME."), SOURCE_PAC[1]),
         ("Selectra", False, T("Consommation d'une piscine"), T("Calculs selon le volume, pas des mesures."), SOURCE_PISCINE[1]),
+        ("Guide-Piscine", False, T("Durée de filtration d'une piscine"), T("Conseils de professionnels selon la température de l'eau."),
+         "https://www.guide-piscine.fr/construire-sa-piscine/construire/temps-de-filtration-d-une-piscine-quelle-duree-quotidienne-3212_A"),
         ("ENGIE", False, T("Consommation d'une piscine"), T("Calculs selon le volume, pas des mesures."),
          "https://particuliers.engie.fr/economies-energie/conseils-economies-energie/conseils-calcul-consommation/reduire-consommation-piscine.html"),
         ("Open-Meteo", False, T("Températures"), T("Moyenne de chaque jour près de chez toi, si tu as choisi ta commune."), "https://open-meteo.com/"),
